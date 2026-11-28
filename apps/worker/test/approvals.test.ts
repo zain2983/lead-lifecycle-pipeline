@@ -1,0 +1,188 @@
+import { decideApproval } from "@repo/agent-runtime/store";
+import { loadEnv } from "@repo/core";
+import { createPrismaClient, type PrismaClient } from "@repo/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { type SyncDeps, syncAgentRuns } from "../src/approvals.ts";
+import { startProposalRun } from "../src/propose.ts";
+import { CHANGES, cleanupPortal, fakeSim, PROPOSAL, seedLead } from "./helpers/fake-sim.ts";
+
+// The worker's approval loop against a real Postgres and a fake Sim (PLAN Phase 5, steps 5 and 6).
+const portalId = 900000552n;
+const contactId = 5520001n;
+
+let prisma: PrismaClient;
+let sim: ReturnType<typeof fakeSim>;
+let deps: SyncDeps;
+let logged: Record<string, unknown>[];
+let runId: string;
+let leadId: string;
+
+beforeAll(() => {
+  prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
+});
+afterAll(async () => {
+  await cleanupPortal(prisma, portalId);
+  await prisma.$disconnect();
+});
+beforeEach(async () => {
+  await cleanupPortal(prisma, portalId);
+  const { lead, event, key } = await seedLead(prisma, portalId, contactId);
+  leadId = lead.id;
+  sim = fakeSim();
+  logged = [];
+  // Only this suite's rows: other suites share the database.
+  const scoped = prisma.$extends({
+    query: {
+      agentRun: {
+        findMany: ({ args, query }) =>
+          query({ ...args, where: { AND: [args.where ?? {}, { leadId }] } }),
+      },
+      approval: {
+        findMany: ({ args, query }) =>
+          query({ ...args, where: { AND: [args.where ?? {}, { agentRun: { leadId } }] } }),
+      },
+    },
+  }) as unknown as PrismaClient;
+  deps = { prisma: scoped, sim: sim.client, log: (line) => void logged.push(line) };
+  const started = await startProposalRun(
+    { prisma, sim: sim.client, workflowId: "wf-triage", version: 1, portalId },
+    { leadId, portalId, contactId, crmEventId: event.id, crmEventKey: key },
+  );
+  if (started.propose !== "started") throw new Error("not started");
+  runId = started.runId;
+});
+
+const run = () =>
+  prisma.agentRun.findUniqueOrThrow({
+    where: { proposalRunId: runId },
+    include: { approval: true, lead: true },
+  });
+async function pauseAndRecord() {
+  sim.set(runId, "paused");
+  await syncAgentRuns(deps);
+  const { approval } = await run();
+  if (!approval) throw new Error("no approval");
+  return approval;
+}
+const approve = (id: string, approved = true) =>
+  decideApproval(prisma, id, { approved, approver: "test admin", comment: "ok" });
+
+describe("syncAgentRuns", () => {
+  it("records the approval from the paused run when the notification was lost", async () => {
+    const approval = await pauseAndRecord();
+    expect(approval).toMatchObject({ simContextId: "ctx-approval", decision: null });
+    expect(approval.diff).toMatchObject({
+      contactId: String(contactId),
+      proposal: PROPOSAL,
+      changes: CHANGES,
+    });
+    expect(await run()).toMatchObject({
+      status: "paused",
+      proposedDisposition: "qualified",
+      confidence: 0.9,
+    });
+    await syncAgentRuns(deps);
+    expect(await prisma.approval.count({ where: { agentRun: { leadId } } })).toBe(1);
+    expect(sim.resumes).toHaveLength(0);
+  });
+
+  it("waits while nobody has decided, and a proposal never sets the lead's disposition", async () => {
+    await pauseAndRecord();
+    await syncAgentRuns(deps);
+    expect(sim.resumes).toHaveLength(0);
+    expect((await run()).lead.triageDisposition).toBeNull();
+  });
+
+  it("resumes an approval once, stores Sim's resume run ID and finishes the run", async () => {
+    const approval = await pauseAndRecord();
+    expect(await approve(approval.id)).toBe("decided");
+    await syncAgentRuns(deps);
+    await syncAgentRuns(deps);
+    expect(sim.resumes).toEqual([{ runId, input: { approved: true, comment: "ok" } }]);
+    expect(sim.requests.find((r) => r.path.endsWith("/resume"))?.body).toEqual({
+      contextId: "ctx-approval",
+      input: { approved: true, comment: "ok" },
+    });
+    const done = await run();
+    expect(done.resumeRunId).toMatch(/^resume-1-/);
+    expect(done.approval?.resumedAt).toBeInstanceOf(Date);
+    expect(done).toMatchObject({
+      status: "completed",
+      output: { outcome: "written" },
+      latencyMs: 1200,
+    });
+    expect(done.lead.triageDisposition).toBe("qualified");
+    expect(done.lead.dispositionAt).toBeInstanceOf(Date);
+  });
+
+  it("resumes a rejection with approved false and sets no disposition", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id, false);
+    await syncAgentRuns(deps);
+    expect(sim.resumes[0]?.input).toMatchObject({ approved: false });
+    const done = await run();
+    expect(done).toMatchObject({ status: "completed", output: { outcome: "rejected" } });
+    expect(done.lead.triageDisposition).toBeNull();
+  });
+
+  it("double approve: the second decision is refused and Sim is resumed once", async () => {
+    const approval = await pauseAndRecord();
+    const both = await Promise.all([approve(approval.id), approve(approval.id, false)]);
+    expect(both.sort()).toEqual(["already_decided", "decided"]);
+    await syncAgentRuns(deps);
+    expect(await approve(approval.id)).toBe("already_decided");
+    await syncAgentRuns(deps);
+    expect(sim.resumes).toHaveLength(1);
+    await expect(
+      deps.sim.resume("wf-triage", runId, { contextId: "ctx-approval" }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(sim.resumes).toHaveLength(1);
+  });
+
+  it("lost resume answer: the next pass sees the run moved on and never resumes again", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id);
+    sim.hooks.afterResume = () => {
+      throw new TypeError("fetch failed");
+    };
+    await syncAgentRuns(deps);
+    expect(logged.map((l) => l.msg)).toContain("resume outcome unknown: will look again");
+    sim.hooks.afterResume = undefined;
+    await syncAgentRuns(deps);
+    expect(sim.resumes).toHaveLength(1);
+    const done = await run();
+    expect(done.approval?.resumedAt).toBeInstanceOf(Date);
+    // Sim's resume run ID was in the lost answer.
+    expect(done.resumeRunId).toBeNull();
+    expect(done.status).toBe("completed");
+  });
+
+  it("keeps a 409 for a still-paused run for the next pass", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id);
+    const refusing: SyncDeps = {
+      ...deps,
+      sim: {
+        getRun: deps.sim.getRun.bind(deps.sim),
+        resume: async () => {
+          sim.set(runId, "running");
+          try {
+            return await sim.client.resume("wf-triage", runId, { contextId: "ctx-approval" });
+          } finally {
+            sim.set(runId, "paused");
+          }
+        },
+      },
+    };
+    await syncAgentRuns(refusing);
+    expect((await run()).approval?.resumedAt).toBeNull();
+    await syncAgentRuns(deps);
+    expect(sim.resumes).toHaveLength(1);
+  });
+
+  it("stores the end of a run that never paused", async () => {
+    sim.set(runId, "failed");
+    await syncAgentRuns(deps);
+    expect(await run()).toMatchObject({ status: "failed", approval: null });
+  });
+});
