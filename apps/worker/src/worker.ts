@@ -16,6 +16,13 @@ import {
 
 /** Touch a running job this often. With `heartbeatSeconds` 90 on triage, a few lost touches are harmless. */
 export const HEARTBEAT_REFRESH_SECONDS = 20;
+/**
+ * The poll behind LISTEN. NOTIFY wakes the worker for a newly sent job only: a retry that comes due, a
+ * released contact, a replayed job or the next job of a contact waits for this poll (pg-boss's default is
+ * 30 s). Without LISTEN, pg-boss polls every `POLL_SECONDS`.
+ */
+export const NOTIFY_POLL_SECONDS = 10;
+export const POLL_SECONDS = 2;
 /** How often to look for dead-lettered jobs to release. About 0.4 s a query against the hosted database. */
 export const RELEASE_INTERVAL_SECONDS = 15;
 /** How long a stop waits for running jobs. Longer ones are failed by pg-boss and retried. */
@@ -33,6 +40,8 @@ export interface WorkerOptions {
   queues?: readonly AppQueueDefinition[];
   schema?: string;
   releaseIntervalSeconds?: number;
+  /** Both poll intervals (tests). Default: `POLL_SECONDS` and `NOTIFY_POLL_SECONDS`. */
+  pollSeconds?: number;
   stopTimeoutMs?: number;
   listenRestartDelaysMs?: readonly number[];
 }
@@ -91,7 +100,8 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
           name,
           {
             batchSize: 1,
-            pollingIntervalSeconds: 2,
+            pollingIntervalSeconds: options.pollSeconds ?? POLL_SECONDS,
+            notifyPollingIntervalSeconds: options.pollSeconds ?? NOTIFY_POLL_SECONDS,
             ...(definition.options.heartbeatSeconds
               ? { heartbeatRefreshSeconds: HEARTBEAT_REFRESH_SECONDS }
               : {}),

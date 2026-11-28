@@ -5,7 +5,8 @@
   "type": "module",
   "description": "pg-boss setup, queues, routing by subscription type, DLQ, redrive, run modes",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
