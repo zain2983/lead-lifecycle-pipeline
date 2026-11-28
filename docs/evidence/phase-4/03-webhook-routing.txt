@@ -1,0 +1,60 @@
+commit 1ab81a0, 2026-11-28T20:03:17Z, database phase4 on localhost:5433
+
+=== 1. One contact creation sent 3 times (HubSpot's retries), then a batch with stage changes, twice
+$ pnpm -s hs:replay packages/crm-hubspot/fixtures/contact-creation.json --attempt 0
+fixture       packages/crm-hubspot/fixtures/contact-creation.json (1 event(s): object.creation)
+attemptNumber 0 (every event)
+POST          http://localhost:3100/api/webhooks/hubspot
+signed URI    http://localhost:3100/api/webhooks/hubspot
+timestamp     1795896198498
+signature v3  x0HUyo… (redacted)
+response      200 in 202 ms
+body          {"ok":true,"received":1,"stored":1,"duplicates":0,"enqueued":1,"purged":0}
+exit 0
+$ pnpm -s hs:replay packages/crm-hubspot/fixtures/contact-creation.json --attempt 1
+fixture       packages/crm-hubspot/fixtures/contact-creation.json (1 event(s): object.creation)
+attemptNumber 1 (every event)
+POST          http://localhost:3100/api/webhooks/hubspot
+signed URI    http://localhost:3100/api/webhooks/hubspot
+timestamp     1795896199401
+signature v3  zrhfdd… (redacted)
+response      200 in 37 ms
+body          {"ok":true,"received":1,"stored":0,"duplicates":1,"enqueued":0,"purged":0}
+exit 0
+$ pnpm -s hs:replay packages/crm-hubspot/fixtures/contact-creation.json --attempt 2
+fixture       packages/crm-hubspot/fixtures/contact-creation.json (1 event(s): object.creation)
+attemptNumber 2 (every event)
+POST          http://localhost:3100/api/webhooks/hubspot
+signed URI    http://localhost:3100/api/webhooks/hubspot
+timestamp     1795896200148
+signature v3  l8GtQX… (redacted)
+response      200 in 35 ms
+body          {"ok":true,"received":1,"stored":0,"duplicates":1,"enqueued":0,"purged":0}
+exit 0
+$ pnpm -s hs:replay packages/crm-hubspot/fixtures/batch-mixed.json
+fixture       packages/crm-hubspot/fixtures/batch-mixed.json (4 event(s): contact.propertyChange, deal.propertyChange, contact.privacyDeletion)
+POST          http://localhost:3100/api/webhooks/hubspot
+signed URI    http://localhost:3100/api/webhooks/hubspot
+timestamp     1795896200901
+signature v3  oTDi0u… (redacted)
+response      200 in 69 ms
+body          {"ok":true,"received":4,"stored":4,"duplicates":0,"enqueued":0,"purged":0}
+exit 0
+$ pnpm -s hs:replay packages/crm-hubspot/fixtures/batch-mixed.json --attempt 1
+fixture       packages/crm-hubspot/fixtures/batch-mixed.json (4 event(s): contact.propertyChange, deal.propertyChange, contact.privacyDeletion)
+attemptNumber 1 (every event)
+POST          http://localhost:3100/api/webhooks/hubspot
+signed URI    http://localhost:3100/api/webhooks/hubspot
+timestamp     1795896201657
+signature v3  Go/dHy… (redacted)
+response      200 in 40 ms
+body          {"ok":true,"received":4,"stored":0,"duplicates":4,"enqueued":0,"purged":0}
+exit 0
+
+=== 2. Jobs on the app's queues: one triage job, keyed to the contact; nothing on conversion-*
+$ psql -c "select name, state, singleton_key, policy, retry_limit, heartbeat_seconds, expire_seconds from pgboss.job where name !~ '^__' order by name, created_on"
+  name  |  state  |     singleton_key      |     policy      | retry_limit | heartbeat_seconds | expire_seconds 
+--------+---------+------------------------+-----------------+-------------+-------------------+----------------
+ triage | created | 900000001:610000000001 | key_strict_fifo |           8 |                90 |            600
+(1 row)
+

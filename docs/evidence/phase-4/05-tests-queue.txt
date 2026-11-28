@@ -1,0 +1,53 @@
+
+ RUN  v5.1.2 <repo>/packages/queue
+
+pg-boss schema "pgboss" is already at version 48 (latest: 48)
+ ✓ test/routing.test.ts > routeCrmEvent > sends a contact's object.creation to triage whatever made it (changeSource CRM_UI) 1ms
+ ✓ test/routing.test.ts > routeCrmEvent > sends a contact's object.creation to triage whatever made it (changeSource INTEGRATION) 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > sends a contact's object.creation to triage whatever made it (changeSource IMPORT) 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > sends a contact's object.creation to triage whatever made it (changeSource undefined) 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > only logs a creation of another object type, or one without objectTypeId 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > logs contact.propertyChange lifecyclestage with the conversion queues it would use, and enqueues nothing 1ms
+ ✓ test/routing.test.ts > routeCrmEvent > logs contact.propertyChange hs_lead_status with the conversion queues it would use, and enqueues nothing 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > logs contact.propertyChange triage_disposition with the conversion queues it would use, and enqueues nothing 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > logs deal.propertyChange dealstage with the conversion queues it would use, and enqueues nothing 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > never sends a property change made by an integration (INTEGRATION) back to triage 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > sends no property change to triage, whoever made it 0ms
+ ✓ test/routing.test.ts > routeCrmEvent > logs other changes and subscription types without a queue 0ms
+ ✓ test/fifo-dead-letter.test.ts > key_strict_fifo after a dead-letter (pg-boss 12.40.0) > holds the key's next job until the failed one is deleted or retried 41ms
+ ✓ test/start.test.ts > startBossWithRetry > starts a fresh instance after a connection dropped during setup 64ms
+ ✓ test/start.test.ts > startBossWithRetry > gives up after the last delay 41ms
+ ✓ test/start.test.ts > startBossWithRetry > doesn't retry a server's answer 23ms
+ ✓ test/prisma-tx.test.ts > transactional enqueue through a Prisma interactive transaction > rollback leaves no job and no heartbeat 113ms
+ ✓ test/prisma-tx.test.ts > transactional enqueue through a Prisma interactive transaction > commit leaves exactly one job and the app's row 10ms
+ ✓ test/prisma-tx.test.ts > transactional enqueue through a Prisma interactive transaction > the same deterministic job id sent twice leaves one job 12ms
+ ✓ test/prisma-tx.test.ts > transactional enqueue through a Prisma interactive transaction > refuses the root client, which would auto-commit the job outside the transaction 0ms
+ ✓ test/queue-definitions.test.ts > the app's queues, as pg-boss stores them > creates every queue and its dead-letter queue, and a second run changes nothing 42ms
+ ✓ test/queue-definitions.test.ts > the app's queues, as pg-boss stores them > updates a queue whose options changed 22ms
+ ✓ test/queue-definitions.test.ts > the app's queues, as pg-boss stores them > refuses a policy it can't change, before changing anything, and reset-local fixes it 159ms
+ ✓ test/dead-letter.test.ts > a poison message > on triage goes to the dead-letter queue after its 8 retries 258ms
+ ✓ test/queue-definitions.test.ts > the app's queues, as pg-boss stores them > reset-local refuses anything but this machine, without echoing the URL 0ms
+ ✓ test/queue-definitions.test.ts > limits > lets after() drain no app queue yet: none is DB-only 0ms
+ ✓ test/queue-definitions.test.ts > limits > keeps the session-pooler pools together under Supabase's limit 0ms
+ ✓ test/dead-letter.test.ts > a poison message > on conversion-google goes to the dead-letter queue after its 8 retries 164ms
+ ✓ test/dead-letter.test.ts > a poison message > on conversion-meta goes to the dead-letter queue after its 8 retries 167ms
+ ✓ test/dead-letter.test.ts > a poison message > on hubspot-upsert goes to the dead-letter queue after its 8 retries 176ms
+ ✓ test/dead-letter.test.ts > retry backoff with the real options > waits 30 to 60 s after the first failure 155ms
+ ✓ test/dead-letter.test.ts > after a dead-letter, the contact's next event > is held on a conversion queue and released on triage 245ms
+ ✓ test/dead-letter.test.ts > after a dead-letter, the contact's next event > is never released when no dead-letter copy holds the failed job's payload 170ms
+ ✓ test/sweep.test.ts > sweepOnce > expires a job a dead process left active, then retries and completes it 1636ms
+ ✓ test/dead-letter.test.ts > the sweeper > never works triage, releases its held contacts, and reports the keys still held 263ms
+ ✓ test/sweep.test.ts > sweepOnce > refuses a triage handler and skips the triage queue 49ms
+ ✓ test/sweep.test.ts > drainQueues > works every ready job, then removes its workers 36ms
+ ✓ test/dead-letter.test.ts > replay > retries a held job in place: same id and creation time, still ahead of the waiting one 188ms
+ ✓ test/dead-letter.test.ts > replay > dead-letters a replayed job again if its one extra attempt fails 183ms
+ ✓ test/dead-letter.test.ts > replay > sends released triage jobs again under their original ids, oldest first 221ms
+ ✓ test/dead-letter.test.ts > replay > takes only what was dead-lettered since the given time, and rejects an unknown queue 162ms
+ ✓ test/dead-letter.test.ts > replay > retries a failed job whose dead-letter copy is gone 171ms
+ ✓ test/dead-letter.test.ts > inspectQueues > counts jobs by state, the oldest waiting age, the dead-letter size and the held keys 175ms
+
+ Test Files  7 passed (7)
+      Tests  43 passed (43)
+   Start at  01:05:44
+   Duration  3.15s (tests 85%, import 11%, transform 4%)
+

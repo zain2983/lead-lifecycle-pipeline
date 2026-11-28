@@ -1,0 +1,36 @@
+
+ RUN  v5.1.2 <repo>/apps/worker
+
+ ✓ test/ops.test.ts > ops sweep arguments > requires --once and defaults the budget to 240 s 2ms
+ ✓ test/ops.test.ts > ops sweep arguments > rejects a bad budget and unknown flags 0ms
+ ✓ test/ops.test.ts > ops replay arguments > takes an ISO time with a zone, or an age 1ms
+ ✓ test/ops.test.ts > ops replay arguments > needs a known source queue and --since 1ms
+ ✓ test/ops.test.ts > ops output and exit codes > formats ages 0ms
+ ✓ test/ops.test.ts > ops output and exit codes > warns only about contacts held longer than one sweep interval 0ms
+ ✓ test/ops.test.ts > ops output and exit codes > answers 2 for an unknown command or bad arguments, without connecting 1ms
+stdout | test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > refreshes the portal's token, reads the contact and creates the Lead once
+{"msg":"hubspot token refreshed","portalId":"900000333","expiresInSeconds":1800,"refreshTokenRotated":false}
+
+stdout | test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > completes with a reason for a non-reserved email, and stores nothing
+{"msg":"hubspot token refreshed","portalId":"900000333","expiresInSeconds":1800,"refreshTokenRotated":false}
+
+ ✓ test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > refreshes the portal's token, reads the contact and creates the Lead once 160ms
+ ✓ test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > completes with a reason for a non-reserved email, and stores nothing 27ms
+ ✓ test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > completes as skipped: no_install for a portal with no install, and logs it 15ms
+stdout | test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > throws (so pg-boss retries) when HubSpot fails, and for a malformed job
+{"msg":"hubspot token refreshed","portalId":"900000333","expiresInSeconds":1800,"refreshTokenRotated":false}
+
+stdout | test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > throws (so pg-boss retries) when HubSpot fails, and for a malformed job
+{"msg":"hubspot token refreshed","portalId":"900000333","expiresInSeconds":1800,"refreshTokenRotated":false}
+
+ ✓ test/triage.test.ts > the local worker's triage handler (Phase 3: the hubspot_direct Lead) > throws (so pg-boss retries) when HubSpot fails, and for a malformed job 29ms
+ ✓ test/worker.test.ts > the local worker > creates the queues, consumes triage, and releases a contact after a dead-letter 877ms
+ ✓ test/worker.test.ts > the local worker > works a backlog straight through, without a poll between jobs 356ms
+ ✓ test/worker.test.ts > the local worker > finishes the running job before it stops, and takes no new one 836ms
+ ✓ test/worker.test.ts > the local worker > restarts pg-boss when LISTEN fails to start, and goes on consuming 395ms
+
+ Test Files  3 passed (3)
+      Tests  15 passed (15)
+   Start at  01:04:08
+   Duration  2.68s (tests 84%, import 10%, transform 6%)
+

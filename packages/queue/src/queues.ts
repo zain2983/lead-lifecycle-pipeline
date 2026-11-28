@@ -44,8 +44,9 @@ const DAY = 24 * 60 * 60;
 
 /**
  * Shared by every app queue: one job at a time per contact, in order (`singletonKey` = `contactKey`),
- * and 8 retries with exponential backoff from 30 s, capped at 1 hour (roughly 1 to 2.5 hours in all
- * before the job is dead-lettered). `notify` wakes the local worker at once.
+ * and 8 retries with exponential backoff, capped at 1 hour. pg-boss waits between 30 and 60 s after the
+ * first failure and doubles from there, so a job that keeps failing is dead-lettered after about 2 to 3
+ * hours. `notify` wakes the local worker as soon as a job is sent.
  */
 export const SHARED_QUEUE_OPTIONS = {
   policy: "key_strict_fifo",

@@ -65,6 +65,23 @@ describe("a poison message", () => {
   );
 });
 
+describe("retry backoff with the real options", () => {
+  it("waits 30 to 60 s after the first failure", async () => {
+    await ensureQueues(boss, queueDefinitions(APP_QUEUES));
+    const id = await send(TRIAGE_QUEUE, { poison: true });
+    const [fetched] = await boss.fetch(TRIAGE_QUEUE);
+    if (!fetched) throw new Error("not fetched");
+    const failedAt = Date.now();
+    await boss.fail(TRIAGE_QUEUE, fetched, { message: "poison" });
+    const retry = await job(TRIAGE_QUEUE, id);
+    expect(retry?.state).toBe("retry");
+    const seconds = ((retry?.startAfter.getTime() ?? 0) - failedAt) / 1000;
+    // A second of slack either way for the difference between this clock and the database's.
+    expect(seconds).toBeGreaterThan(29);
+    expect(seconds).toBeLessThan(61);
+  });
+});
+
 describe("after a dead-letter, the contact's next event", () => {
   it("is held on a conversion queue and released on triage", async () => {
     const results: Record<string, { next: string; ran: string[] }> = {};

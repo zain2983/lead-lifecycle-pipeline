@@ -1,0 +1,103 @@
+
+=== 0. commit 1ab81a0, 2026-11-28T20:03:22.534Z, database phase4 on localhost:5433
+
+=== 1. Sent: two triage jobs for one contact (the first will fail twice), two conversion-meta jobs for another
+{"triage":{"poison":"dd217902-930c-404c-8ad7-3052f602d11d","behind":"9ceb4e98-6da7-405c-acca-4a28ca4d2949"},"conversion-meta":{"held":"ce031458-601a-4475-ada7-6afc80450520","waiting":"724d98cb-2630-44b8-adca-0896ca8e7e35"}}
+Stand-in conversion consumer: fails the head job twice.
+  attempt 1: failed ce031458-601a-4475-ada7-6afc80450520
+  attempt 2: failed ce031458-601a-4475-ada7-6afc80450520
+
+=== 2. Before the worker starts
+$ pnpm ops queues
+queue              created  retry  active  completed  cancelled  failed  oldest waiting  dlq  blocked  on dead-letter  status
+triage             3        0      0       0          0          0       6s              0    0        release         ok
+conversion-google  0        0      0       0          0          0       -               0    0        hold            ok
+conversion-meta    1        0      0       0          0          1       2s              1    1        hold            ATTENTION
+hubspot-upsert     0        0      0       0          0          0       -               0    0        hold            ok
+! conversion-meta: 1 dead-lettered
+! conversion-meta: 1 blocked key(s)
+! conversion-meta: contact 900000002:620000001000 is held by job ce031458-601a-4475-ada7-6afc80450520, failed 2026-11-28T20:03:23.582Z
+healthy: no
+[exit 0]
+
+=== 3. The worker: pnpm --filter @repo/worker start
+  worker | {"at":"2026-11-28T20:03:25.123Z","msg":"worker ready","consuming":["triage"],"noHandlerYet":["conversion-google","conversion-meta","hubspot-upsert"],"created":[],"updated":[],"listening":true}
+  worker | {"at":"2026-11-28T20:03:25.212Z","msg":"triage lead upsert","jobId":"7b641584-d80d-5c93-ad24-c1ce32931ae6","crmEventId":"1443","portalId":"900000001","contactId":"610000000001","outcome":"skipped","reason":"no_install","ms":82}
+  worker | {"msg":"hubspot token refreshed","portalId":"900000002","expiresInSeconds":1800,"refreshTokenRotated":false}
+  worker | {"at":"2026-11-28T20:03:40.141Z","msg":"released after dead-letter","queue":"triage","key":"900000002:620000000001","jobId":"dd217902-930c-404c-8ad7-3052f602d11d"}
+  worker | {"at":"2026-11-28T20:03:45.382Z","msg":"triage lead upsert","jobId":"9ceb4e98-6da7-405c-acca-4a28ca4d2949","crmEventId":"9100000002","portalId":"900000002","contactId":"620000000001","outcome":"created","leadId":"284cbdad-b126-4d58-86b0-134c35c9b439","ms":43}
+
+=== 4. After the dead-letters: triage released (the next job ran), conversion-meta held
+$ pnpm ops queues
+queue              created  retry  active  completed  cancelled  failed  oldest waiting  dlq  blocked  on dead-letter  status
+triage             0        0      0       2          0          0       -               1    0        release         ATTENTION
+conversion-google  0        0      0       0          0          0       -               0    0        hold            ok
+conversion-meta    1        0      0       0          0          1       24s             1    1        hold            ATTENTION
+hubspot-upsert     0        0      0       0          0          0       -               0    0        hold            ok
+! triage: 1 dead-lettered
+! conversion-meta: 1 dead-lettered
+! conversion-meta: 1 blocked key(s)
+! conversion-meta: contact 900000002:620000001000 is held by job ce031458-601a-4475-ada7-6afc80450520, failed 2026-11-28T20:03:23.582Z
+healthy: no
+[exit 0]
+
+=== 5. Replay: dry runs, then the real thing
+$ pnpm ops replay --queue conversion-meta --since 1h --dry-run
+replay conversion-meta since 2026-11-28T19:03:47.371Z (dry run: nothing changes)
+would retry in place  job ce031458-601a-4475-ada7-6afc80450520  contact 900000002:620000001000  created 2026-11-28T20:03:22.540Z  failed 2026-11-28T20:03:23.582Z
+1 to replay, 0 skipped
+[exit 0]
+$ pnpm ops replay --queue triage --since 1h --dry-run
+replay triage since 2026-11-28T19:03:48.253Z (dry run: nothing changes)
+would resend  job dd217902-930c-404c-8ad7-3052f602d11d  contact 900000002:620000000001  created 2026-11-28T20:03:22.534Z  failed 2026-11-28T20:03:35.314Z
+1 to replay, 0 skipped
+[exit 0]
+$ pnpm ops replay --queue conversion-meta --since 1h
+replay conversion-meta since 2026-11-28T19:03:49.115Z
+retried in place  job ce031458-601a-4475-ada7-6afc80450520  contact 900000002:620000001000  created 2026-11-28T20:03:22.540Z  failed 2026-11-28T20:03:23.582Z
+1 replayed, 0 skipped
+[exit 0]
+$ pnpm ops replay --queue triage --since 1h
+replay triage since 2026-11-28T19:03:49.979Z
+resent  job dd217902-930c-404c-8ad7-3052f602d11d  contact 900000002:620000000001  created 2026-11-28T20:03:22.534Z  failed 2026-11-28T20:03:35.314Z
+1 replayed, 0 skipped
+[exit 0]
+$ pnpm ops replay --queue triage --since 1h
+replay triage since 2026-11-28T19:03:50.868Z
+0 replayed, 0 skipped
+[exit 0]
+Stand-in conversion consumer, cause fixed: completes what it fetches, in order.
+  worker | {"at":"2026-11-28T20:03:50.029Z","msg":"triage lead upsert","jobId":"dd217902-930c-404c-8ad7-3052f602d11d","crmEventId":"9100000001","portalId":"900000002","contactId":"620000000001","outcome":"exists","leadId":"284cbdad-b126-4d58-86b0-134c35c9b439","ms":2}
+  completed ce031458-601a-4475-ada7-6afc80450520 (the replayed one)
+  completed 724d98cb-2630-44b8-adca-0896ca8e7e35 (the one that waited)
+
+=== 6. After the replay
+$ pnpm ops queues
+queue              created  retry  active  completed  cancelled  failed  oldest waiting  dlq  blocked  on dead-letter  status
+triage             0        0      0       3          0          0       -               0    0        release         ok
+conversion-google  0        0      0       0          0          0       -               0    0        hold            ok
+conversion-meta    0        0      0       2          0          0       -               0    0        hold            ok
+hubspot-upsert     0        0      0       0          0          0       -               0    0        hold            ok
+healthy: yes
+[exit 0]
+
+=== 7. SIGTERM while a job is running (its contact read takes 8 s)
+2026-11-28T20:03:53.142Z job 454eae08-2414-44c6-bb98-da1016560ba4 is active; sending SIGTERM to the pnpm process
+  worker | {"at":"2026-11-28T20:03:53.150Z","msg":"stopping: waiting for running jobs","signal":"SIGTERM"}
+  worker | {"at":"2026-11-28T20:03:59.908Z","msg":"triage lead upsert","jobId":"454eae08-2414-44c6-bb98-da1016560ba4","crmEventId":"9100000003","portalId":"900000002","contactId":"620000000003","outcome":"created","leadId":"b6bbf390-ca20-4640-a282-2c4193e211c9","ms":8025}
+  worker | {"at":"2026-11-28T20:03:59.927Z","msg":"stopped","ms":6777}
+2026-11-28T20:03:59.962Z worker process ended: exit code 0, signal null
+job 454eae08-2414-44c6-bb98-da1016560ba4 is now completed
+
+=== 8. SIGINT to an idle worker
+  worker | {"at":"2026-11-28T20:04:01.078Z","msg":"worker ready","consuming":["triage"],"noHandlerYet":["conversion-google","conversion-meta","hubspot-upsert"],"created":[],"updated":[],"listening":true}
+2026-11-28T20:04:01.731Z sending SIGINT
+  worker | {"at":"2026-11-28T20:04:01.732Z","msg":"stopping: waiting for running jobs","signal":"SIGINT"}
+  worker | {"at":"2026-11-28T20:04:01.758Z","msg":"stopped","ms":26}
+2026-11-28T20:04:01.783Z worker process ended: exit code 0, signal null
+worker processes left: none
+
+=== 9. One sweep, as sweeper.yml runs it (local database)
+$ pnpm ops sweep --once --budget 30
+{"sweep":{"ok":true,"supervisedMs":13,"released":[],"blocked":[],"worked":[],"skipped":[{"name":"__pgboss__send-it","reason":"no handler in this process"},{"name":"conversion-google","reason":"no handler in this process"},{"name":"conversion-google-dlq","reason":"dead-letter queue: pnpm ops replay"},{"name":"conversion-meta","reason":"no handler in this process"},{"name":"conversion-meta-dlq","reason":"dead-letter queue: pnpm ops replay"},{"name":"hubspot-upsert","reason":"no handler in this process"},{"name":"hubspot-upsert-dlq","reason":"dead-letter queue: pnpm ops replay"},{"name":"triage","reason":"triage: local worker only"},{"name":"triage-dlq","reason":"dead-letter queue: pnpm ops replay"}],"processed":0,"failed":0,"timedOut":false,"durationMs":20},"heartbeatId":"56"}
+[exit 0]
