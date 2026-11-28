@@ -74,6 +74,32 @@ describe("the local worker", () => {
     );
   }, 40_000);
 
+  it("works a backlog straight through, without a poll between jobs", async () => {
+    const done: string[] = [];
+    const ids: (string | null)[] = [];
+    // The backlog is there before the worker is, as after the Mac was off. The poll is too slow to help.
+    await startWorker({
+      makeBoss: () => isolated.boss("worker"),
+      handlers: {},
+      log: () => {},
+      queues,
+      schema: isolated.schema,
+    }).then((idle) => idle.stop());
+    sender = isolated.boss();
+    await sender.start();
+    for (let step = 1; step <= 4; step++) ids.push(await send({ step }));
+    worker = await startWorker({
+      makeBoss: () => isolated.boss("worker"),
+      handlers: { [TRIAGE_QUEUE]: async (job) => void done.push(job.id) },
+      log: () => {},
+      queues,
+      schema: isolated.schema,
+      pollSeconds: 30,
+    });
+    await until(() => done.length === 4, 5_000);
+    expect(done).toEqual(ids);
+  });
+
   it("finishes the running job before it stops, and takes no new one", async () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => {

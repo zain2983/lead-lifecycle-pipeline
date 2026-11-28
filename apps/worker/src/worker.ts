@@ -96,7 +96,8 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       for (const [name, handler] of Object.entries(handlers)) {
         const definition = queues.find((queue) => queue.name === name);
         if (!definition) throw new Error(`worker: no queue definition for handler "${name}"`);
-        await boss.work<unknown>(
+        const instance = boss;
+        const workerId: string = await instance.work<unknown>(
           name,
           {
             batchSize: 1,
@@ -106,7 +107,13 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
               ? { heartbeatRefreshSeconds: HEARTBEAT_REFRESH_SECONDS }
               : {}),
           },
-          async ([job]) => (job ? handler(job) : undefined),
+          async ([job]) => {
+            if (!job) return undefined;
+            // Look again as soon as this job is settled. Otherwise pg-boss sleeps a whole poll after
+            // every job, and the backlog from a Mac that was off drains one job per poll.
+            instance.notifyWorker(workerId);
+            return handler(job);
+          },
         );
         consumed.push(name);
       }
