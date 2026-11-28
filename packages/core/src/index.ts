@@ -9,3 +9,32 @@ export {
 } from "./events.ts";
 export { deterministicJobId, ID_NAMESPACE, uuidV5 } from "./ids.ts";
 export { isReservedEmail, RESERVED_EMAIL } from "./reserved.ts";
+export {
+  AD_DESTINATIONS,
+  type AdDestinationName,
+  CLICK_ID_NAMES,
+  type ClickIdName,
+  type ClickIds,
+  type ConsentValue,
+  clickIdsFromUrl,
+  GOOGLE_CLICK_WINDOW_MS,
+  GOOGLE_MIN_CLICK_AGE_MS,
+  META_MAX_EVENT_AGE_MS,
+  NO_CONSENT_RECORD,
+  ROUTING_RULE_VERSION,
+  type RouteDecision,
+  type RoutingConsent,
+  type RoutingFacts,
+  resolveClickIds,
+  routeToDestination,
+  type WaitReason,
+  type WithholdReason,
+} from "./routing.ts";
+export {
+  CURRENCY,
+  conversionValue,
+  googleActionNames,
+  platformEventName,
+  SIGNAL_VERSION,
+  type SiteVertical,
+} from "./signals.ts";

@@ -1,0 +1,192 @@
+/**
+ * The routing policy of docs/adr/0005-routing-policy.md: per destination, whether a conversion event is
+ * sent, withheld (a policy outcome, with one reason code) or has to wait. Pure: every fact is passed in, so
+ * the same facts always give the same decision. Every decision carries the rule version that made it.
+ *
+ * Any change to a rule here is a new version.
+ */
+export const ROUTING_RULE_VERSION = "routing-1";
+
+export const AD_DESTINATIONS = ["google", "meta"] as const;
+export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
+
+export type ConsentValue = "granted" | "denied" | "unspecified";
+
+/** The click IDs that decide a destination (R2). `msclkid` routes nowhere but is a known click. */
+export const CLICK_ID_NAMES = ["gclid", "gbraid", "wbraid", "fbclid", "fbc", "msclkid"] as const;
+export type ClickIdName = (typeof CLICK_ID_NAMES)[number];
+export type ClickIds = Partial<Record<ClickIdName, string>>;
+
+const OWN_CLICK_IDS: Record<AdDestinationName, readonly ClickIdName[]> = {
+  google: ["gclid", "gbraid", "wbraid"],
+  meta: ["fbc", "fbclid"],
+};
+
+const clean = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+
+/** The click IDs in a landing URL's query. Values keep their case (`fbclid` is case sensitive). */
+export function clickIdsFromUrl(url: string | null | undefined): ClickIds {
+  if (!url || !URL.canParse(url)) return {};
+  const params = new URL(url).searchParams;
+  const found: ClickIds = {};
+  for (const name of CLICK_ID_NAMES) {
+    const value = clean(params.get(name));
+    if (value) found[name] = value;
+  }
+  return found;
+}
+
+/**
+ * R1: each click ID is read in order from the form or CRM record, then the session, then the stored landing
+ * URL. A later source only fills gaps.
+ */
+export function resolveClickIds(
+  ...sources: readonly (Partial<Record<ClickIdName, string | null | undefined>> | undefined)[]
+): ClickIds {
+  const resolved: ClickIds = {};
+  for (const source of sources) {
+    for (const name of CLICK_ID_NAMES) {
+      const value = clean(source?.[name]);
+      if (value && !resolved[name]) resolved[name] = value;
+    }
+  }
+  return resolved;
+}
+
+export interface RoutingConsent {
+  adUserData: ConsentValue;
+  adPersonalization: ConsentValue;
+  gpc: boolean;
+}
+
+/** No consent record counts as unspecified (R3). */
+export const NO_CONSENT_RECORD: RoutingConsent = {
+  adUserData: "unspecified",
+  adPersonalization: "unspecified",
+  gpc: false,
+};
+
+export interface RoutingFacts {
+  site: { sensitive: boolean };
+  /** False when the site, or this destination's account, isn't set up to receive this event. */
+  destinationConfigured: boolean;
+  /** An event that happened on the website (the form `lead`), as opposed to a CRM stage. */
+  websiteEvent: boolean;
+  eventTime: Date;
+  now: Date;
+  clickIds: ClickIds;
+  /** When the click happened, only where it is actually known (a session, an `fbc`). */
+  clickAt?: Date | null;
+  /** The latest the click can have happened (the form submission), used only where that is safe. */
+  clickNotAfter?: Date | null;
+  consent: RoutingConsent;
+  /** Whether the client IP address of the visit is available. The pipeline stores none. */
+  hasClientIp: boolean;
+}
+
+export type WithholdReason =
+  | "destination_not_configured"
+  | "no_click_id"
+  | "no_own_click_id"
+  | "sensitive_website_event"
+  | "consent_denied"
+  | "consent_unspecified"
+  | "gpc_no_location"
+  | "too_old"
+  | "click_expired"
+  | "event_before_click";
+
+export type WaitReason = "click_too_recent" | "event_in_future";
+
+export type RouteDecision = { destination: AdDestinationName; ruleVersion: string } & (
+  | {
+      outcome: "send";
+      /** Meta: send with `data_processing_options: ["LDU"]`. */
+      limitedDataUse: boolean;
+      /** What goes out; GPC turns `adPersonalization` to denied (R4) and nothing is ever upgraded. */
+      consent: { adUserData: ConsentValue; adPersonalization: ConsentValue };
+    }
+  | { outcome: "withhold"; reason: WithholdReason }
+  | { outcome: "wait"; reason: WaitReason; until: Date }
+);
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Meta refuses a whole request holding an event older than this. */
+export const META_MAX_EVENT_AGE_MS = 7 * DAY;
+/** Google keeps click IDs 90 days, and the demo's offline actions use a 90-day window. */
+export const GOOGLE_CLICK_WINDOW_MS = 90 * DAY;
+export const GOOGLE_MIN_CLICK_AGE_MS = 6 * HOUR;
+
+export function routeToDestination(
+  destination: AdDestinationName,
+  facts: RoutingFacts,
+): RouteDecision {
+  const base = { destination, ruleVersion: ROUTING_RULE_VERSION };
+  const withhold = (reason: WithholdReason): RouteDecision => ({
+    ...base,
+    outcome: "withhold",
+    reason,
+  });
+  const wait = (reason: WaitReason, until: Date): RouteDecision => ({
+    ...base,
+    outcome: "wait",
+    reason,
+    until,
+  });
+
+  // The first rule that withholds gives the reason (ADR 0005, "Order of evaluation").
+  if (!facts.destinationConfigured) return withhold("destination_not_configured");
+
+  if (!OWN_CLICK_IDS[destination].some((name) => clean(facts.clickIds[name]))) {
+    const anyClick = CLICK_ID_NAMES.some((name) => clean(facts.clickIds[name]));
+    return withhold(anyClick ? "no_own_click_id" : "no_click_id");
+  }
+
+  if (destination === "meta" && facts.site.sensitive && facts.websiteEvent) {
+    return withhold("sensitive_website_event");
+  }
+
+  const { adUserData, adPersonalization, gpc } = facts.consent;
+  if (adUserData === "denied") return withhold("consent_denied");
+  if (adUserData !== "granted") return withhold("consent_unspecified");
+
+  // R4. A sensitive site never sends an IP address (R6), so its LDU events are always withheld.
+  const limitedDataUse = destination === "meta" && gpc;
+  if (limitedDataUse && (!facts.hasClientIp || facts.site.sensitive)) {
+    return withhold("gpc_no_location");
+  }
+
+  const now = facts.now.getTime();
+  const eventTime = facts.eventTime.getTime();
+  if (destination === "meta") {
+    if (now - eventTime > META_MAX_EVENT_AGE_MS) return withhold("too_old");
+  } else {
+    const clickAt = facts.clickAt?.getTime();
+    // An upper bound that is already too old proves the click is; one that is recent may only delay.
+    const latest = clickAt ?? facts.clickNotAfter?.getTime();
+    if (
+      latest !== undefined &&
+      (now - latest > GOOGLE_CLICK_WINDOW_MS || eventTime - latest > GOOGLE_CLICK_WINDOW_MS)
+    ) {
+      return withhold("click_expired");
+    }
+    if (clickAt !== undefined && eventTime < clickAt) return withhold("event_before_click");
+    if (latest !== undefined && now - latest < GOOGLE_MIN_CLICK_AGE_MS) {
+      return wait("click_too_recent", new Date(latest + GOOGLE_MIN_CLICK_AGE_MS));
+    }
+  }
+  // An event time is never rewritten to pass a check.
+  if (eventTime > now) return wait("event_in_future", facts.eventTime);
+
+  return {
+    ...base,
+    outcome: "send",
+    limitedDataUse,
+    consent: {
+      adUserData,
+      adPersonalization: destination === "google" && gpc ? "denied" : adPersonalization,
+    },
+  };
+}
