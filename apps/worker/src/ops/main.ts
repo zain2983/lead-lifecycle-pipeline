@@ -1,18 +1,31 @@
-import { parseSweepArgs, runSweep, type SweepArgs, USAGE } from "./sweep.ts";
+import { parseQueuesArgs, QUEUES_USAGE, runQueues } from "./queues.ts";
+import { parseReplayArgs, REPLAY_USAGE, runReplay } from "./replay.ts";
+import { parseSweepArgs, runSweep, USAGE as SWEEP_USAGE } from "./sweep.ts";
+
+export const USAGE = [SWEEP_USAGE, QUEUES_USAGE, REPLAY_USAGE].join("\n\n");
+
+/** Parse a command's arguments, then run it. Exit code 2 for bad arguments, 1 for a failed run. */
+async function command<A>(
+  argv: readonly string[],
+  parse: (argv: readonly string[]) => A,
+  run: (args: A) => Promise<boolean>,
+): Promise<number> {
+  let args: A;
+  try {
+    args = parse(argv);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    return 2;
+  }
+  return (await run(args)) ? 0 : 1;
+}
 
 /** `pnpm ops <command>`: returns the process exit code. */
 export async function main(argv: readonly string[]): Promise<number> {
-  const [command, ...rest] = argv;
-  if (command === "sweep") {
-    let args: SweepArgs;
-    try {
-      args = parseSweepArgs(rest);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : error);
-      return 2;
-    }
-    return (await runSweep(args)) ? 0 : 1;
-  }
-  console.error(`ops: unknown command ${command ?? "(none)"}\n\n${USAGE}`);
+  const [name, ...rest] = argv;
+  if (name === "sweep") return command(rest, parseSweepArgs, runSweep);
+  if (name === "queues") return command(rest, parseQueuesArgs, runQueues);
+  if (name === "replay") return command(rest, parseReplayArgs, runReplay);
+  console.error(`ops: unknown command ${name ?? "(none)"}\n\n${USAGE}`);
   return 2;
 }

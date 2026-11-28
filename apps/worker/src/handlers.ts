@@ -9,17 +9,15 @@ import { createTriageHandler, type TriageDeps } from "./triage.ts";
 
 /**
  * What `pnpm ops sweep --once` may work: every queue with a handler here. Never `triage` (sweepOnce
- * refuses it). Phase 4 replaces the spike queues with the real ones.
+ * refuses it). Part B has no handler for `conversion-*` (Phase 10) or `hubspot-upsert` (Phase 9), and
+ * nothing sends to them yet. The two spike queues exist only where a Spike A check created them.
  */
 export const sweeperHandlers: QueueHandlers = {
   [SPIKE_ECHO_QUEUE]: spikeEchoHandler("sweeper"),
   [SPIKE_KILL_QUEUE]: spikeEchoHandler("sweeper"),
 };
 
-/**
- * What the local worker adds on top: `triage`, which only it may consume (it is the only process that
- * can reach Sim). Phase 4's worker loop registers these next to the sweeper's queues.
- */
+/** What the local worker consumes. `triage` is its alone: only this process can reach Sim. */
 export function localWorkerHandlers(deps: TriageDeps): QueueHandlers {
   return { [TRIAGE_QUEUE]: createTriageHandler(deps) };
 }

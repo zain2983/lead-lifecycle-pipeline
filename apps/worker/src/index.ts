@@ -1,4 +1,74 @@
-// Local worker: consumes every queue and is the only consumer of `triage`, because only this process can
-// reach self-hosted Sim on the Mac. Spike A (Phase 1) and Phase 4 fill this in.
-console.error("worker: not implemented yet (PLAN.md Phase 4)");
-process.exitCode = 1;
+// The local worker: `pnpm --filter @repo/worker start`. It consumes every queue that has a handler and is
+// the only consumer of `triage`, because only this process can reach self-hosted Sim on the Mac.
+// SIGINT or SIGTERM stops it gracefully; a second one, at least a second later, exits at once.
+import { loadEnv } from "@repo/core";
+import { loadRootEnvFile } from "@repo/core/dotenv";
+import { createPgPool, createPrismaClient } from "@repo/db";
+import { createBoss } from "@repo/queue";
+import { localWorkerHandlers } from "./handlers.ts";
+import { triageDepsFromEnv } from "./triage.ts";
+import { startWorker, type Worker } from "./worker.ts";
+
+const log = (event: Record<string, unknown>) =>
+  console.info(JSON.stringify({ at: new Date().toISOString(), ...event }));
+
+loadRootEnvFile();
+const env = loadEnv(["database", "databaseDirect", "hubspotTokenRefresh", "hubspotApi"]);
+// Prisma on DATABASE_URL (the transaction pooler when hosted); pg-boss on DIRECT_URL (the session
+// pooler), because LISTEN needs it (docs/adr/0002-queue-and-db.md).
+const pool = createPgPool(env.DATABASE_URL, { max: 3, applicationName: "worker:prisma" });
+const prisma = createPrismaClient(pool);
+const deps = {
+  ...triageDepsFromEnv(env, prisma),
+  // About 0.4 s a round trip to the hosted database from the Mac, and about 1.6 s to open a connection.
+  transaction: { timeout: 20_000, maxWait: 10_000 },
+  log,
+};
+
+let worker: Worker | undefined;
+let signalledAt: number | undefined;
+async function shutdown(signal: string): Promise<void> {
+  if (signalledAt !== undefined) {
+    // pnpm may forward the same Ctrl-C the terminal already delivered.
+    if (Date.now() - signalledAt < 1_000) return;
+    log({ msg: "second signal: exiting without waiting", signal });
+    process.exit(1);
+  }
+  signalledAt = Date.now();
+  log({ msg: "stopping: waiting for running jobs", signal });
+  try {
+    await worker?.stop();
+    await prisma.$disconnect();
+    await pool.end();
+    log({ msg: "stopped", ms: Date.now() - signalledAt });
+    process.exit(process.exitCode ?? 0);
+  } catch (error) {
+    log({ msg: "stop failed", error: error instanceof Error ? error.message : String(error) });
+    process.exit(1);
+  }
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.on(signal, () => void shutdown(signal));
+
+try {
+  worker = await startWorker({
+    makeBoss: () =>
+      createBoss({
+        mode: "worker",
+        connectionString: env.DIRECT_URL,
+        onError: (error) =>
+          log({
+            msg: "pg-boss error",
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      }),
+    handlers: localWorkerHandlers(deps),
+    log,
+  });
+} catch (error) {
+  log({
+    msg: "worker failed to start",
+    error: error instanceof Error ? error.message : String(error),
+  });
+  process.exit(1);
+}

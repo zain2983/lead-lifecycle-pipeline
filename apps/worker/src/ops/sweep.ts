@@ -1,15 +1,37 @@
 import { parseArgs } from "node:util";
 import { loadEnv } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
-import { createPrismaClient } from "@repo/db";
-import { createBoss, ensureQueues, SPIKE_QUEUES, type SweepSummary, sweepOnce } from "@repo/queue";
+import { createPgPool, createPrismaClient } from "@repo/db";
+import {
+  createBoss,
+  ensureQueues,
+  type PgBoss,
+  type SweepSummary,
+  startBossWithRetry,
+  sweepOnce,
+} from "@repo/queue";
 import { sweeperHandlers } from "../handlers.ts";
 
 export const USAGE = `usage: pnpm ops sweep --once [--budget <seconds>]
 
-  sweep --once   pg-boss maintenance (expire abandoned jobs so they retry, retention), then work every
-                 queue this process has a handler for except triage, within the budget (default 240 s),
-                 then write a Heartbeat row (source "sweeper") and stop. This is what sweeper.yml runs.`;
+  sweep --once   create or update the queues, pg-boss maintenance (expire abandoned jobs so they retry,
+                 retention), release contacts held behind dead-lettered triage jobs, then work every queue
+                 this process has a handler for except triage, within the budget (default 240 s), report
+                 blocked contacts, write a Heartbeat row (source "sweeper") and stop. This is what
+                 sweeper.yml runs.`;
+
+/** A hold longer than one sweep interval is reported as a warning (docs/adr/0002-queue-and-db.md). */
+export const BLOCKED_ALERT_SECONDS = 10 * 60;
+
+/** GitHub Actions annotations for contacts held too long. IDs only. */
+export function blockedWarnings(blocked: SweepSummary["blocked"]): string[] {
+  return blocked
+    .filter((b) => b.blockedSeconds === null || b.blockedSeconds > BLOCKED_ALERT_SECONDS)
+    .map(
+      (b) =>
+        `::warning title=Blocked contact::${b.queue}: contact ${b.key} held by job ${b.jobId} for ${b.blockedSeconds ?? "?"} s. See pnpm ops queues.`,
+    );
+}
 
 export interface SweepArgs {
   budgetSeconds: number;
@@ -35,15 +57,19 @@ export function parseSweepArgs(argv: readonly string[]): SweepArgs {
 /** Run one sweep. Returns false when it failed (the Heartbeat row records why). */
 export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
   loadRootEnvFile();
-  // A CLI on Actions: the session pooler (DIRECT_URL), like migrations. See ADR 0002.
-  const { DIRECT_URL } = loadEnv(["databaseDirect"]);
-  const boss = createBoss({ mode: "sweeper", connectionString: DIRECT_URL });
-  const prisma = createPrismaClient(DIRECT_URL);
+  // pg-boss on the session pooler (DIRECT_URL), like migrations; Prisma on the transaction pooler.
+  // See ADR 0002.
+  const { DATABASE_URL, DIRECT_URL } = loadEnv(["database", "databaseDirect"]);
+  const pool = createPgPool(DATABASE_URL, { max: 2, applicationName: "sweeper:prisma" });
+  const prisma = createPrismaClient(pool);
+  let boss: PgBoss | undefined;
   let summary: SweepSummary | undefined;
   let failure: string | undefined;
   try {
-    await boss.start();
-    await ensureQueues(boss, SPIKE_QUEUES);
+    boss = await startBossWithRetry(() =>
+      createBoss({ mode: "sweeper", connectionString: DIRECT_URL }),
+    );
+    await ensureQueues(boss);
     summary = await sweepOnce(boss, sweeperHandlers, { budgetSeconds });
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
@@ -54,13 +80,17 @@ export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
       data: { source: "sweeper", detail: JSON.stringify(detail) },
     });
     console.log(JSON.stringify({ sweep: detail, heartbeatId: heartbeat.id.toString() }));
+    if (process.env.GITHUB_ACTIONS) {
+      for (const line of blockedWarnings(summary?.blocked ?? [])) console.log(line);
+    }
   } catch (error) {
     failure ??= `heartbeat: ${error instanceof Error ? error.message : String(error)}`;
     console.log(JSON.stringify({ sweep: detail, heartbeatError: failure }));
   } finally {
     // stop() waits (up to 10 s) for a batch still running when the budget ran out.
-    await boss.stop({ timeout: 10_000 }).catch((error: unknown) => console.error(error));
+    await boss?.stop({ timeout: 10_000 }).catch((error: unknown) => console.error(error));
     await prisma.$disconnect();
+    await pool.end();
   }
   return failure === undefined;
 }
