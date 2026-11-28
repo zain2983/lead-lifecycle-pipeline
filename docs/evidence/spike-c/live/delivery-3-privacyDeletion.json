@@ -1,0 +1,51 @@
+{
+  "receivedAt": "2026-11-28T19:01:28.840Z",
+  "method": "POST",
+  "requestUrl": "https://localhost:3100/api/webhooks/hubspot",
+  "signedUri": "https://call-surf-mind-erp.trycloudflare.com/api/webhooks/hubspot",
+  "headers": {
+    "accept": "*/*",
+    "accept-encoding": "gzip",
+    "cdn-loop": "cloudflare; loops=1; subreqs=1",
+    "cf-ew-via": "15",
+    "cf-visitor": "{\"scheme\":\"https\"}",
+    "cf-worker": "trycloudflare.com",
+    "connection": "keep-alive",
+    "content-length": "248",
+    "content-type": "application/json",
+    "host": "call-surf-mind-erp.trycloudflare.com",
+    "user-agent": "HubSpot Connect 2.0 (http://dev.hubspot.com/) (namespace: webhooks-nio-http-client) - WebhooksExecutorDaemon-executor",
+    "x-forwarded-host": "call-surf-mind-erp.trycloudflare.com",
+    "x-forwarded-port": "3100",
+    "x-forwarded-proto": "https",
+    "x-hubspot-request-timestamp": "1795892488215",
+    "x-hubspot-signature": "9bee0c\u2026[redacted]",
+    "x-hubspot-signature-v3": "DkqWh8\u2026[redacted]",
+    "x-hubspot-signature-version": "v1",
+    "x-hubspot-timeout-millis": "10000"
+  },
+  "rawBody": "[{\"eventId\":3848162234,\"subscriptionId\":8801957,\"portalId\":248175909,\"appId\":64141984,\"occurredAt\":1795892487056,\"subscriptionType\":\"contact.privacyDeletion\",\"attemptNumber\":0,\"objectId\":609070163678,\"changeFlag\":\"DELETED\",\"changeSource\":\"CRM_UI\"}]",
+  "status": 200,
+  "response": {
+    "ok": true,
+    "received": 1,
+    "stored": 1,
+    "duplicates": 0,
+    "enqueued": 0,
+    "purged": 1
+  },
+  "rawBodyParsed": [
+    {
+      "eventId": 3848162234,
+      "subscriptionId": 8801957,
+      "portalId": 248175909,
+      "appId": 64141984,
+      "occurredAt": 1795892487056,
+      "subscriptionType": "contact.privacyDeletion",
+      "attemptNumber": 0,
+      "objectId": 609070163678,
+      "changeFlag": "DELETED",
+      "changeSource": "CRM_UI"
+    }
+  ]
+}

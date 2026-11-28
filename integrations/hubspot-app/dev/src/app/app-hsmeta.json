@@ -22,6 +22,11 @@
       ],
       "optionalScopes": [],
       "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [],
+      "img": [],
+      "iframe": []
     }
   }
 }
