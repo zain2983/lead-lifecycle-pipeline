@@ -103,12 +103,27 @@ export const envGroups = {
     /** Listing paused runs (GET /api/v2/workflows/runs/paused) needs the workspace. */
     SIM_WORKSPACE_ID: z.string().min(1),
   }),
+  /** What the local worker's triage job runs: one deployed version of sim/lead-triage, for one portal. */
   simTriage: z.object({
     SIM_TRIAGE_WORKFLOW_ID: z.string().min(1),
+    /** The deployment version to run (`run.version`). Part of every run ID. */
+    SIM_TRIAGE_WORKFLOW_VERSION: z.coerce.number().int().positive(),
+    /**
+     * The portal the workflow's HubSpot credential belongs to. Contacts of any other portal are never sent
+     * to Sim, which would read and write them in the wrong account.
+     */
+    SIM_TRIAGE_PORTAL_ID: z
+      .string()
+      .regex(/^[1-9]\d{0,18}$/, "must be a portal ID")
+      .transform((value) => BigInt(value)),
   }),
   simApprovals: z.object({
     /** Shared secret the Human block's notification webhook sends to /api/sim/approvals. */
     SIM_APPROVAL_SECRET: z.string().min(24),
+  }),
+  /** Approve and Reject on the console's Approvals page (web). */
+  consoleAdmin: z.object({
+    ADMIN_PASSCODE: z.string().min(16),
   }),
   /** sweeper.yml's daily step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({

@@ -173,6 +173,12 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+      '@repo/crm-hubspot':
+        specifier: workspace:*
+        version: link:../crm-hubspot
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
       zod:
         specifier: 'catalog:'
         version: 4.6.7
