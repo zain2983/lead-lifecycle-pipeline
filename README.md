@@ -24,11 +24,13 @@ docs/           ADRs, evidence from real platforms, QA write-ups
 
 ## Data model
 
-Postgres through Prisma 7 ([`packages/db/prisma/schema.prisma`](packages/db/prisma/schema.prisma)). These are the
-tables the triage agent needs. Attribution sessions, consent, identifiers, conversions, deliveries, corrections and
-reconciliation come later. pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few rules live in
-the migration as CHECK constraints: reserved-domain emails only; `unknown` as the status of a run that timed out; a
-decision always has an approver and a time; and a shadow run is never resumed.
+Postgres through Prisma 7 ([`packages/db/prisma/schema.prisma`](packages/db/prisma/schema.prisma)). It holds the
+leads and triage runs, and the conversion side: attribution sessions, consent, identifiers, conversion events,
+deliveries, corrections and reconciliation (the tables exist; delivery, corrections and reconciliation aren't built
+yet). pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few rules live in the migrations as
+CHECK constraints and triggers: reserved-domain emails only; a timed-out run or send is `unknown`; a decision always
+has an approver and a time; an agent-approved event is never primary; consent records and delivery attempts are
+append-only; and purging a lead deletes its hashed identifiers.
 
 The diagram is generated from the schema (`pnpm --filter @repo/db erd`), and a test fails if it is stale.
 
@@ -90,7 +92,7 @@ erDiagram
     BigInt hubspotContactId "nullable"
     TriageDisposition triageDisposition "nullable"
     DateTime dispositionAt "nullable"
-    String syntheticKey UK "nullable"
+    String syntheticKey "nullable"
     DateTime piiPurgedAt "nullable"
     DateTime createdAt
     DateTime updatedAt
@@ -187,6 +189,144 @@ erDiagram
     Decimal costUsd "nullable"
     DateTime createdAt
   }
+  AttributionSession {
+    String id PK
+    String siteId FK
+    DateTime firstSeenAt
+    DateTime lastSeenAt
+    String landingUrl "nullable"
+    String referrer "nullable"
+    String gclid "nullable"
+    String gbraid "nullable"
+    String wbraid "nullable"
+    String fbclid "nullable"
+    String fbc "nullable"
+    String fbp "nullable"
+    String utmSource "nullable"
+    String utmMedium "nullable"
+    String utmCampaign "nullable"
+    String utmTerm "nullable"
+    String utmContent "nullable"
+    String userAgent "nullable"
+    DateTime piiPurgedAt "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  ConsentRecord {
+    BigInt id PK
+    String sessionId "nullable"
+    String leadId FK "nullable"
+    ConsentState adStorage
+    ConsentState analyticsStorage
+    ConsentState adUserData
+    ConsentState adPersonalization
+    Boolean gpc
+    String bannerVersion "nullable"
+    String regionRule "nullable"
+    String source
+    DateTime recordedAt
+    DateTime createdAt
+  }
+  Identifier {
+    BigInt id PK
+    String leadId FK
+    IdentifierType type
+    AdDestination normalizedFor
+    String sha256
+    DateTime createdAt
+  }
+  ConversionEvent {
+    String id PK
+    String leadId FK
+    String eventId UK
+    ConversionAction action
+    String occurrenceKey
+    ConversionTier tier
+    ConversionRecorder recordedBy
+    BigInt crmEventId FK "nullable"
+    DateTime eventTime
+    DateTime clickAt "nullable"
+    Decimal value "nullable"
+    String currency "nullable"
+    Json routingDecision
+    String ruleVersion
+    DateTime createdAt
+  }
+  DeliveryAttempt {
+    BigInt id PK
+    String conversionEventId FK
+    AdDestination destination
+    Int attemptNumber
+    DeliveryMode mode
+    Json requestRedacted
+    Json response "nullable"
+    Int httpStatus "nullable"
+    DeliveryState status
+    String errorClass "nullable"
+    String platformRequestId "nullable"
+    DateTime startedAt
+    DateTime finishedAt
+    DateTime createdAt
+  }
+  DeliveryStatus {
+    String conversionEventId FK
+    AdDestination destination
+    DeliveryState state
+    String reason "nullable"
+    String ruleVersion "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  CorrectionBatch {
+    String id PK
+    AdDestination destination
+    CorrectionPath path
+    String ruleVersion
+    ApprovalDecision decision "nullable"
+    String approver "nullable"
+    DateTime decidedAt "nullable"
+    String filePath "nullable"
+    DateTime submittedAt "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  CorrectionItem {
+    String id PK
+    String batchId FK
+    String conversionEventId FK
+    CorrectionKind kind
+    String reason
+    Decimal restatedValue "nullable"
+    String currency "nullable"
+    String status
+    Json result "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  ReconciliationRun {
+    String id PK
+    DateTime clickDateFrom
+    DateTime clickDateTo
+    String timeZone
+    String ruleVersion
+    String status
+    Int unexplainedGap "nullable"
+    DateTime startedAt
+    DateTime completedAt "nullable"
+  }
+  ReconciliationRow {
+    BigInt id PK
+    String runId FK
+    DateTime clickDate
+    String action
+    String destination
+    String hop
+    ReconciliationBucket bucket
+    String reason
+    String ruleVersion "nullable"
+    Int count
+    Boolean immature
+  }
   Site |o--o{ Lead : "siteId"
   Lead |o--o{ CrmEvent : "leadId"
   Lead ||--o{ AgentRun : "leadId"
@@ -195,6 +335,16 @@ erDiagram
   Approval |o--o| EvalCase : "promotedFromApprovalId"
   EvalRun ||--o{ EvalResult : "evalRunId"
   EvalCase ||--o{ EvalResult : "evalCaseId"
+  Site ||--o{ AttributionSession : "siteId"
+  Lead |o--o{ ConsentRecord : "leadId"
+  Lead ||--o{ Identifier : "leadId"
+  Lead ||--o{ ConversionEvent : "leadId"
+  CrmEvent |o--o{ ConversionEvent : "crmEventId"
+  ConversionEvent ||--o{ DeliveryAttempt : "conversionEventId"
+  ConversionEvent ||--o{ DeliveryStatus : "conversionEventId"
+  CorrectionBatch ||--o{ CorrectionItem : "batchId"
+  ConversionEvent ||--o{ CorrectionItem : "conversionEventId"
+  ReconciliationRun ||--o{ ReconciliationRow : "runId"
 ```
 
 Enums:
@@ -205,6 +355,17 @@ Enums:
 - `AgentRunMode`: `shadow` · `propose`
 - `ApprovalDecision`: `approved` · `rejected`
 - `EvalSplit`: `dev` · `test`
+- `AdDestination`: `google` · `meta`
+- `ConsentState`: `granted` · `denied` · `unspecified`
+- `IdentifierType`: `email` · `phone`
+- `ConversionAction`: `lead` · `call` · `mql` · `qualified_call` · `sql_accepted` · `verified` · `showed` · `closed_won` · `admit`
+- `ConversionTier`: `primary` · `secondary`
+- `ConversionRecorder`: `website` · `call_tracking` · `agent_approved` · `person` · `simulated_sales`
+- `DeliveryState`: `accepted` · `partial` · `rejected` · `not_sent_policy` · `duplicate` · `pending` · `unknown`
+- `DeliveryMode`: `validate_only` · `test_event` · `ingest`
+- `CorrectionPath`: `data_manager` · `ui_file` · `not_correctable`
+- `CorrectionKind`: `retract` · `restate`
+- `ReconciliationBucket`: `passed` · `excluded_by_policy` · `lost_or_pending`
 <!-- erd:end -->
 
 ## Run it locally
