@@ -27,13 +27,20 @@ export interface PurgeResult {
 }
 
 /**
- * `contact.privacyDeletion`: null every PII column of the contact's Lead and set `pii_purged_at`. The row
- * stays, with its IDs, timestamps, disposition and links, so reconciliation still counts it. DB-only and
+ * `contact.privacyDeletion`: remove the contact's text everywhere this database holds it. DB-only and
  * idempotent, so it runs inside the webhook transaction. Returns null when no Lead matches (the contact
  * never became one). Logs nothing itself: the caller logs IDs only.
  *
- * Phase 5 note: `agent_run.output` and `approval.diff` will hold the agent's evidence, which quotes the
- * lead's text. This purge must cover them once those tables are written.
+ * - `lead`: every PII column becomes NULL and `pii_purged_at` is set. The row stays, with its IDs,
+ *   timestamps, disposition and links, so reconciliation still counts it.
+ * - `agent_run.output` and `.error`, `approval.diff` and `.comment`: the agent's evidence quotes the lead's
+ *   text. IDs, statuses, timings and the disposition stay. An approval the worker hasn't resumed yet becomes
+ *   a rejection by `privacy-purge`, so nothing is written for a deleted contact and Sim's run still ends.
+ * - pg-boss job outputs, including the copy a dead-letter job keeps (`source_output`): they hold error
+ *   text from outside services. A job's data holds IDs only and is kept.
+ *
+ * Writers of the agent tables take the same lock and check `pii_purged_at` (@repo/agent-runtime/store). Not
+ * covered, because they aren't in this database: Sim's own execution logs and paused-run snapshots.
  */
 export async function purgeLeadPii(
   tx: Tx,
@@ -41,6 +48,7 @@ export async function purgeLeadPii(
   contactId: bigint,
 ): Promise<PurgeResult | null> {
   await lockHubSpotContact(tx, portalId, contactId);
+  await purgeJobOutputs(tx, portalId, contactId);
   const lead = await tx.lead.findUnique({
     where: {
       hubspotPortalId_hubspotContactId: { hubspotPortalId: portalId, hubspotContactId: contactId },
@@ -48,6 +56,7 @@ export async function purgeLeadPii(
     select: { id: true, piiPurgedAt: true },
   });
   if (!lead) return null;
+  await purgeAgentRecords(tx, lead.id);
   if (lead.piiPurgedAt) return { leadId: lead.id, alreadyPurged: true };
   await tx.$executeRaw`
     UPDATE lead SET email = NULL, first_name = NULL, last_name = NULL, phone = NULL,
@@ -55,6 +64,31 @@ export async function purgeLeadPii(
       pii_purged_at = now(), updated_at = now()
     WHERE id = ${lead.id}::uuid`;
   return { leadId: lead.id, alreadyPurged: false };
+}
+
+async function purgeAgentRecords(tx: Tx, leadId: string): Promise<void> {
+  await tx.$executeRaw`
+    UPDATE agent_run SET output = NULL, error = NULL, updated_at = now()
+    WHERE lead_id = ${leadId}::uuid AND (output IS NOT NULL OR error IS NOT NULL)`;
+  await tx.$executeRaw`
+    UPDATE approval SET decision = 'rejected', approver = 'privacy-purge', decided_at = now(),
+      updated_at = now()
+    WHERE resumed_at IS NULL AND approver IS DISTINCT FROM 'privacy-purge'
+      AND agent_run_id IN (SELECT id FROM agent_run WHERE lead_id = ${leadId}::uuid)`;
+  await tx.$executeRaw`
+    UPDATE approval SET diff = '{"purged": true}'::jsonb, comment = NULL, updated_at = now()
+    WHERE agent_run_id IN (SELECT id FROM agent_run WHERE lead_id = ${leadId}::uuid)`;
+}
+
+/** Skipped where pg-boss has never been migrated into the database. */
+async function purgeJobOutputs(tx: Tx, portalId: bigint, contactId: bigint): Promise<void> {
+  const [found] = await tx.$queryRaw<{ present: boolean }[]>`
+    SELECT to_regclass('pgboss.job') IS NOT NULL AS present`;
+  if (!found?.present) return;
+  await tx.$executeRaw`
+    UPDATE pgboss.job SET output = NULL, source_output = NULL
+    WHERE data->>'portalId' = ${portalId.toString()} AND data->>'contactId' = ${contactId.toString()}
+      AND (output IS NOT NULL OR source_output IS NOT NULL)`;
 }
 
 export type LeadUpsertOutcome =
