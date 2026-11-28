@@ -8,7 +8,13 @@ export {
   releaseDeadLettered,
   type SchemaOption,
 } from "./dead-letter.ts";
-export { type DrainSummary, drainQueues, type JobHandler, type QueueHandlers } from "./drain.ts";
+export {
+  assertDrainableAfterResponse,
+  type DrainSummary,
+  drainQueues,
+  type JobHandler,
+  type QueueHandlers,
+} from "./drain.ts";
 export {
   inspectQueues,
   JOB_STATES,

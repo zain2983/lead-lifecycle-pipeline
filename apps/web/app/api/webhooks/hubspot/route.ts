@@ -1,13 +1,18 @@
 import { loadEnv } from "@repo/core";
 import type { HubSpotWebhookEvent } from "@repo/crm-hubspot";
+import { after } from "next/server";
+import { scheduleAfterDrain } from "../../../../lib/after-drain.ts";
 import { startWebBoss, webDb } from "../../../../lib/db.ts";
 import { fileCapture } from "../../../../lib/hubspot/capture.ts";
 import { ingestHubSpotEvents } from "../../../../lib/hubspot/intake.ts";
 import { handleHubSpotWebhook } from "../../../../lib/hubspot/webhook.ts";
 
 export const dynamic = "force-dynamic";
-/** HubSpot gives up after 5 s; the intake's transaction times out at 4 s and answers 500 instead. */
-export const maxDuration = 10;
+/**
+ * HubSpot gives up after 5 s; the intake's transaction times out at 4 s and answers 500 instead. The rest
+ * is for the `after()` drain (20 s plus start and stop), which runs once the response is out.
+ */
+export const maxDuration = 60;
 
 /** One pg-boss instance per invocation on the shared pool, stopped before the answer goes out. */
 async function ingest(databaseUrl: string, events: HubSpotWebhookEvent[]) {
@@ -23,7 +28,7 @@ async function ingest(databaseUrl: string, events: HubSpotWebhookEvent[]) {
 // Read at request time, not import time, so `next build` works without HubSpot credentials.
 export async function POST(request: Request): Promise<Response> {
   const env = loadEnv(["hubspotWebhook", "database"]);
-  return handleHubSpotWebhook(request, {
+  const response = await handleHubSpotWebhook(request, {
     clientSecret: env.HUBSPOT_CLIENT_SECRET,
     publicWebhookUrl: env.PUBLIC_WEBHOOK_URL,
     ingest: (events) => ingest(env.DATABASE_URL, events),
@@ -33,4 +38,7 @@ export async function POST(request: Request): Promise<Response> {
         ? fileCapture(env.HUBSPOT_WEBHOOK_CAPTURE_DIR)
         : undefined,
   });
+  // Schedules nothing until a DB-only queue exists (lib/after-drain.ts).
+  if (response.ok) scheduleAfterDrain(after, env.DATABASE_URL);
+  return response;
 }

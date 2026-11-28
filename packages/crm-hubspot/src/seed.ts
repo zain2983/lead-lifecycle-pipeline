@@ -73,3 +73,16 @@ export function seedInputs(account: Account, seed: number): ContactInput[] {
     label: lead.key,
   }));
 }
+
+/** `--account demo,eval`: a comma-separated list, each account once. Throws on anything else. */
+export function parseAccounts(value: string | undefined): Account[] {
+  const names = (value ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const unknown = names.filter((name) => !(ACCOUNTS as readonly string[]).includes(name));
+  if (names.length === 0 || unknown.length > 0) {
+    throw new Error(`--account must be a comma-separated list of ${ACCOUNTS.join(", ")}`);
+  }
+  return [...new Set(names)] as Account[];
+}
