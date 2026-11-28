@@ -1,4 +1,4 @@
-import { loadEnv } from "@repo/core";
+import { CONVERSION_ACTIONS, conversionEventId, loadEnv } from "@repo/core";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -115,6 +115,23 @@ describe("lead.synthetic_key", () => {
 });
 
 describe("conversion_event", () => {
+  it("agrees with @repo/core on the actions, which repeat and which may be primary", async () => {
+    const { rows } = await client.query<{ value: string }>(
+      "SELECT unnest(enum_range(NULL::conversion_action))::text AS value",
+    );
+    expect(rows.map((r) => r.value)).toEqual(Object.keys(CONVERSION_ACTIONS));
+    const leadId = await lead();
+    for (const [name, spec] of Object.entries(CONVERSION_ACTIONS)) {
+      const action = name as keyof typeof CONVERSION_ACTIONS;
+      const occurrence = spec.repeatable ? "booking-1" : "";
+      const eventId = conversionEventId({ leadId, action, occurrenceKey: occurrence });
+      expect(
+        await violation(insertEvent, eventParams(leadId, { action, occurrence, eventId })),
+        action,
+      ).toBe(spec.primaryEligible ? null : "conversion_event_primary_is_a_sales_outcome");
+    }
+  });
+
   it("never lets an agent-approved event be primary", async () => {
     const leadId = await lead();
     expect(
