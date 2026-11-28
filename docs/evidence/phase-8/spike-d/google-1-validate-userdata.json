@@ -1,0 +1,43 @@
+{
+  "destinations": [
+    {
+      "operatingAccount": {
+        "accountType": "GOOGLE_ADS",
+        "accountId": "<CLIENT_ACCOUNT_ID>"
+      },
+      "loginAccount": {
+        "accountType": "GOOGLE_ADS",
+        "accountId": "<MANAGER_ACCOUNT_ID>"
+      },
+      "productDestinationId": "<CONVERSION_ACTION_ID>"
+    }
+  ],
+  "encoding": "HEX",
+  "validateOnly": true,
+  "events": [
+    {
+      "transactionId": "26e8b3170582187c69e96c1d805155001da50bf9fe4ef01da9e28351de1ce418",
+      "eventTimestamp": "<RFC3339_EVENT_TIME>",
+      "eventSource": "WEB",
+      "adIdentifiers": {
+        "gclid": "synthetic-gclid-spike-d-userdata"
+      },
+      "conversionValue": 1,
+      "currency": "USD",
+      "consent": {
+        "adUserData": "CONSENT_GRANTED",
+        "adPersonalization": "CONSENT_GRANTED"
+      },
+      "userData": {
+        "userIdentifiers": [
+          {
+            "emailAddress": "6356bcce44e31ba3869299a6ad734dab89e3598ccbd0de2861bc1298b4c7aa26"
+          },
+          {
+            "phoneNumber": "69c81a41b5e18988d4601a936370a48fbc16ca4c2fa66624e73788d5828d9f87"
+          }
+        ]
+      }
+    }
+  ]
+}

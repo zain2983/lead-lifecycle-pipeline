@@ -1,0 +1,31 @@
+
+ RUN  v5.1.2 <repo>/packages/db
+
+ ✓ test/erd.test.ts > README ERD > matches the Prisma schema (run `pnpm --filter @repo/db erd` after a schema change) 3ms
+ ✓ test/erd.test.ts > README ERD > draws a relation from the model that holds the foreign key, with its cardinality 0ms
+ ✓ test/rls.test.ts > row-level security > is enabled on every table in public, including Prisma's own 37ms
+ ✓ test/rls.test.ts > row-level security > doesn't hide rows from the owner the app connects as 1ms
+ ✓ test/tnt-constraints.test.ts > lead.synthetic_key > is unique within a portal, not across portals 40ms
+ ✓ test/tnt-constraints.test.ts > lead.synthetic_key > takes a session handle that has no stored session 3ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > agrees with @repo/core on the actions, which repeat and which may be primary 17ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > never lets an agent-approved event be primary 4ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > takes a primary event only for a sales outcome a person (or the simulator) recorded 7ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > needs an occurrence key exactly for repeatable actions 6ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > counts a once-per-lead action once, and each event ID once 6ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > takes a browser UUID as the event ID only for the website lead 4ms
+ ✓ test/tnt-constraints.test.ts > conversion_event > keeps value and currency together 7ms
+ ✓ test/tnt-constraints.test.ts > the delivery ledger > is append-only 12ms
+ ✓ test/tnt-constraints.test.ts > the delivery ledger > can't call an unanswered send accepted, or record a withheld one as an attempt 10ms
+ ✓ test/tnt-constraints.test.ts > the delivery ledger > needs a reason for every state but accepted and pending, and a rule for a policy one 6ms
+ ✓ test/tnt-constraints.test.ts > consent_record > needs a session or a lead, and a known source 4ms
+ ✓ test/tnt-constraints.test.ts > consent_record > is append-only 4ms
+ ✓ test/tnt-constraints.test.ts > a privacy deletion > deletes the hashes, clears the session's identifying columns, and refuses new hashes 11ms
+ ✓ test/tnt-constraints.test.ts > corrections > submits only an approved batch, and corrects nothing on Meta 7ms
+ ✓ test/tnt-constraints.test.ts > corrections > carries a corrected total exactly for a restatement 6ms
+ ✓ test/tnt-constraints.test.ts > reconciliation > gives every gap a reason, every policy exclusion a rule, and a completed run its gap 10ms
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  01:43:18
+   Duration  380ms (tests 44%, import 32%, transform 22%, worker 1%)
+

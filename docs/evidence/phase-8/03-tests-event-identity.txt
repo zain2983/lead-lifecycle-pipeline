@@ -1,0 +1,14 @@
+
+ RUN  v5.1.2 <repo>/packages/core
+
+ ✓ test/events.test.ts > conversionEventId > is sha256(lead_id|action) for a once-per-lead action 1ms
+ ✓ test/events.test.ts > conversionEventId > adds the occurrence key for a repeatable action 0ms
+ ✓ test/events.test.ts > conversionEventId > requires the key exactly where an action repeats 1ms
+ ✓ test/events.test.ts > conversionEventId > reuses the browser event ID for the website lead, unchanged 0ms
+ ✓ test/events.test.ts > conversionEventId > refuses what it would have to change or guess 0ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  01:43:17
+   Duration  126ms (transform 63%, import 22%, tests 10%, worker 5%)
+

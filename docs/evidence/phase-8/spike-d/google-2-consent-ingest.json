@@ -1,0 +1,60 @@
+{
+  "destinations": [
+    {
+      "operatingAccount": {
+        "accountType": "GOOGLE_ADS",
+        "accountId": "<CLIENT_ACCOUNT_ID>"
+      },
+      "loginAccount": {
+        "accountType": "GOOGLE_ADS",
+        "accountId": "<MANAGER_ACCOUNT_ID>"
+      },
+      "productDestinationId": "<CONVERSION_ACTION_ID>"
+    }
+  ],
+  "validateOnly": true,
+  "events": [
+    {
+      "transactionId": "011330131d74a0e68dd5cd1d9b5e02907f1c0a729f60ab92ce0eb87f4cc41f3e",
+      "eventTimestamp": "<RFC3339_EVENT_TIME>",
+      "eventSource": "WEB",
+      "adIdentifiers": {
+        "gclid": "synthetic-gclid-spike-d-granted"
+      },
+      "conversionValue": 1,
+      "currency": "USD",
+      "consent": {
+        "adUserData": "CONSENT_GRANTED",
+        "adPersonalization": "CONSENT_GRANTED"
+      }
+    },
+    {
+      "transactionId": "0ff74fb8f1c9c768f5f4a15527ed7421bb1154d3a7c552edb1c1881fa34cf650",
+      "eventTimestamp": "<RFC3339_EVENT_TIME>",
+      "eventSource": "WEB",
+      "adIdentifiers": {
+        "gclid": "synthetic-gclid-spike-d-denied"
+      },
+      "conversionValue": 1,
+      "currency": "USD",
+      "consent": {
+        "adUserData": "CONSENT_DENIED",
+        "adPersonalization": "CONSENT_DENIED"
+      }
+    },
+    {
+      "transactionId": "7deadb4713b6ab12b193f8f67bfc18687cc5270e05fb4edaaabf446712e51aac",
+      "eventTimestamp": "<RFC3339_EVENT_TIME>",
+      "eventSource": "WEB",
+      "adIdentifiers": {
+        "gclid": "synthetic-gclid-spike-d-unspecified"
+      },
+      "conversionValue": 1,
+      "currency": "USD",
+      "consent": {
+        "adUserData": "CONSENT_STATUS_UNSPECIFIED",
+        "adPersonalization": "CONSENT_STATUS_UNSPECIFIED"
+      }
+    }
+  ]
+}
