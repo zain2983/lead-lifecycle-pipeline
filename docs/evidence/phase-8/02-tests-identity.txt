@@ -1,0 +1,45 @@
+
+ RUN  v5.1.2 <repo>/packages/identity
+
+ ✓ test/golden.test.ts > Meta's published examples > email: trimmed and lower-cased 1ms
+ ✓ test/golden.test.ts > Meta's published examples > phone: (650)555-1212 in the US becomes 16505551212 0ms
+ ✓ test/golden.test.ts > Google's formatting guide > removes dots and the plus tag from gmail.com addresses 0ms
+ ✓ test/golden.test.ts > Google's formatting guide > keeps dots and plus signs on other domains 0ms
+ ✓ test/golden.test.ts > Google's formatting guide > formats a US phone number as E.164 with the plus sign 0ms
+ ✓ test/golden.test.ts > Google's worked example for offline conversions > email 0ms
+ ✓ test/golden.test.ts > Google's worked example for offline conversions > phone 0ms
+ ✓ test/golden.test.ts > Google Ads help's hashed examples > email 0ms
+ ✓ test/golden.test.ts > Google Ads help's hashed examples > phone 0ms
+ ✓ test/rules.test.ts > where the destinations differ > Gmail dots and tags go for Google and stay for Meta 1ms
+ ✓ test/rules.test.ts > where the destinations differ > a space inside an address is removed for Google and refused for Meta 0ms
+ ✓ test/rules.test.ts > where the destinations differ > one synthetic phone: + for Google, digits for Meta 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "   " 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "plain" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "a@" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "@example.com" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "a@b" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "a@@example.com" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > "a@example..com" 0ms
+ ✓ test/rules.test.ts > normalizeEmail refuses > a Gmail address with nothing left before the @ 0ms
+ ✓ test/rules.test.ts > normalizePhone > takes international forms without a default code 0ms
+ ✓ test/rules.test.ts > normalizePhone > completes a national number only with a calling code 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "555-0142" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "+1 201-555-014" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "+1 201-555-01420" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "+1 201-555-0142 ext 7" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "1-800-SYNTH" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "+0 000 000 000" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "+1234567890123456" 0ms
+ ✓ test/rules.test.ts > normalizePhone > refuses "201+555+0142" 0ms
+ ✓ test/rules.test.ts > normalizePhone > rejects a calling code that isn't one 0ms
+ ✓ test/rules.test.ts > hash once > never hashes a hash again 0ms
+ ✓ test/rules.test.ts > hash once > takes email and phone only: never an IP address, user agent, fbc or fbp 0ms
+ ✓ test/rules.test.ts > hash once > makes one row per destination rule set, leaving out what can't be normalised 0ms
+
+ Test Files  2 passed (2)
+      Tests  36 passed (36)
+   Start at  01:43:16
+   Duration  191ms (transform 68%, import 17%, worker 9%, tests 5%)
+

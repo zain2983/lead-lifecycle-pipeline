@@ -1,7 +1,7 @@
 // Prisma 7 schema. The connection URL lives in prisma.config.ts, not here.
 // Never run `prisma db pull`: pg-boss owns the `pgboss` schema in the same database, and Prisma only
-// manages the default `public` schema. PLAN.md section 6 lists the tables; Phase 2 adds the ones the
-// triage agent needs, Phase 8 adds the rest (sessions, consent, identifiers, conversions, deliveries,
+// manages the default `public` schema. PLAN.md section 6 lists the tables; Phase 2 added the ones the
+// triage agent needs, Phase 8 the rest (sessions, consent, identifiers, conversions, deliveries,
 // corrections, reconciliation).
 //
 // Conventions:
@@ -123,6 +123,115 @@ enum EvalSplit {
   @@map("eval_split")
 }
 
+/// An ad platform conversions are sent to.
+enum AdDestination {
+  google
+  meta
+
+  @@map("ad_destination")
+}
+
+/// One Consent Mode v2 signal. `unspecified` means nobody asked or nobody answered: never read it as granted.
+enum ConsentState {
+  granted
+  denied
+  unspecified
+
+  @@map("consent_state")
+}
+
+/// The only identifiers that are hashed (@repo/identity). IP, user agent, fbc and fbp are never hashed.
+enum IdentifierType {
+  email
+  phone
+
+  @@map("identifier_type")
+}
+
+/// docs/signal-design.md. Same values as `CONVERSION_ACTIONS` in @repo/core. Internal names: some of
+/// them say too much to be sent to a platform for a sensitive site.
+enum ConversionAction {
+  lead
+  call
+  mql
+  qualified_call
+  sql_accepted
+  verified
+  showed
+  closed_won
+  admit
+
+  @@map("conversion_action")
+}
+
+enum ConversionTier {
+  primary
+  secondary
+
+  @@map("conversion_tier")
+}
+
+/// Who says the thing happened. `simulated_sales` is the demo's sales simulator standing in for a person,
+/// kept apart from `person` so no report can pass one off as the other.
+enum ConversionRecorder {
+  website
+  call_tracking
+  agent_approved
+  person
+  simulated_sales
+
+  @@map("conversion_recorder")
+}
+
+/// Our own delivery states. `unknown`: we sent and got no answer (a timeout); the platform may or may not
+/// have it. `pending`: not finished, including accepted-for-processing without a final status yet.
+enum DeliveryState {
+  accepted
+  partial
+  rejected
+  not_sent_policy
+  duplicate
+  pending
+  unknown
+
+  @@map("delivery_state")
+}
+
+/// What a send was allowed to do. Only `ingest` can record a conversion in an account; `validate_only`
+/// records nothing, and `test_event` shows up in the platform's test tool.
+enum DeliveryMode {
+  validate_only
+  test_event
+  ingest
+
+  @@map("delivery_mode")
+}
+
+/// How a correction can reach the platform (PLAN Phase 12).
+enum CorrectionPath {
+  data_manager
+  ui_file
+  not_correctable
+
+  @@map("correction_path")
+}
+
+enum CorrectionKind {
+  retract
+  restate
+
+  @@map("correction_kind")
+}
+
+/// Where a counted record ended up at one reconciliation hop.
+enum ReconciliationBucket {
+  passed
+  excluded_by_policy
+  lost_or_pending
+
+  @@map("reconciliation_bucket")
+}
+
 // --- Domain -----------------------------------------------------------------------------------------
 
 /// A demo property. Fictional names and reserved domains only (`*.test`, example.com).
@@ -142,7 +251,8 @@ model Site {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  leads Lead[]
+  leads    Lead[]
+  sessions AttributionSession[]
 
   @@map("site")
 }
@@ -153,7 +263,8 @@ model Lead {
   id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Null for contacts created directly in HubSpot, until a site can be inferred.
   siteId            String?            @map("site_id") @db.Uuid
-  /// The attribution session handle. No relation yet: `AttributionSession` arrives in Phase 8.
+  /// The attribution session handle (`AttributionSession.id`). Deliberately not a foreign key: a handle
+  /// with no stored session (a stale cookie, a failed collect) must never block the lead or its conversions.
   sessionId         String?            @map("session_id") @db.Uuid
   source            LeadSource
   /// Made in the browser at submit and reused as the Pixel `eventID`, CAPI `event_id` and Data Manager
@@ -182,18 +293,24 @@ model Lead {
   triageDisposition TriageDisposition? @map("triage_disposition")
   dispositionAt     DateTime?          @map("disposition_at") @db.Timestamptz(3)
   /// Key of the `@repo/synthetic` record that produced this lead (every lead is synthetic in this repo).
-  syntheticKey      String?            @unique @map("synthetic_key")
+  /// Unique per portal, so a re-seed into a renewed test account keeps its keys.
+  syntheticKey      String?            @map("synthetic_key")
   piiPurgedAt       DateTime?          @map("pii_purged_at") @db.Timestamptz(3)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  site      Site?      @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  crmEvents CrmEvent[]
-  agentRuns AgentRun[]
+  site             Site?             @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  crmEvents        CrmEvent[]
+  agentRuns        AgentRun[]
+  consentRecords   ConsentRecord[]
+  identifiers      Identifier[]
+  conversionEvents ConversionEvent[]
 
   @@unique([hubspotPortalId, hubspotContactId])
+  @@unique([hubspotPortalId, syntheticKey])
   @@index([email])
   @@index([siteId, submittedAt])
+  @@index([sessionId])
   @@map("lead")
 }
 
@@ -229,8 +346,9 @@ model CrmEvent {
   receivedAt       DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
   leadId           String?  @map("lead_id") @db.Uuid
 
-  lead      Lead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  agentRuns AgentRun[]
+  lead             Lead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  agentRuns        AgentRun[]
+  conversionEvents ConversionEvent[]
 
   @@index([portalId, objectId, occurredAt])
   @@index([leadId])
@@ -381,4 +499,279 @@ model EvalResult {
   @@unique([evalRunId, evalCaseId])
   @@index([evalCaseId])
   @@map("eval_result")
+}
+
+// --- Attribution, consent and identity (Phase 8) ------------------------------------------------------
+
+/// One first-party session on a demo site. The collector only fills gaps: a value that is already set is
+/// never overwritten, and a session never overwrites a value the form supplied. A purged lead's session has
+/// its identifying columns cleared by a database trigger.
+model AttributionSession {
+  /// The handle in the first-party cookie.
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  siteId      String    @map("site_id") @db.Uuid
+  firstSeenAt DateTime  @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  landingUrl  String?   @map("landing_url")
+  referrer    String?
+  /// Click IDs exactly as received: case is significant (fbclid especially), never changed, never hashed.
+  gclid       String?
+  gbraid      String?
+  wbraid      String?
+  fbclid      String?
+  fbc         String?
+  fbp         String?
+  utmSource   String?   @map("utm_source")
+  utmMedium   String?   @map("utm_medium")
+  utmCampaign String?   @map("utm_campaign")
+  utmTerm     String?   @map("utm_term")
+  utmContent  String?   @map("utm_content")
+  /// Never hashed.
+  userAgent   String?   @map("user_agent")
+  piiPurgedAt DateTime? @map("pii_purged_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Restrict)
+
+  @@index([siteId, firstSeenAt])
+  @@map("attribution_session")
+}
+
+/// Append-only (a trigger refuses UPDATE, DELETE and TRUNCATE): a change of mind is a new row, so every
+/// policy exclusion can point at the state that was true at the time.
+model ConsentRecord {
+  id                BigInt       @id @default(autoincrement())
+  /// A session handle, not a foreign key (see `Lead.sessionId`). At least one of session or lead is set.
+  sessionId         String?      @map("session_id") @db.Uuid
+  leadId            String?      @map("lead_id") @db.Uuid
+  adStorage         ConsentState @map("ad_storage")
+  analyticsStorage  ConsentState @map("analytics_storage")
+  adUserData        ConsentState @map("ad_user_data")
+  adPersonalization ConsentState @map("ad_personalization")
+  /// Global Privacy Control as the browser sent it.
+  gpc               Boolean
+  bannerVersion     String?      @map("banner_version")
+  /// Which regional default applied, by our own rule name.
+  regionRule        String?      @map("region_rule")
+  /// Ours, checked in SQL: banner, form, server_gpc, synthetic_seed.
+  source            String
+  /// When the state took effect.
+  recordedAt        DateTime     @map("recorded_at") @db.Timestamptz(3)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lead Lead? @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@index([leadId, recordedAt])
+  @@index([sessionId, recordedAt])
+  @@map("consent_record")
+}
+
+/// A hashed identifier, normalised and hashed once per destination rule set (@repo/identity). A hash is
+/// still personal data: a trigger deletes these rows when the lead is purged, and refuses new ones after.
+model Identifier {
+  id            BigInt         @id @default(autoincrement())
+  leadId        String         @map("lead_id") @db.Uuid
+  type          IdentifierType
+  normalizedFor AdDestination  @map("normalized_for")
+  /// Lower-case hex SHA-256 (checked in SQL). The normalised plain text is never stored.
+  sha256        String
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, type, normalizedFor, sha256])
+  @@map("identifier")
+}
+
+// --- Conversions and delivery (Phase 8) ---------------------------------------------------------------
+
+/// Something that happened to a lead, once per (lead, action) or once per occurrence. SQL checks that an
+/// agent-approved event is never primary, and that a primary one was recorded by a person (or the
+/// simulator standing in for one).
+model ConversionEvent {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId          String             @map("lead_id") @db.Uuid
+  /// Sent as Meta `event_id` and Data Manager `transactionId`: `sha256(lead_id|action[|occurrence])`, or
+  /// the browser's UUID for the website `lead` (see `conversionEventId` in @repo/core).
+  eventId         String             @unique @map("event_id")
+  action          ConversionAction
+  /// Booking, order, deal, call or admission ID for a repeatable action; empty for a once-per-lead one.
+  occurrenceKey   String             @default("") @map("occurrence_key")
+  tier            ConversionTier
+  recordedBy      ConversionRecorder @map("recorded_by")
+  /// The HubSpot change behind it, when there was one.
+  crmEventId      BigInt?            @map("crm_event_id")
+  /// When it happened, not when we heard or sent it.
+  eventTime       DateTime           @map("event_time") @db.Timestamptz(3)
+  /// The ad click it is attributed to, for reconciliation by click date. Null: no click known.
+  clickAt         DateTime?          @map("click_at") @db.Timestamptz(3)
+  value           Decimal?           @db.Decimal(12, 2)
+  /// ISO 4217. Set exactly when `value` is.
+  currency        String?
+  /// Per destination: send or not, and why (ADR 0005).
+  routingDecision Json               @map("routing_decision")
+  ruleVersion     String             @map("rule_version")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lead             Lead              @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  crmEvent         CrmEvent?         @relation(fields: [crmEventId], references: [id], onDelete: SetNull)
+  deliveryAttempts DeliveryAttempt[]
+  deliveryStatuses DeliveryStatus[]
+  correctionItems  CorrectionItem[]
+
+  @@unique([leadId, action, occurrenceKey])
+  @@index([crmEventId])
+  @@index([clickAt, action])
+  @@map("conversion_event")
+}
+
+/// One send to one destination, written when its outcome is known and never changed (a trigger refuses
+/// UPDATE, DELETE and TRUNCATE). Before sending, the worker marks `DeliveryStatus` pending, so a crash
+/// mid-send shows as a pending status without an attempt.
+model DeliveryAttempt {
+  id                BigInt        @id @default(autoincrement())
+  conversionEventId String        @map("conversion_event_id") @db.Uuid
+  destination       AdDestination
+  attemptNumber     Int           @map("attempt_number")
+  mode              DeliveryMode
+  /// The request with tokens, plain and hashed identifiers and the user agent removed.
+  requestRedacted   Json          @map("request_redacted")
+  /// The platform's answer as received (redacted the same way). Null when there was none.
+  response          Json?
+  httpStatus        Int?          @map("http_status")
+  status            DeliveryState
+  /// Ours, checked in SQL: bad_data, config, auth, rate_limited, transient, retry_later, duplicate,
+  /// unclassified.
+  errorClass        String?       @map("error_class")
+  /// Data Manager `requestId` (polled with `requestStatus.retrieve`) or Meta `fbtrace_id`.
+  platformRequestId String?       @map("platform_request_id")
+  startedAt         DateTime      @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime      @map("finished_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversionEvent ConversionEvent @relation(fields: [conversionEventId], references: [id], onDelete: Restrict)
+
+  @@unique([conversionEventId, destination, attemptNumber])
+  @@index([platformRequestId])
+  @@map("delivery_attempt")
+}
+
+/// The current state of one event at one destination. Every routed event has one, sent or not.
+model DeliveryStatus {
+  conversionEventId String        @map("conversion_event_id") @db.Uuid
+  destination       AdDestination
+  state             DeliveryState
+  /// Our reason code. Required (in SQL) unless the state is accepted or pending.
+  reason            String?
+  /// The routing rule version behind a `not_sent_policy`.
+  ruleVersion       String?       @map("rule_version")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  conversionEvent ConversionEvent @relation(fields: [conversionEventId], references: [id], onDelete: Restrict)
+
+  @@id([conversionEventId, destination])
+  @@index([state, destination])
+  @@map("delivery_status")
+}
+
+// --- Corrections (Phase 8; used by Phase 12) ----------------------------------------------------------
+
+/// Corrections prepared together for one destination and path, approved by a person before anything leaves.
+model CorrectionBatch {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  destination AdDestination
+  path        CorrectionPath
+  ruleVersion String            @map("rule_version")
+  /// Null while pending. Checked in SQL: decision, approver and decidedAt are set together.
+  decision    ApprovalDecision?
+  approver    String?
+  decidedAt   DateTime?         @map("decided_at") @db.Timestamptz(3)
+  /// A UI upload file, when the path is `ui_file`.
+  filePath    String?           @map("file_path")
+  /// When it was sent to the API, or a person recorded the upload. Needs an approval (checked in SQL).
+  submittedAt DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items CorrectionItem[]
+
+  @@map("correction_batch")
+}
+
+model CorrectionItem {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batchId           String         @map("batch_id") @db.Uuid
+  conversionEventId String         @map("conversion_event_id") @db.Uuid
+  kind              CorrectionKind
+  /// Ours, checked in SQL: spam, test, duplicate, refund.
+  reason            String
+  /// A restatement's corrected total (not the difference). Null for a retraction.
+  restatedValue     Decimal?       @map("restated_value") @db.Decimal(12, 2)
+  currency          String?
+  /// Ours, checked in SQL: prepared, submitted, applied, rejected, unknown, not_correctable,
+  /// cannot_adjust_original_not_recorded, quarantined_outside_window.
+  status            String         @default("prepared")
+  /// The platform's answer as received.
+  result            Json?
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  batch           CorrectionBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  conversionEvent ConversionEvent @relation(fields: [conversionEventId], references: [id], onDelete: Restrict)
+
+  @@unique([batchId, conversionEventId])
+  @@index([conversionEventId])
+  @@map("correction_item")
+}
+
+// --- Reconciliation (Phase 8; used by Phase 13) -------------------------------------------------------
+
+/// One reconciliation of a range of click dates.
+model ReconciliationRun {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clickDateFrom  DateTime  @map("click_date_from") @db.Date
+  clickDateTo    DateTime  @map("click_date_to") @db.Date
+  /// IANA zone the click dates are cut in.
+  timeZone       String    @map("time_zone")
+  ruleVersion    String    @map("rule_version")
+  /// Ours, checked in SQL: running, completed, failed.
+  status         String    @default("running")
+  /// Records no row accounts for. Required once completed; the target is 0.
+  unexplainedGap Int?      @map("unexplained_gap")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  rows ReconciliationRow[]
+
+  @@index([clickDateFrom, clickDateTo])
+  @@map("reconciliation_run")
+}
+
+/// A count at one hop for one click date, action and destination. `passed` rows carry no reason; each kind
+/// of gap is its own row with one.
+model ReconciliationRow {
+  id          BigInt               @id @default(autoincrement())
+  runId       String               @map("run_id") @db.Uuid
+  /// For a record with no click, the date it was submitted (its reason says `no_click_id`).
+  clickDate   DateTime             @map("click_date") @db.Date
+  /// A `ConversionAction`, or `all` for hops that come before an action exists (sessions, leads, contacts).
+  action      String
+  /// An `AdDestination`, or `all` for hops that come before routing.
+  destination String
+  /// Ours, checked in SQL: sessions, leads, hubspot_contacts, stage_events, conversion_events, sent,
+  /// platform_status.
+  hop         String
+  bucket      ReconciliationBucket
+  reason      String               @default("")
+  ruleVersion String?              @map("rule_version")
+  count       Int
+  /// The click date is younger than the action's conversion lag: counts may still rise.
+  immature    Boolean              @default(false)
+
+  run ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, clickDate, action, destination, hop, bucket, reason])
+  @@map("reconciliation_row")
 }

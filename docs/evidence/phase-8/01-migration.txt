@@ -1,0 +1,55 @@
+$ prisma migrate deploy (database phase8, local)
+$ prisma migrate deploy
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "phase8", schema "public" at "localhost:5433"
+
+7 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+
+$ prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
+Loaded Prisma config from prisma.config.ts.
+
+-- This is an empty migration.
+
+
+$ psql: tables in public, row-level security
+        table        | rls 
+---------------------+-----
+ _prisma_migrations  | t
+ agent_run           | t
+ approval            | t
+ attribution_session | t
+ consent_record      | t
+ conversion_event    | t
+ correction_batch    | t
+ correction_item     | t
+ crm_event           | t
+ delivery_attempt    | t
+ delivery_status     | t
+ eval_case           | t
+ eval_result         | t
+ eval_run            | t
+ heartbeat           | t
+ identifier          | t
+ lead                | t
+ oauth_token         | t
+ reconciliation_row  | t
+ reconciliation_run  | t
+ site                | t
+(21 rows)
+
+$ psql: triggers
+      table       |            tgname            
+------------------+------------------------------
+ lead             | lead_purge_identity
+ consent_record   | consent_record_append_only
+ consent_record   | consent_record_no_truncate
+ identifier       | identifier_lead_not_purged
+ delivery_attempt | delivery_attempt_append_only
+ delivery_attempt | delivery_attempt_no_truncate
+(6 rows)
+

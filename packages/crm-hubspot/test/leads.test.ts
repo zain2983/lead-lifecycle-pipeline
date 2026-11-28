@@ -141,7 +141,7 @@ describe("upsertHubSpotDirectLead", () => {
     expect(await prisma.lead.count({ where: { hubspotPortalId: portalId } })).toBe(0);
   });
 
-  it("keeps the synthetic-key link only while no other portal's lead holds it", async () => {
+  it("keeps the synthetic key per portal: a re-seeded account keeps it, a second contact doesn't", async () => {
     const deps = { prisma, hubspot: client };
     const a = BigInt(hubspot.mutate.addContact(contactValues));
     await upsertHubSpotDirectLead(deps, { portalId, contactId: a });
@@ -149,8 +149,20 @@ describe("upsertHubSpotDirectLead", () => {
     const b = BigInt(
       hubspot.mutate.addContact({ ...contactValues, email: "lead.upsert@renewed.example.com" }),
     );
-    const result = await upsertHubSpotDirectLead(deps, { portalId: otherPortal, contactId: b });
-    expect(result).toMatchObject({ outcome: "created", syntheticKeyTaken: true });
+    const renewed = await upsertHubSpotDirectLead(deps, { portalId: otherPortal, contactId: b });
+    expect(renewed).toMatchObject({ outcome: "created" });
+    expect(renewed).not.toHaveProperty("syntheticKeyTaken");
+    // A second contact of the first portal carrying the same key.
+    const c = BigInt(
+      hubspot.mutate.addContact({ ...contactValues, email: "lead.upsert@twin.example.com" }),
+    );
+    const twin = await upsertHubSpotDirectLead(deps, { portalId, contactId: c });
+    expect(twin).toMatchObject({ outcome: "created", syntheticKeyTaken: true });
+    const keys = await prisma.lead.findMany({
+      where: { hubspotPortalId: { in: portals }, syntheticKey: "phase3-test-0001" },
+      select: { hubspotContactId: true },
+    });
+    expect(keys.map((k) => k.hubspotContactId).sort()).toEqual([a, b].sort());
   });
 });
 

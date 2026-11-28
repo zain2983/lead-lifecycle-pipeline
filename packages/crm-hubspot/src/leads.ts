@@ -146,11 +146,13 @@ export async function upsertHubSpotDirectLead(
       return { outcome: "exists", leadId: again.id } as const;
     }
 
-    // `synthetic_key` is unique across portals, but a re-seed after a 90-day renewal puts the same
-    // fixture keys into a new portal. Keep the link only while it is free.
+    // `synthetic_key` is unique per portal (a re-seed into a renewed test account keeps its keys). Two
+    // contacts of one portal can still carry the same key; the first keeps it.
     const fixtureKey = contact.properties.fixture_key?.trim() || null;
     const keyTaken = fixtureKey
-      ? (await tx.lead.count({ where: { syntheticKey: fixtureKey } })) > 0
+      ? (await tx.lead.count({
+          where: { hubspotPortalId: input.portalId, syntheticKey: fixtureKey },
+        })) > 0
       : false;
     const p = contact.properties;
     const lead = await tx.lead.create({

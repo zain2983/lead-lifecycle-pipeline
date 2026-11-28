@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "event_name": "Lead",
+      "event_time": "<UNIX_SECONDS>",
+      "event_id": "6409f4ca0a91a04fd6e3a5e8c81e752f7a5326124d9c1d13d3feeb87e304a052",
+      "action_source": "system_generated",
+      "user_data": {
+        "em": [
+          "6356bcce44e31ba3869299a6ad734dab89e3598ccbd0de2861bc1298b4c7aa26"
+        ],
+        "ph": [
+          "78a6ebbc780b0360af7df31ec2e723542e67648281954103c0a38a63506aa6e5"
+        ]
+      }
+    }
+  ]
+}
