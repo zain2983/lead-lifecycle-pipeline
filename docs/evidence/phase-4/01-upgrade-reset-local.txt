@@ -1,0 +1,95 @@
+# Database phase4 on localhost:5433, holding Phase 3's triage queue (default options). 2026-11-28T19:53:39Z
+
+$ docker exec llp-postgres-1 psql -U app -d phase4 -c select name, policy, retry_limit, dead_letter, (select count(*) from pgboss.job j where j.name=q.name) as jobs from pgboss.queue q order by name
+        name         |  policy  | retry_limit | dead_letter | jobs 
+---------------------+----------+-------------+-------------+------
+ test-sweep-796cb552 | standard |           2 |             |    1
+ triage              | standard |           2 |             |    0
+(2 rows)
+
+[exit 0]
+
+$ pnpm --silent ops queues
+$ tsx src/cli/ops.ts queues
+queue              created  retry  active  completed  cancelled  failed  oldest waiting  dlq  blocked  on dead-letter  status
+triage             0        0      0       0          0          0       -               0    0        release         ATTENTION
+conversion-google  0        0      0       0          0          0       -               0    0        hold            ATTENTION
+conversion-meta    0        0      0       0          0          0       -               0    0        hold            ATTENTION
+hubspot-upsert     0        0      0       0          0          0       -               0    0        hold            ATTENTION
+! triage: queue "triage" has policy "standard", wanted "key_strict_fifo"
+! triage: queue "triage" differs in retryLimit, retryDelay, retryBackoff, retryDelayMax, notify, expireInSeconds, heartbeatSeconds, retentionSeconds, deadLetter
+! triage: queue "triage-dlq" doesn't exist yet
+! conversion-google: queue "conversion-google" doesn't exist yet
+! conversion-google: queue "conversion-google-dlq" doesn't exist yet
+! conversion-meta: queue "conversion-meta" doesn't exist yet
+! conversion-meta: queue "conversion-meta-dlq" doesn't exist yet
+! hubspot-upsert: queue "hubspot-upsert" doesn't exist yet
+! hubspot-upsert: queue "hubspot-upsert-dlq" doesn't exist yet
+other queues (not the app's): test-sweep-796cb552
+healthy: no
+[exit 0]
+
+$ pnpm --silent ops sweep --once --budget 30
+$ tsx src/cli/ops.ts sweep --once --budget 30
+{"sweep":{"ok":false,"error":"queue \"triage\" has policy \"standard\", wanted \"key_strict_fifo\". pg-boss can't change this after a queue is created. Fix: deleteQueue in local or test DBs (pnpm --filter @repo/queue reset-local); a migration step in hosted ones."},"heartbeatId":"9"}
+<repo>/apps/worker:
+[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @repo/worker@0.0.0 ops: `tsx src/cli/ops.ts sweep --once --budget 30`
+Exit status 1
+[exit 1]
+
+$ pnpm --silent --filter @repo/queue reset-local --dry-run
+{
+  "dryRun": true,
+  "deleted": [
+    {
+      "queue": "triage",
+      "jobs": 0
+    }
+  ],
+  "created": [],
+  "updated": []
+}
+[exit 0]
+
+$ pnpm --silent --filter @repo/queue reset-local
+{
+  "dryRun": false,
+  "deleted": [
+    {
+      "queue": "triage",
+      "jobs": 0
+    }
+  ],
+  "created": [
+    "triage-dlq",
+    "conversion-google-dlq",
+    "conversion-meta-dlq",
+    "hubspot-upsert-dlq",
+    "triage",
+    "conversion-google",
+    "conversion-meta",
+    "hubspot-upsert"
+  ],
+  "updated": []
+}
+[exit 0]
+
+$ pnpm --silent --filter @repo/queue reset-local
+{
+  "dryRun": false,
+  "deleted": [],
+  "created": [],
+  "updated": []
+}
+[exit 0]
+
+$ pnpm --silent ops queues
+$ tsx src/cli/ops.ts queues
+queue              created  retry  active  completed  cancelled  failed  oldest waiting  dlq  blocked  on dead-letter  status
+triage             0        0      0       0          0          0       -               0    0        release         ok
+conversion-google  0        0      0       0          0          0       -               0    0        hold            ok
+conversion-meta    0        0      0       0          0          0       -               0    0        hold            ok
+hubspot-upsert     0        0      0       0          0          0       -               0    0        hold            ok
+other queues (not the app's): test-sweep-796cb552
+healthy: yes
+[exit 0]

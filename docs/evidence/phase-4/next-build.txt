@@ -1,0 +1,2 @@
+✓ Compiled successfully in 274ms
+└ ƒ /api/webhooks/hubspot

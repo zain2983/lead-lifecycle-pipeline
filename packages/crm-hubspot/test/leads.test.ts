@@ -167,7 +167,9 @@ describe("purgeLeadPii and the lead upsert after a privacy deletion", () => {
       leadId: created.outcome === "created" ? created.leadId : "",
       alreadyPurged: false,
     });
-    const lead = await prisma.lead.findFirstOrThrow({ where: { hubspotContactId: contactId } });
+    const lead = await prisma.lead.findFirstOrThrow({
+      where: { hubspotPortalId: portalId, hubspotContactId: contactId },
+    });
     expect([
       lead.email,
       lead.firstName,
@@ -191,7 +193,11 @@ describe("purgeLeadPii and the lead upsert after a privacy deletion", () => {
       (await upsertHubSpotDirectLead({ prisma, hubspot: client }, { portalId, contactId })).outcome,
     ).toBe("exists");
     expect(
-      (await prisma.lead.findFirstOrThrow({ where: { hubspotContactId: contactId } })).email,
+      (
+        await prisma.lead.findFirstOrThrow({
+          where: { hubspotPortalId: portalId, hubspotContactId: contactId },
+        })
+      ).email,
     ).toBeNull();
   });
 

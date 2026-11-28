@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, describe, expect, it } from "vitest";
 import { createBoss } from "../src/boss.ts";
 import { drainQueues } from "../src/drain.ts";
-import { ensureQueues, INTAKE_QUEUES, TRIAGE_QUEUE } from "../src/queues.ts";
+import { ensureQueues, TRIAGE_QUEUE } from "../src/queues.ts";
 import { spikeEchoHandler } from "../src/spike.ts";
 import { sweepOnce } from "../src/sweep.ts";
 import { databaseUrl, uniqueQueue } from "./helpers.ts";
@@ -67,7 +67,7 @@ describe("sweepOnce", () => {
       ).rejects.toThrow(/local worker/);
       // The triage queue is shared: the web intake tests send to it in a parallel suite on the same
       // database. Never delete it here. Create it the way they do (idempotent, same options), and leave it.
-      await ensureQueues(boss, INTAKE_QUEUES);
+      await ensureQueues(boss);
       const summary = await sweepOnce(boss, {}, { budgetSeconds: 5 });
       expect(summary.skipped).toContainEqual({
         name: TRIAGE_QUEUE,

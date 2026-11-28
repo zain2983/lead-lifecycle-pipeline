@@ -1,7 +1,13 @@
 import { deterministicJobId } from "@repo/core";
 import { crmEventDedupeKey, type HubSpotWebhookEvent, purgeLeadPii } from "@repo/crm-hubspot";
 import type { PrismaClient } from "@repo/db";
-import { type PgBoss, prismaTxDb, routeCrmEvent, type TriageJobData } from "@repo/queue";
+import {
+  contactKey,
+  type PgBoss,
+  prismaTxDb,
+  routeCrmEvent,
+  type TriageJobData,
+} from "@repo/queue";
 
 /**
  * Store one verified webhook batch and enqueue its jobs, in **one transaction** (PLAN Phase 3.3):
@@ -10,8 +16,9 @@ import { type PgBoss, prismaTxDb, routeCrmEvent, type TriageJobData } from "@rep
  *    HubSpot retry (same event, higher `attemptNumber`), even inside the same batch, stores nothing;
  * 2. for each newly stored event:
  *    - `contact.privacyDeletion` purges the matching Lead's PII (DB-only, idempotent);
- *    - `routeCrmEvent` decides: `enqueue` sends one job with an ID derived from the dedupe key, through
- *      the same transaction (`prismaTxDb`), or `log_only` writes one log line with the decision.
+ *    - `routeCrmEvent` decides: `enqueue` sends one job with an ID derived from the dedupe key and the
+ *      contact as its FIFO key, through the same transaction (`prismaTxDb`), or `log_only` writes one
+ *      log line with the decision.
  *
  * All of it commits or none of it does. A failure throws, the receiver answers 500, and HubSpot retries
  * the batch; the rows that would have been stored are simply stored then. Log lines carry IDs, types and
@@ -99,6 +106,10 @@ export async function ingestHubSpotEvents(
         const decision = routeCrmEvent(event);
         line.decision = decision.action;
         line.reason = decision.reason;
+        if (decision.action === "log_only") {
+          if (decision.wouldEnqueue) line.wouldEnqueue = decision.wouldEnqueue;
+          if (decision.ownChange) line.ownChange = true;
+        }
         if (decision.action === "enqueue") {
           const data: TriageJobData = {
             crmEventId: crmEventId.toString(),
@@ -108,7 +119,11 @@ export async function ingestHubSpotEvents(
             occurredAt: new Date(event.occurredAt).toISOString(),
           };
           const id = crmEventJobId(decision.queue, dedupeKey);
-          const sent = await boss.send(decision.queue, data, { id, db: prismaTxDb(tx) });
+          const sent = await boss.send(decision.queue, data, {
+            id,
+            singletonKey: contactKey(event.portalId, event.objectId),
+            db: prismaTxDb(tx),
+          });
           if (sent !== null) counts.enqueued++;
           line.queue = decision.queue;
           line.jobId = id;

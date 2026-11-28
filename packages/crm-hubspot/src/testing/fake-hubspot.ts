@@ -229,6 +229,13 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
   ): { status: number; body: unknown } {
     const b = (body ?? {}) as Record<string, unknown>;
 
+    // --- A page of contacts (only `limit`; hs:ping reads one) ---
+    if (path === OBJECTS && method === "GET") {
+      const limit = Number(query.get("limit") ?? 10);
+      const results = [...contacts.values()].slice(0, limit).map((c) => contactView(c, []));
+      return { status: 200, body: { results } };
+    }
+
     // --- One contact by record ID ---
     const contactMatch = new RegExp(`^${OBJECTS}/(\\d+)$`).exec(path);
     if (contactMatch && method === "GET") {

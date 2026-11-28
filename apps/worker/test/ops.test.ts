@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { parseSweepArgs } from "../src/ops/sweep.ts";
+import { describe, expect, it, vi } from "vitest";
+import { main } from "../src/ops/main.ts";
+import { formatAge, parseQueuesArgs } from "../src/ops/queues.ts";
+import { parseReplayArgs, parseSince } from "../src/ops/replay.ts";
+import { blockedWarnings, parseSweepArgs } from "../src/ops/sweep.ts";
 
 describe("ops sweep arguments", () => {
   it("requires --once and defaults the budget to 240 s", () => {
@@ -13,5 +16,58 @@ describe("ops sweep arguments", () => {
     expect(() => parseSweepArgs(["--once", "--budget", "1.5"])).toThrow(/--budget/);
     expect(() => parseSweepArgs(["--once", "--loop"])).toThrow();
     expect(() => parseSweepArgs(["--once", "extra"])).toThrow(/unexpected/);
+  });
+});
+
+describe("ops replay arguments", () => {
+  const now = new Date("2026-11-29T12:00:00Z");
+
+  it("takes an ISO time with a zone, or an age", () => {
+    expect(parseSince("2026-11-29T08:00:00Z")).toEqual(new Date("2026-11-29T08:00:00Z"));
+    expect(parseSince("2026-11-29T13:00+05:00")).toEqual(new Date("2026-11-29T08:00:00Z"));
+    expect(parseSince("30m", now)).toEqual(new Date("2026-11-29T11:30:00Z"));
+    expect(parseSince("7d", now)).toEqual(new Date("2026-11-22T12:00:00Z"));
+    for (const bad of ["yesterday", "2026-11-29", "2026-11-29T08:00:00", "5s"]) {
+      expect(() => parseSince(bad)).toThrow(/--since/);
+    }
+  });
+
+  it("needs a known source queue and --since", () => {
+    expect(parseReplayArgs(["--queue", "triage", "--since", "1h", "--dry-run"])).toMatchObject({
+      queue: "triage",
+      dryRun: true,
+    });
+    expect(() => parseReplayArgs(["--queue", "triage-dlq", "--since", "1h"])).toThrow(/--queue/);
+    expect(() => parseReplayArgs(["--queue", "triage"])).toThrow(/--since is required/);
+    expect(() => parseReplayArgs(["--since", "1h"])).toThrow(/--queue/);
+  });
+});
+
+describe("ops output and exit codes", () => {
+  it("formats ages", () => {
+    expect([null, 5, 65, 3_700, 200_000].map(formatAge)).toEqual([
+      "-",
+      "5s",
+      "1m5s",
+      "1h1m",
+      "2d7h",
+    ]);
+    expect(parseQueuesArgs(["--json"])).toEqual({ json: true });
+  });
+
+  it("warns only about contacts held longer than one sweep interval", () => {
+    const held = { queue: "conversion-meta", key: "1:2", jobId: "abc" };
+    expect(blockedWarnings([{ ...held, blockedSeconds: 30 }])).toEqual([]);
+    expect(blockedWarnings([{ ...held, blockedSeconds: 601 }])).toEqual([
+      expect.stringContaining("::warning title=Blocked contact::conversion-meta: contact 1:2"),
+    ]);
+  });
+
+  it("answers 2 for an unknown command or bad arguments, without connecting", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["nope"])).toBe(2);
+    expect(await main(["replay", "--queue", "triage"])).toBe(2);
+    expect(await main(["queues", "--loud"])).toBe(2);
+    error.mockRestore();
   });
 });

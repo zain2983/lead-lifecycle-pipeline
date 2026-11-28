@@ -1,0 +1,15 @@
+▲ Next.js 16.4.6
+- Local:         http://localhost:3100
+- Network:       http://<ip>:3100
+✓ Ready in 70ms
+✓ Running next.config.ts took 17ms
+{"msg":"hubspot event routed","crmEventId":"1443","portalId":"900000001","objectId":"610000000001","subscriptionType":"object.creation","attemptNumber":0,"decision":"enqueue","reason":"contact created","queue":"triage","jobId":"7b641584-d80d-5c93-ad24-c1ce32931ae6","jobCreated":true}
+{"msg":"hubspot webhook accepted","received":1,"stored":1,"duplicates":0,"enqueued":1,"purged":0,"types":{"object.creation":1},"ms":103}
+{"msg":"hubspot webhook accepted","received":1,"stored":0,"duplicates":1,"enqueued":0,"purged":0,"types":{"object.creation":1},"ms":8}
+{"msg":"hubspot webhook accepted","received":1,"stored":0,"duplicates":1,"enqueued":0,"purged":0,"types":{"object.creation":1},"ms":7}
+{"msg":"hubspot event routed","crmEventId":"1446","portalId":"900000001","objectId":"610000000002","subscriptionType":"contact.propertyChange","propertyName":"hs_lead_status","attemptNumber":0,"decision":"log_only","reason":"contact.propertyChange (hs_lead_status): stage or disposition change; nothing consumes the conversion queues before Phase 10","wouldEnqueue":["conversion-google","conversion-meta"]}
+{"msg":"hubspot event routed","crmEventId":"1447","portalId":"900000001","objectId":"620000000001","subscriptionType":"deal.propertyChange","propertyName":"dealstage","attemptNumber":0,"decision":"log_only","reason":"deal.propertyChange (dealstage): stage or disposition change; nothing consumes the conversion queues before Phase 10","wouldEnqueue":["conversion-google","conversion-meta"]}
+{"msg":"hubspot event routed","crmEventId":"1448","portalId":"900000001","objectId":"610000000001","subscriptionType":"contact.propertyChange","propertyName":"lifecyclestage","attemptNumber":1,"decision":"log_only","reason":"contact.propertyChange (lifecyclestage): stage or disposition change; nothing consumes the conversion queues before Phase 10","wouldEnqueue":["conversion-google","conversion-meta"]}
+{"msg":"hubspot event routed","crmEventId":"1449","portalId":"900000001","objectId":"610000000003","subscriptionType":"contact.privacyDeletion","attemptNumber":0,"purge":{"leadId":null,"note":"no lead for this contact"},"decision":"log_only","reason":"privacy deletion: purged by the intake, no job"}
+{"msg":"hubspot webhook accepted","received":4,"stored":4,"duplicates":0,"enqueued":0,"purged":0,"types":{"contact.propertyChange":2,"deal.propertyChange":1,"contact.privacyDeletion":1},"ms":40}
+{"msg":"hubspot webhook accepted","received":4,"stored":0,"duplicates":4,"enqueued":0,"purged":0,"types":{"contact.propertyChange":2,"deal.propertyChange":1,"contact.privacyDeletion":1},"ms":11}

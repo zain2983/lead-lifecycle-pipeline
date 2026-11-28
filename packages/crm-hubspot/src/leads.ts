@@ -83,6 +83,11 @@ export interface LeadUpsertDeps {
   prisma: PrismaClient;
   /** A client acting for `portalId` (OAuth, see HubSpotTokenManager.clientFor). */
   hubspot: HubSpotClient;
+  /**
+   * Limits for the insert transaction, in ms. Prisma's defaults (5 s, 2 s to get a connection) are too
+   * short for the local worker, about 0.4 s a round trip from the hosted database.
+   */
+  transaction?: { timeout: number; maxWait: number };
 }
 
 /**
@@ -174,7 +179,7 @@ export async function upsertHubSpotDirectLead(
       leadId: lead.id,
       ...(keyTaken ? { syntheticKeyTaken: true } : {}),
     } as const;
-  });
+  }, deps.transaction);
 }
 
 async function linkEvent(db: Tx | PrismaClient, crmEventId: bigint | undefined, leadId: string) {

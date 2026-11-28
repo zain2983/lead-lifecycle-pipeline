@@ -67,6 +67,7 @@ export {
   type RefreshTokenInput,
   refreshAccessToken,
 } from "./oauth.ts";
+export { PING_PATH, type PingResult, pingAccount } from "./ping.ts";
 export {
   CONSENT_VALUES,
   CONTACT_PROPERTIES,
@@ -87,6 +88,7 @@ export {
   contactPropertiesFor,
   HUBSPOT_DEFAULT_PROPERTIES,
   leadsFor,
+  parseAccounts,
   SEED_NEVER_WRITES,
   seedInputs,
 } from "./seed.ts";

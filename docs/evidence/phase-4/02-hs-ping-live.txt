@@ -1,0 +1,7 @@
+# Live: one read-only GET per developer test account with its service key. 2026-11-28T19:55:39Z
+
+$ pnpm hs:ping --account demo,eval
+$ tsx src/cli/ping.ts --account demo,eval
+{"account":"demo","outcome":"ok","status":200,"api":"https://api.hubapi.com"}
+{"account":"eval","outcome":"ok","status":200,"api":"https://api.hubapi.com"}
+[exit 0]

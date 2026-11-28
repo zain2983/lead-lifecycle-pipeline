@@ -1,4 +1,6 @@
-// Phase 1 spike only (Spike A). Phase 4 replaces this with the real queues and handlers.
+// Phase 1 spike only (Spike A). The app's own queues are in queues.ts. These stay until after() has been
+// checked on Vercel (docs/evidence/spike-a, "Blocked on Zain"); only the spike route and the kill test
+// create them.
 import type { JobHandler } from "./drain.ts";
 import type { QueueDefinition } from "./queues.ts";
 

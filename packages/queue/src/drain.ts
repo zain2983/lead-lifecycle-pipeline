@@ -1,4 +1,5 @@
 import type { Job, PgBoss } from "pg-boss";
+import { APP_QUEUES, type AppQueueDefinition } from "./queues.ts";
 
 /** One job in, its output out. A throw fails the attempt, and pg-boss retries it per the queue's policy. */
 export type JobHandler = (job: Job<unknown>) => Promise<unknown>;
@@ -48,6 +49,22 @@ export async function drainQueues(
     // Only this call's workers. A batch still running keeps running; stop() waits for it.
     for (const { name, id } of workers) {
       await boss.offWork(name, { id, wait: false });
+    }
+  }
+}
+
+/**
+ * Throws unless every handler's queue is one `after()` may drain: an app queue marked
+ * `drainableAfterResponse` (DB-only work). That rules out `triage`, the outside-API queues, the
+ * dead-letter queues and any unknown name.
+ */
+export function assertDrainableAfterResponse(
+  handlers: QueueHandlers,
+  queues: readonly AppQueueDefinition[] = APP_QUEUES,
+): void {
+  for (const name of Object.keys(handlers)) {
+    if (!queues.some((queue) => queue.name === name && queue.drainableAfterResponse)) {
+      throw new Error(`after() may only drain DB-only queues, not "${name}"`);
     }
   }
 }

@@ -1,11 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { loadEnv } from "@repo/core";
-import {
-  encryptSecret,
-  HubSpotNotInstalledError,
-  prismaOAuthTokenStore,
-  refreshTokenAad,
-} from "@repo/crm-hubspot";
+import { encryptSecret, prismaOAuthTokenStore, refreshTokenAad } from "@repo/crm-hubspot";
 import {
   type FakeHubSpot,
   startFakeHubSpot,
@@ -139,11 +134,22 @@ describe("the local worker's triage handler (Phase 3: the hubspot_direct Lead)",
     expect(JSON.stringify(logged)).not.toContain("gmail");
   });
 
-  it("throws (so pg-boss retries) for a portal with no install or a malformed job", async () => {
+  it("completes as skipped: no_install for a portal with no install, and logs it", async () => {
     const { triage } = handlers();
-    await expect(triage(job("610000000001", notInstalled))).rejects.toBeInstanceOf(
-      HubSpotNotInstalledError,
-    );
+    expect(await triage(job("610000000001", notInstalled))).toEqual({
+      outcome: "skipped",
+      reason: "no_install",
+    });
+    expect(logged[0]).toMatchObject({ outcome: "skipped", reason: "no_install" });
+    expect(tokenServer.requests).toHaveLength(0);
+    expect(await prisma.lead.count({ where: { hubspotPortalId: notInstalled } })).toBe(0);
+  });
+
+  it("throws (so pg-boss retries) when HubSpot fails, and for a malformed job", async () => {
+    const { triage } = handlers();
+    // A 401 twice (the client retries once with a fresh token) is HubSpot's answer, so the job fails.
+    hubspot.failNext({ path: /contacts/ }, { status: 401, body: {} }, 2);
+    await expect(triage(job("610000000001"))).rejects.toThrow("401");
     await expect(triage(job("not-a-number"))).rejects.toThrow("contactId must be a numeric string");
   });
 });

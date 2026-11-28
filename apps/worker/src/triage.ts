@@ -1,7 +1,9 @@
 import { type Env, loadEnv } from "@repo/core";
 import {
   type HubSpotClient,
+  HubSpotNotInstalledError,
   HubSpotTokenManager,
+  type LeadUpsertDeps,
   type LeadUpsertOutcome,
   parseEncryptionKey,
   prismaOAuthTokenStore,
@@ -18,13 +20,16 @@ import type { Job, JobHandler, TriageJobData } from "@repo/queue";
  * This step lives here and not in the webhook, because the webhook payload has no email and the
  * receiver must not call HubSpot inline (a change to PLAN 3.3).
  *
- * A HubSpot error, a token refresh with no answer, or a portal with no install throws: the job fails and
- * pg-boss retries it (Phase 4 sets the retry policy and the dead-letter queue). A skip is a completed
- * job with its reason as the output.
+ * A HubSpot error or a token refresh with no answer throws: the job fails, pg-boss retries it per the
+ * queue's policy and dead-letters it when the retries run out. A skip is a completed job with its reason as
+ * the output. A portal with no install is a skip too (`no_install`), because a retry can't fix it
+ * (docs/adr/0002). A skipped job isn't replayable: after installing, the contact needs a new event.
  */
 
 export interface TriageDeps {
   prisma: PrismaClient;
+  /** Prisma's interactive-transaction limits, for a worker far from the database. */
+  transaction?: LeadUpsertDeps["transaction"];
   /** A HubSpot client acting for one portal. */
   clientFor: (portalId: bigint) => HubSpotClient;
   log?: (event: Record<string, unknown>) => void;
@@ -48,15 +53,27 @@ export function parseTriageJob(data: unknown): {
   return { crmEventId: id("crmEventId"), portalId: id("portalId"), contactId: id("contactId") };
 }
 
+export type TriageOutcome = LeadUpsertOutcome | { outcome: "skipped"; reason: "no_install" };
+
 export function createTriageHandler(deps: TriageDeps): JobHandler {
   const log = deps.log ?? defaultLog;
-  return async (job: Job<unknown>): Promise<LeadUpsertOutcome> => {
+  return async (job: Job<unknown>): Promise<TriageOutcome> => {
     const input = parseTriageJob(job.data);
     const started = performance.now();
-    const result = await upsertHubSpotDirectLead(
-      { prisma: deps.prisma, hubspot: deps.clientFor(input.portalId) },
-      input,
-    );
+    let result: TriageOutcome;
+    try {
+      result = await upsertHubSpotDirectLead(
+        {
+          prisma: deps.prisma,
+          hubspot: deps.clientFor(input.portalId),
+          transaction: deps.transaction,
+        },
+        input,
+      );
+    } catch (error) {
+      if (!(error instanceof HubSpotNotInstalledError)) throw error;
+      result = { outcome: "skipped", reason: "no_install" };
+    }
     log({
       msg: "triage lead upsert",
       jobId: job.id,
@@ -77,8 +94,8 @@ export function triageDepsFromEnv(
     "hubspotTokenRefresh",
     "hubspotApi",
   ]),
+  prisma: PrismaClient = createPrismaClient(env.DATABASE_URL),
 ): TriageDeps & { tokens: HubSpotTokenManager } {
-  const prisma = createPrismaClient(env.DATABASE_URL);
   const tokens = new HubSpotTokenManager({
     clientId: env.HUBSPOT_CLIENT_ID,
     clientSecret: env.HUBSPOT_CLIENT_SECRET,

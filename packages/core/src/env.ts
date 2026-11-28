@@ -110,6 +110,10 @@ export const envGroups = {
     /** Shared secret the Human block's notification webhook sends to /api/sim/approvals. */
     SIM_APPROVAL_SECRET: z.string().min(24),
   }),
+  /** sweeper.yml's daily step (Actions only): unset, the ping is skipped. */
+  betterStack: z.object({
+    BETTERSTACK_HEARTBEAT_URL: z.url().optional(),
+  }),
   /** Spike-only routes under /api/spikes/*. On only when exactly "1"; anything else, or unset, is off. */
   spikes: z.object({
     SPIKE_ROUTES: z

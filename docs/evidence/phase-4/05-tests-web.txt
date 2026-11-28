@@ -1,0 +1,20 @@
+
+ RUN  v5.1.2 <repo>/apps/web
+
+pg-boss schema "pgboss" is already at version 48 (latest: 48)
+ ✓ test/hubspot-intake.test.ts > POST /api/webhooks/hubspot: intake (done when) > one event sent 3 times (attemptNumber 0, 1, 2) gives exactly one CrmEvent row and one job 131ms
+ ✓ test/hubspot-intake.test.ts > POST /api/webhooks/hubspot: intake (done when) > a mixed batch with a retry inside it is deduplicated too, and so is the whole batch resent 68ms
+ ✓ test/hubspot-intake.test.ts > POST /api/webhooks/hubspot: intake (done when) > concurrent deliveries of one batch store it once 29ms
+ ✓ test/hubspot-intake.test.ts > POST /api/webhooks/hubspot: intake (done when) > a database failure mid-batch answers 500 and commits nothing; HubSpot's retry stores it 15ms
+ ✓ test/hubspot-routing.test.ts > one approval gives exactly one triage run > a duplicate webhook gives one triage job, keyed to the contact 29ms
+ ✓ test/hubspot-routing.test.ts > one approval gives exactly one triage run > the approved write coming back as property changes starts no second run 12ms
+ ✓ test/hubspot-routing.test.ts > the webhook route's after() drain > schedules nothing while no queue is DB-only, and refuses triage 1ms
+ ✓ test/hubspot-intake.test.ts > POST /api/webhooks/hubspot: intake (done when) > answers a 100-event batch well under 5 s 61ms
+ ✓ test/hubspot-intake.test.ts > the route module > reads its config from the environment at request time and stores through the real database 85ms
+ ✓ test/hubspot-intake.test.ts > contact.privacyDeletion in the webhook transaction > purges the Lead's PII, keeps the row, links the event and logs IDs only 22ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  01:04:07
+   Duration  1.05s (tests 64%, import 21%, transform 15%)
+
