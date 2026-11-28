@@ -9,6 +9,7 @@ worker calls it: [ADR 0003](../docs/adr/0003-agent-on-sim.md).
 | `hello/`          | Spike B. Start (API) → Function (echo + timestamp) → Response. No LLM                |
 | `hello-approval/` | Spike B. Start (API) → Human `Approval` → Condition on `approved` → Response. No LLM |
 | `hubspot-smoke/`  | Start (API) → HubSpot Get Contacts → Function → Response. Reads one contact. No LLM  |
+| `lead-triage/`    | The triage workflow: read → agent → checks → Human `Approval` → HubSpot write        |
 
 Pinned versions: Sim server **v0.9.66** (`infra/sim/.env`), `sim` CLI **2.3.0** (root `package.json`). Change them
 together, in one PR.
@@ -120,6 +121,38 @@ or after `down -v`):
 3. Version numbers are per instance. To get an older version back as a deployed version, check out its commit,
    `apply --yes --deploy`, then return to the current source and deploy again. In Spike B, `hello` v1 is the source in the commit
    `feat(sim): hello and hello-approval workflows as code` and v2 is the commit after it.
+
+## 6. `lead-triage`
+
+```
+Start {contactId | snapshot, mode}
+ → Source: snapshot, or Get Contact (+ Get Company when associated)
+ → Context (allow-listed fields) → Triage Agent (strict response schema) → Valid Answer → Policy
+ → Checks Passed?  no → Respond Blocked
+ → Shadow?         mode ≠ "propose" → Respond Shadow
+ → Approval (Human; notification → web /api/sim/approvals)
+ → Approved?       approved ≠ true → Respond Rejected;  snapshot run → Respond No Target
+ → Reread Contact → Recheck → Still Safe?  no → Respond Held
+ → Update Contact → Respond Written
+```
+
+The checks are `functions/policy.js`: valid schema, confidence ≥ 0.7, no protected field replaced (an existing
+`triage_disposition`, a lead status beyond `NEW`), not opted out, no backward lifecycle move, and no health words
+in the notes unless the lead is known not to be sensitive. After an approval the contact is read again, and nothing
+is written if it changed while the proposal waited. The input and output shapes are in
+`packages/agent-runtime/src/triage.ts`; that package's tests run these function files against them.
+
+It needs, on the instance: the `HubSpot demo` credential, and three workspace secrets (values on stdin, as in
+section 4's examples): `GEMINI_API_KEY`, `SIM_APPROVAL_SECRET` (the same value as the web app's) and
+`SIM_APPROVALS_URL` (`http://host.docker.internal:3100/api/sim/approvals` locally). The last one also needs
+`EGRESS_ALLOWED_HOSTS=host.docker.internal` in `infra/sim/.env` (restart Sim after adding it).
+
+```sh
+printf '%s' "$SIM_APPROVAL_SECRET" | pnpm exec sim secrets set SIM_APPROVAL_SECRET --scope workspace --value @-
+printf '%s' http://host.docker.internal:3100/api/sim/approvals \
+  | pnpm exec sim secrets set SIM_APPROVALS_URL --scope workspace --value @-
+pnpm exec sim workflows source create --dir sim/lead-triage --workspace "$SIM_WORKSPACE" --yes --deploy
+```
 
 ## What is committed
 

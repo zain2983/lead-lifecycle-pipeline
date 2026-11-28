@@ -1,0 +1,86 @@
+$ sim workflows source check --dir sim/lead-triage
+{
+  "checked": "compile",
+  "errors": 0,
+  "warnings": 0,
+  "catalogHash": "bc436876845e94afad8e15227fee5ce2221ababc584da8ab97597748d4fb4f3a",
+  "diagnostics": []
+}
+$ sim workflows source status --dir sim/lead-triage
+{
+  "workflowId": "8aa52681-eaa3-425a-bbe0-eca63d222e84",
+  "dir": "<repo>/sim/lead-triage",
+  "server": "checked",
+  "state": "clean",
+  "local": [],
+  "drift": [],
+  "conflicts": [],
+  "plan": {
+    "blocksAdded": 0,
+    "blocksRemoved": 0,
+    "blocksModified": 0,
+    "edgesAdded": 0,
+    "edgesRemoved": 0,
+    "variablesRemoved": 0,
+    "errors": 0,
+    "warnings": 0
+  },
+  "next": null
+}
+$ sim workflows source apply --dir sim/lead-triage --dry-run
+{
+  "workflowId": "8aa52681-eaa3-425a-bbe0-eca63d222e84",
+  "applied": false,
+  "dryRun": true,
+  "noop": true,
+  "blocksAdded": 0,
+  "blocksRemoved": 0,
+  "blocksModified": 0,
+  "edgesAdded": 0,
+  "edgesRemoved": 0,
+  "errors": 0,
+  "warnings": 0,
+  "notes": [],
+  "fingerprint": "sf1:5304dd2d23d776345f76d35baa881b59381329a5c0508d6d80afa735348a8b90",
+  "needsRedeployment": false,
+  "diagnostics": []
+}
+$ sim workflows source apply --dir sim/lead-triage --yes --deploy
+{
+  "workflowId": "8aa52681-eaa3-425a-bbe0-eca63d222e84",
+  "applied": false,
+  "dryRun": false,
+  "noop": true,
+  "blocksAdded": 0,
+  "blocksRemoved": 0,
+  "blocksModified": 0,
+  "edgesAdded": 0,
+  "edgesRemoved": 0,
+  "errors": 0,
+  "warnings": 0,
+  "notes": [],
+  "fingerprint": "sf1:5304dd2d23d776345f76d35baa881b59381329a5c0508d6d80afa735348a8b90",
+  "needsRedeployment": false,
+  "deployed": {
+    "version": 1,
+    "isDeployed": true
+  },
+  "urls": [],
+  "diagnostics": []
+}
+$ sim workflows versions list <workflowId>
+{
+  "data": [
+    {
+      "id": "cbbdac42-2487-4b74-9ee5-4ce2ee995f76",
+      "version": 1,
+      "name": null,
+      "description": null,
+      "isActive": true,
+      "createdAt": "2026-11-28T20:40:01.525Z",
+      "deployedBy": "Builder",
+      "latestOperationStatus": "active"
+    }
+  ],
+  "nextCursor": null
+}

@@ -1,0 +1,30 @@
+== SIM_APPROVALS_URL set to a path that answers 404, then create-lead.mjs; the URL was restored afterwards
+{"at":"2026-11-28T20:52:45.676Z","status":201,"id":"609124231923","createdAt":"2026-11-28T20:52:45.310Z"}
+
+== worker log, reject, contact history, database
+2026-11-28T20:53:01.412Z reject -> 200 {"result":"decided"}
+{"at":"2026-11-28T20:52:47.190Z","msg":"triage lead upsert","jobId":"9566a270-34d0-5f4c-9897-d458a6da11d0","crmEventId":"678","portalId":"248175909","contactId":"609124231923","outcome":"created","leadId":"23893734-55c8-4ab1-8835-e40d0ff6a042","propose":"started","agentRunId":"9a41bfcd-fdad-45c5-8ba9-4e72f2b6a0db","runId":"triage_0a43a21fe514c25573f0c7ccdabff70a1f058d4309fff6928f3e55af6b716508","ms":435}
+{"at":"2026-11-28T20:52:52.629Z","msg":"approval recorded from the paused run","runId":"triage_0a43a21fe514c25573f0c7ccdabff70a1f058d4309fff6928f3e55af6b716508","outcome":"created","approvalId":"85239e7d-05f0-4393-a457-9229d5372021"}
+{"at":"2026-11-28T20:53:02.889Z","msg":"approval resumed","approvalId":"85239e7d-05f0-4393-a457-9229d5372021","runId":"triage_0a43a21fe514c25573f0c7ccdabff70a1f058d4309fff6928f3e55af6b716508","resumeRunId":"c16004bc-5958-4461-a266-23a86d77d876","decision":"rejected"}
+{"at":"2026-11-28T20:53:08.376Z","msg":"agent run finished","runId":"triage_0a43a21fe514c25573f0c7ccdabff70a1f058d4309fff6928f3e55af6b716508","resumeRunId":"c16004bc-5958-4461-a266-23a86d77d876","status":"completed","outcome":"rejected"}
+200 read at 2026-11-28T20:53:10.285Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-11-28T20:52:45.310Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+ decision | resumed |  status   | outcome  | triage_disposition 
+----------+---------+-----------+----------+--------------------
+ rejected | t       | completed | rejected | 
+(1 row)
+
+  name  |   state   | count 
+--------+-----------+-------
+ triage | completed |     2
+(1 row)
+
+  object_id   |   subscription_type    | property_name  | change_source | source_id 
+--------------+------------------------+----------------+---------------+-----------
+ 609124231923 | object.creation        |                | INTEGRATION   | 64126410
+ 609124231923 | contact.propertyChange | lifecyclestage | INTEGRATION   | 64126410
+(2 rows)
+

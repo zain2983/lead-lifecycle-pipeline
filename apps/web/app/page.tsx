@@ -16,6 +16,9 @@ export default function Home() {
         <li>
           Health: <code>/api/health</code>
         </li>
+        <li>
+          Proposals waiting for a person: <code>/console/approvals</code>
+        </li>
       </ul>
     </main>
   );

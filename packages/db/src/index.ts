@@ -5,6 +5,6 @@ export {
   type PgPoolOptions,
   type PrismaClient,
 } from "./client.ts";
-export { Prisma } from "./generated/prisma/client.ts";
+export { type AgentRun, type Approval, Prisma } from "./generated/prisma/client.ts";
 export { CONNECT_RETRY_DELAYS_MS, isTransientConnectError } from "./retry-pool.ts";
 export { type PgConnectionConfig, pgConnectionConfig, TlsConfigError } from "./tls.ts";

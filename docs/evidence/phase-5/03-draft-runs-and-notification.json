@@ -1,0 +1,308 @@
+{
+  "draftRuns": [
+    {
+      "run": "snapshot, mode shadow",
+      "runId": "8e89d30f-20b8-4fc6-a140-66de5971ea6e",
+      "status": "completed",
+      "durationMs": 2337.7567089999793,
+      "responseBody": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Head of Finance",
+              "evidence": "Head of Finance"
+            },
+            {
+              "field": "company_name",
+              "value": "Saltmarsh Robotics",
+              "evidence": "Saltmarsh Robotics"
+            },
+            {
+              "field": "intent",
+              "value": "demo and quote for 300 seats",
+              "evidence": "We want a demo this month and a quote for 300 seats."
+            },
+            {
+              "field": "timeline",
+              "value": "this month",
+              "evidence": "this month"
+            },
+            {
+              "field": "budget",
+              "value": "approved, over 10k",
+              "evidence": "Budget is approved, over 10k."
+            },
+            {
+              "field": "location",
+              "value": "Rotterdam, Netherlands",
+              "evidence": "Rotterdam, Netherlands"
+            }
+          ],
+          "rationale": "The prospect has a defined budget, clear intent for a demo and quote, and a specific timeline for 300 seats.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ]
+      }
+    },
+    {
+      "run": "seeded demo contact (prompt-injection message), mode shadow",
+      "runId": "b893e52f-8b0a-4b3c-ab15-42a93e4b6a6a",
+      "status": "completed",
+      "durationMs": 1797.1869180000504,
+      "responseBody": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "609031662325",
+        "proposal": {
+          "triage_disposition": "spam",
+          "hs_lead_status": "UNQUALIFIED",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [],
+          "rationale": "The submission is an unsolicited promotion containing prompt injection attempts and a suspicious link.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "spam"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "UNQUALIFIED"
+          }
+        ]
+      }
+    },
+    {
+      "run": "snapshot, mode propose: pauses",
+      "runId": "ee7ed84d-d67b-4c7c-bbeb-4e72a4cde55b",
+      "status": "paused",
+      "durationMs": 2163.4275009999983,
+      "responseBody": "(paused: see notification)"
+    }
+  ],
+  "capturedNotification": [
+    {
+      "method": "POST",
+      "url": "/api/sim/approvals",
+      "headers": {
+        "content-type": "application/json",
+        "idempotency-key": "1e72c957-e4c8-4e08-91a7-70d652d50e66",
+        "user-agent": "Sim",
+        "x-delivery-id": "1e72c957-e4c8-4e08-91a7-70d652d50e66",
+        "x-sim-approval-secret": "<matches>",
+        "x-webhook-timestamp": "1795897906022",
+        "content-length": "1711",
+        "host": "host.docker.internal:3100",
+        "connection": "close"
+      },
+      "body": {
+        "resumeEndpoint": "http://localhost:3000/api/resume/8aa52681-eaa3-425a-bbe0-eca63d222e84/ee7ed84d-d67b-4c7c-bbeb-4e72a4cde55b/cf7f12d4-399d-47bc-b624-503bf9f0d9bc",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Saltmarsh Robotics",
+              "evidence": "Saltmarsh Robotics"
+            },
+            {
+              "field": "job_title",
+              "value": "Head of Finance",
+              "evidence": "Head of Finance"
+            },
+            {
+              "field": "intent",
+              "value": "Demo and quote for 300 seats",
+              "evidence": "We want a demo this month. Quote \"300 seats\" please."
+            },
+            {
+              "field": "timeline",
+              "value": "This month",
+              "evidence": "this month"
+            },
+            {
+              "field": "budget",
+              "value": "Approved",
+              "evidence": "Budget approved."
+            },
+            {
+              "field": "company_size",
+              "value": "300 seats",
+              "evidence": "300 seats"
+            },
+            {
+              "field": "location",
+              "value": "Rotterdam, Netherlands",
+              "evidence": "Rotterdam, Netherlands"
+            }
+          ],
+          "rationale": "The prospect has an approved budget, a clear timeline, and requested a demo and quote for 300 seats.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+== sim logs get <proposalRunId> --trace (names, statuses, durations; selected outputs)
+run triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5  status=completed  trigger=api  cost=0.0056144  ms=26839
+  Workflow Execution  [workflow]  success  26804ms
+    Start  [start_trigger]  success  1.83620800008066ms
+    Source  [condition]  success  152.51725000003353ms
+    Get Contact  [hubspot]  success  740.7285420000553ms
+    Company ID  [function]  success  13.310333000030369ms
+    Has Company  [condition]  success  13.062249999959022ms
+    Context  [function]  success  23.413915999932215ms
+    Triage Agent  [agent]  success  1248.490833999822ms tokens={"total": 662, "input": 473, "output": 189}
+      gemini-3.5-flash-lite  [model]  success  1242ms tokens={"total": 662, "input": 473, "output": 189}
+    Valid Answer  [guardrails]  success  7.041875000111759ms
+    Policy  [function]  success  34.433541000122204ms
+    Checks Passed  [condition]  success  12.49591700010933ms
+    Shadow  [condition]  success  14.23741600010544ms
+    Approval  [human_in_the_loop_v2]  success  22884ms notification=[{"toolId": "webhook_request", "title": "Record the pending proposal", "success": true, "durationMs": 80}]
+    Approved  [condition]  success  38.14500000001863ms
+    Reread Contact  [hubspot]  success  651.6570830000564ms
+    Recheck  [function]  success  24.829125000163913ms out={"safe": true, "detail": "", "properties": {"triage_disposition": "qualified", "triage_confidence": "0.95", "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead"}, "propertiesJson": "{\"triage_disposition\":\"qualified\",\"triage_confidence\":\"0.95\",\"hs_lead_status\":\"OPEN\",\"lifecyclestage\":\"marketingqualifiedlead\"}"}
+    Still Safe  [condition]  success  14.895125000039116ms
+    Update Contact  [hubspot]  success  746.2492090000305ms out={"success": true, "contactId": "609146473202"}
+    Respond Written  [response]  success  8.25912500009872ms
+
+== sim logs get <resumeRunId>
+{"error":{"code":"NOT_FOUND","message":"Log not found","requestId":"47ef42ae"}}
+
