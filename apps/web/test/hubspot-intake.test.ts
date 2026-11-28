@@ -4,9 +4,10 @@ import { loadEnv } from "@repo/core";
 import { crmEventDedupeKey, type HubSpotWebhookEvent, signatureV3 } from "@repo/crm-hubspot";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import {
+  CONVERSION_QUEUES,
+  contactKey,
   createBoss,
   ensureQueues,
-  INTAKE_QUEUES,
   type PgBoss,
   TRIAGE_QUEUE,
   type TriageJobData,
@@ -97,7 +98,7 @@ beforeAll(async () => {
   prisma = createPrismaClient(DATABASE_URL);
   boss = createBoss({ mode: "vercel", connectionString: DATABASE_URL });
   await boss.start();
-  await ensureQueues(boss, INTAKE_QUEUES);
+  await ensureQueues(boss);
 });
 afterAll(async () => {
   await cleanup();
@@ -132,6 +133,8 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
 
     const jobs = await triageJobs();
     expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.singletonKey).toBe(contactKey(portalId, event.objectId));
+    expect(jobs[0]?.policy).toBe("key_strict_fifo");
     expect(jobs[0]?.id).toBe(crmEventJobId(TRIAGE_QUEUE, crmEventDedupeKey(event)));
     expect(jobs[0]?.data).toEqual({
       crmEventId: rows[0]?.id.toString(),
@@ -155,6 +158,16 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
 
     expect(await storedEvents()).toHaveLength(5);
     expect(await triageJobs()).toHaveLength(1);
+    // Stage changes name the conversion queues they would use, and nothing is sent there.
+    const toConversions = logged.filter((l) => l.wouldEnqueue);
+    expect(toConversions.map((l) => l.propertyName)).toEqual([
+      "lifecyclestage",
+      "hs_lead_status",
+      "dealstage",
+    ]);
+    for (const queue of CONVERSION_QUEUES) {
+      expect(await boss.findJobs(queue, { data: { portalId: String(portalId) } })).toEqual([]);
+    }
     // Everything that isn't a contact creation is logged with its decision, and gets no job.
     const decisions = logged.map((l) => [l.subscriptionType, l.propertyName ?? null, l.decision]);
     expect(decisions).toEqual([

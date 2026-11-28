@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "migrate": "tsx src/cli/pgboss.ts migrate",
+    "migrate": "pnpm --filter @repo/db run generate && tsx src/cli/pgboss.ts migrate",
+    "reset-local": "tsx src/cli/reset-local.ts",
     "pgboss": "tsx src/cli/pgboss.ts"
   },
   "dependencies": {

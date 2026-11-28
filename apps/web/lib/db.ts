@@ -1,5 +1,5 @@
 import { createPgPool, createPrismaClient, type PgPool, type PrismaClient } from "@repo/db";
-import { createBoss, ensureQueues, INTAKE_QUEUES, type PgBoss } from "@repo/queue";
+import { ALL_QUEUES, createBoss, ensureQueues, type PgBoss } from "@repo/queue";
 import { attachDatabasePool } from "@vercel/functions";
 
 /**
@@ -28,13 +28,13 @@ export function webDb(databaseUrl: string): WebDb {
 
 /**
  * A pg-boss instance for one invocation, on the shared pool (`vercel` mode: no maintenance, no
- * migration), with the intake queues created once per server instance. The caller stops it.
+ * migration), with the app's queues created or updated once per server instance. The caller stops it.
  */
 export async function startWebBoss(db: WebDb): Promise<PgBoss> {
   const boss = createBoss({ mode: "vercel", pool: db.bossPool });
   await boss.start();
   try {
-    db.queuesReady ??= ensureQueues(boss, INTAKE_QUEUES).catch((error: unknown) => {
+    db.queuesReady ??= ensureQueues(boss, ALL_QUEUES).catch((error: unknown) => {
       db.queuesReady = undefined;
       throw error;
     });

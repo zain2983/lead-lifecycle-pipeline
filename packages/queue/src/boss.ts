@@ -1,5 +1,6 @@
 import { type PgPool, pgConnectionConfig } from "@repo/db";
 import { type ConstructorOptions, type Db, PgBoss } from "pg-boss";
+import { SESSION_POOL_MAX } from "./pools.ts";
 
 /** Where a pg-boss instance runs. See docs/adr/0002-queue-and-db.md for the connection matrix. */
 export type BossMode = "vercel" | "worker" | "sweeper";
@@ -24,11 +25,16 @@ export const MODE_OPTIONS = {
     max: 2,
     registerInstance: false,
   },
-  /** The local worker: long-running, runs maintenance and cron, and appears in `getInstances()`. */
+  /**
+   * The local worker: long-running, runs maintenance and cron, and appears in `getInstances()`. It
+   * LISTENs for new jobs, which needs the session pooler.
+   */
   worker: {
     migrate: false,
     supervise: true,
     schedule: true,
+    max: SESSION_POOL_MAX.worker,
+    useListenNotify: true,
     registerInstance: true,
     instanceName: "worker",
   },
@@ -40,6 +46,7 @@ export const MODE_OPTIONS = {
     migrate: false,
     supervise: true,
     schedule: false,
+    max: SESSION_POOL_MAX.sweeper,
     registerInstance: false,
   },
 } as const satisfies Record<BossMode, ConstructorOptions>;
