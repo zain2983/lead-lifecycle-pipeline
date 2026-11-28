@@ -111,6 +111,9 @@ curl -i -H 'Cookie: hs_oauth_state=<state>' 'http://localhost:3100/api/hubspot/o
 
 ## Blocked on Zain: the live half
 
+**Done live on 2026-11-28** (steps 1–14, with the deviations noted): see [`live/README.md`](live/README.md). The
+steps below are kept as the runbook for the next live session (a new tunnel URL each time).
+
 Everything below needs a logged-in HubSpot user. Prerequisite (PLAN Phase 0): a HubSpot account with the developer
 test account `demo`. Run from the repo root unless a step says otherwise; save outputs in `docs/evidence/spike-c/live/`
 and redact secrets, emails and the signature header (keep 6 characters).

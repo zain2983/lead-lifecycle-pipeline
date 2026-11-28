@@ -1,0 +1,9 @@
+1. cancelled 1 fixture-portal triage job(s) (no install for that portal)
+2. demo triage jobs before: [["1db567b8-51cd-5eb2-9334-4012865e2987","created"]]
+{"msg":"hubspot token refreshed","portalId":"248175909","expiresInSeconds":1800,"refreshTokenRotated":false}
+3. drain: processed 1, failed 0, timedOut false
+   worker log: {"msg":"triage lead upsert","jobId":"1db567b8-51cd-5eb2-9334-4012865e2987","crmEventId":"282","portalId":"248175909","contactId":"609070163678","outcome":"created","leadId":"9e9bca34-db59-4d86-a8bb-3abe3cae14db","ms":"<ms>"}
+4. token endpoint calls: [{"status":200,"fields":["access_token","expires_in","hub_id","refresh_token","scopes","token_type","token_use"],"refreshTokenChanged":false}]
+5. demo triage jobs after: [["completed",{"leadId":"9e9bca34-db59-4d86-a8bb-3abe3cae14db","outcome":"created"}]]
+6. the Lead: {"source":"hubspot_direct","email":"<email redacted>","firstName":"<set>","companyName":"Quillmark","jobTitle":"Operations lead","hubspotContactId":"609070163678","piiPurgedAt":null}
+7. oauth_token bookkeeping: {"installedVia":"app_start","scopes":["crm.objects.contacts.write","crm.schemas.contacts.write","oauth","crm.objects.deals.read","crm.objects.deals.write","crm.schemas.contacts.read","crm.objects.contacts.read"],"lastRefreshedAt":"<set>","refreshTokenRotatedAt":null,"lastRefreshError":null,"accessTokenExpiresAt":"<set>"}

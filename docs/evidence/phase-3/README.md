@@ -112,6 +112,9 @@ whether a project build accepts the `triage_disposition` subscription before the
 
 ## Blocked on Zain
 
+**Steps 1–3 done live on 2026-11-28:** see [`live/README.md`](live/README.md) and
+[`../spike-c/live/README.md`](../spike-c/live/README.md). Still open: step 4 (recordings) and step 5 (the `prod` app).
+
 Needs the HubSpot account and the `demo` test account (Phase 0), and the Spike C runbook steps 1–7 (`cloudflared`,
 `hs account auth`, upload `dev`, client ID and secret in `.env`). Save outputs to `docs/evidence/phase-3/live/`, with
 tokens, secrets, emails and the signature header redacted.

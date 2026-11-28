@@ -1,0 +1,43 @@
+{
+  "projectName": "lead-lifecycle-pipeline-dev",
+  "deployedBuildId": 1,
+  "results": [
+    {
+      "buildId": 1,
+      "status": "SUCCESS",
+      "isDeployed": true,
+      "isAutoDeployEnabled": true,
+      "deployableState": "DEPLOYABLE",
+      "platformVersion": "2026.09",
+      "uploadMessage": "first live upload (Spike C)",
+      "enqueuedAt": "2026-11-28T18:53:34.493Z",
+      "startedAt": "2026-11-28T18:53:34.505Z",
+      "finishedAt": "2026-11-28T18:53:34.741Z",
+      "createdAt": "2026-11-28T18:53:34.402Z",
+      "subbuildStatuses": [
+        {
+          "buildName": "llp_dev_webhooks",
+          "buildType": "WEBHOOKS",
+          "status": "SUCCESS",
+          "errorMessage": "",
+          "startedAt": "2026-11-28T18:53:34.538Z",
+          "finishedAt": "2026-11-28T18:53:34.741Z",
+          "rootPath": "app/webhooks/webhooks-hsmeta.json",
+          "id": "71a51abf-b2e5-4309-8851-e6e595ed59a4",
+          "visible": true
+        },
+        {
+          "buildName": "llp_dev_app",
+          "buildType": "APPLICATION",
+          "status": "SUCCESS",
+          "errorMessage": "",
+          "startedAt": "2026-11-28T18:53:34.505Z",
+          "finishedAt": "2026-11-28T18:53:34.532Z",
+          "rootPath": "app/app-hsmeta.json",
+          "id": "0bc2400b-bb12-48d3-9a2b-7ac12454ce17",
+          "visible": true
+        }
+      ]
+    }
+  ]
+}

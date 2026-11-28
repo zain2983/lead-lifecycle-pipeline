@@ -1,0 +1,9 @@
+$ pnpm --filter @repo/crm-hubspot run replay packages/crm-hubspot/fixtures/contact-creation.json --url http://localhost:3100/api/webhooks/hubspot
+$ tsx src/cli/replay.ts packages/crm-hubspot/fixtures/contact-creation.json --url http://localhost:3100/api/webhooks/hubspot
+fixture       packages/crm-hubspot/fixtures/contact-creation.json (1 event(s): object.creation)
+POST          http://localhost:3100/api/webhooks/hubspot
+signed URI    https://call-surf-mind-erp.trycloudflare.com/api/webhooks/hubspot
+timestamp     1795892267613
+signature v3  ugjhSS… (redacted)
+response      200 in 38 ms
+body          {"ok":true,"received":1,"stored":0,"duplicates":1,"enqueued":0,"purged":0}

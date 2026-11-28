@@ -1,0 +1,53 @@
+{
+  "receivedAt": "2026-11-28T19:00:22.228Z",
+  "method": "POST",
+  "requestUrl": "https://localhost:3100/api/webhooks/hubspot",
+  "signedUri": "https://call-surf-mind-erp.trycloudflare.com/api/webhooks/hubspot",
+  "headers": {
+    "accept": "*/*",
+    "accept-encoding": "gzip",
+    "cdn-loop": "cloudflare; loops=1; subreqs=1",
+    "cf-ew-via": "15",
+    "cf-visitor": "{\"scheme\":\"https\"}",
+    "cf-worker": "trycloudflare.com",
+    "connection": "keep-alive",
+    "content-length": "324",
+    "content-type": "application/json",
+    "host": "call-surf-mind-erp.trycloudflare.com",
+    "user-agent": "HubSpot Connect 2.0 (http://dev.hubspot.com/) (namespace: webhooks-nio-http-client) - WebhooksExecutorDaemon-executor",
+    "x-forwarded-host": "call-surf-mind-erp.trycloudflare.com",
+    "x-forwarded-port": "3100",
+    "x-forwarded-proto": "https",
+    "x-hubspot-request-timestamp": "1795892422030",
+    "x-hubspot-signature": "63a4ff\u2026[redacted]",
+    "x-hubspot-signature-v3": "t3WSTX\u2026[redacted]",
+    "x-hubspot-signature-version": "v1",
+    "x-hubspot-timeout-millis": "10000"
+  },
+  "rawBody": "[{\"eventId\":2803498740,\"subscriptionId\":8801953,\"portalId\":248175909,\"appId\":64141984,\"occurredAt\":1795892421284,\"subscriptionType\":\"contact.propertyChange\",\"attemptNumber\":0,\"objectId\":609070163678,\"propertyName\":\"lifecyclestage\",\"propertyValue\":\"marketingqualifiedlead\",\"changeSource\":\"INTEGRATION\",\"sourceId\":\"64126410\"}]",
+  "status": 200,
+  "response": {
+    "ok": true,
+    "received": 1,
+    "stored": 1,
+    "duplicates": 0,
+    "enqueued": 0,
+    "purged": 0
+  },
+  "rawBodyParsed": [
+    {
+      "eventId": 2803498740,
+      "subscriptionId": 8801953,
+      "portalId": 248175909,
+      "appId": 64141984,
+      "occurredAt": 1795892421284,
+      "subscriptionType": "contact.propertyChange",
+      "attemptNumber": 0,
+      "objectId": 609070163678,
+      "propertyName": "lifecyclestage",
+      "propertyValue": "marketingqualifiedlead",
+      "changeSource": "INTEGRATION",
+      "sourceId": "64126410"
+    }
+  ]
+}
