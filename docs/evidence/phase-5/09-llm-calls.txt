@@ -1,0 +1,8 @@
+Every lead-triage run on the instance (sim logs list), one Gemini call each: 7
+2026-11-28T20:30:48.346Z  8e89d30f-20b8-4fc6-a140-66de5971ea6e  manual  completed  cost=0.0060048
+2026-11-28T20:31:01.127Z  b893e52f-8b0a-4b3c-ab15-42a93e4b6a6a  manual  completed  cost=0.0052989000000000005
+2026-11-28T20:31:43.871Z  ee7ed84d-d67b-4c7c-bbeb-4e72a4cde55b  manual  completed  cost=0.0060605
+2026-11-28T20:40:13.546Z  triage_168c3019af084a563637580b7caf983b43334e1235fa7ee36f382c2b8dae8f66  api  completed  cost=0.006063300000000001
+2026-11-28T20:50:51.663Z  triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5  api  completed  cost=0.0056144
+2026-11-28T20:52:24.866Z  2f07322d-871b-44dc-baff-e70f0594de57  api  completed  cost=0.0060984
+2026-11-28T20:52:47.196Z  triage_0a43a21fe514c25573f0c7ccdabff70a1f058d4309fff6928f3e55af6b716508  api  completed  cost=0.005989400000000001

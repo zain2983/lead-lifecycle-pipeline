@@ -1,0 +1,89 @@
+{
+  "command": "sim workflows run <workflowId> --input {mode: shadow, contactId} (deployed v1)",
+  "runId": "2f07322d-871b-44dc-baff-e70f0594de57",
+  "status": "completed",
+  "responseBody": {
+    "outcome": "blocked",
+    "mode": "shadow",
+    "contactId": "609146473202",
+    "proposal": {
+      "triage_disposition": "qualified",
+      "hs_lead_status": "OPEN",
+      "lifecyclestage": "unchanged",
+      "route": "sales",
+      "owner": "sales_queue",
+      "extracted": [
+        {
+          "field": "company_name",
+          "value": "Indus Ledger Works",
+          "evidence": "Indus Ledger Works"
+        },
+        {
+          "field": "job_title",
+          "value": "Controller",
+          "evidence": "Controller"
+        },
+        {
+          "field": "intent",
+          "value": "demo and quote for 40 seats",
+          "evidence": "We would like a demo this week and a quote for 40 seats."
+        },
+        {
+          "field": "budget",
+          "value": "over 10k",
+          "evidence": "Budget is approved at over 10k"
+        },
+        {
+          "field": "timeline",
+          "value": "this month",
+          "evidence": "we plan to start this month"
+        },
+        {
+          "field": "location",
+          "value": "Karachi, Pakistan",
+          "evidence": "Karachi\",\"country\":\"Pakistan"
+        },
+        {
+          "field": "company_size",
+          "value": "40 seats",
+          "evidence": "quote for 40 seats"
+        }
+      ],
+      "rationale": "The lead clearly requests a product demonstration and a pricing quote for forty seats with an approved budget and immediate timeline.",
+      "confidence": 0.95
+    },
+    "checks": [
+      {
+        "name": "schema_valid",
+        "passed": true,
+        "detail": "ok"
+      },
+      {
+        "name": "confidence_above_threshold",
+        "passed": true,
+        "detail": "ok"
+      },
+      {
+        "name": "no_protected_overwrite",
+        "passed": false,
+        "detail": "triage_disposition is already qualified"
+      },
+      {
+        "name": "not_opted_out",
+        "passed": true,
+        "detail": "ok"
+      },
+      {
+        "name": "no_backward_lifecycle",
+        "passed": true,
+        "detail": "ok"
+      },
+      {
+        "name": "no_health_words",
+        "passed": true,
+        "detail": "ok"
+      }
+    ],
+    "changes": []
+  }
+}

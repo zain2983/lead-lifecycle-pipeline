@@ -1,0 +1,16 @@
+== tsx replay.ts
+{"msg":"triage lead upsert","jobId":"a4ba82ba-7c03-5c61-883e-059bf319c4ed","crmEventId":"674","portalId":"248175909","contactId":"609146473202","outcome":"exists","leadId":"1dceb276-a3a9-4b8f-8927-4335d4d0cc8d","propose":"already_started","agentRunId":"00e9800c-537f-4ffc-96a9-579401dc8b86","runId":"triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5","ms":171}
+replayed job outcome: {"outcome":"exists","leadId":"1dceb276-a3a9-4b8f-8927-4335d4d0cc8d","propose":"already_started","agentRunId":"00e9800c-537f-4ffc-96a9-579401dc8b86","runId":"triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5"}
+agent_run rows: 1
+execute with the same X-Run-Id -> 409 RUN_ID_CONFLICT POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used
+second resume of the pause point -> 409  POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5/resume -> 409 CONFLICT: Paused execution is not resumable
+run triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5 completed version 1 cost 0.0056144 ms 26839
+run 0eb79852-297b-4d01-8bee-6984d36dfb3e completed version 1 cost 0.0056144 ms 1600
+
+== contact history afterwards
+== after replay and second resume
+200 read at 2026-11-28T20:52:11.054Z
+triage_disposition = "qualified" history: [{"value":"qualified","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+triage_confidence = "0.95" history: [{"value":"0.95","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+hs_lead_status = "OPEN" history: [{"value":"OPEN","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+lifecyclestage = "marketingqualifiedlead" history: [{"value":"marketingqualifiedlead","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"},{"value":"lead","at":"2026-11-28T20:50:40.154Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
