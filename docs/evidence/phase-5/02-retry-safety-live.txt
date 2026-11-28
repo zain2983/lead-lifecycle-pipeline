@@ -1,0 +1,31 @@
+$ SIM_LIVE_TESTS=1 pnpm --filter @repo/worker exec vitest run test/sim-live.test.ts --reporter=verbose
+
+ RUN  v5.1.2 <repo>/apps/worker
+
+stdout | test/sim-live.test.ts > retry safety on the real Sim > queue retry: the same X-Run-Id is 409 RUN_ID_CONFLICT and starts no second run
+{"msg":"started","runId":"triage_168c3019af084a563637580b7caf983b43334e1235fa7ee36f382c2b8dae8f66","version":1}
+
+stdout | test/sim-live.test.ts > retry safety on the real Sim > queue retry: the same X-Run-Id is 409 RUN_ID_CONFLICT and starts no second run
+{"msg":"refused","status":409,"code":"RUN_ID_CONFLICT","message":"POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used"}
+
+ ✓ test/sim-live.test.ts > retry safety on the real Sim > queue retry: the same X-Run-Id is 409 RUN_ID_CONFLICT and starts no second run 2284ms
+stdout | test/sim-live.test.ts > retry safety on the real Sim > double approve: the second resume is 409 and nothing runs twice
+{"msg":"resumed","httpStatus":202,"resumeRunId":"71366663-864b-48db-bcd4-b0081d0b6419"}
+
+stdout | test/sim-live.test.ts > retry safety on the real Sim > double approve: the second resume is 409 and nothing runs twice
+{"msg":"refused","status":409,"code":null,"message":"POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_168c3019af084a563637580b7caf983b43334e1235fa7ee36f382c2b8dae8f66/resume -> 409 CONFLICT: Pause point already resumed or in progress"}
+
+stdout | test/sim-live.test.ts > retry safety on the real Sim > double approve: the second resume is 409 and nothing runs twice
+{"msg":"refused","status":409,"code":null,"message":"POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_168c3019af084a563637580b7caf983b43334e1235fa7ee36f382c2b8dae8f66/resume -> 409 CONFLICT: Paused execution is not resumable"}
+
+ ✓ test/sim-live.test.ts > retry safety on the real Sim > double approve: the second resume is 409 and nothing runs twice 1262ms
+stdout | test/sim-live.test.ts > retry safety on the real Sim > replay of the same event and version: 409, no new run, so no write
+{"msg":"refused","status":409,"code":"RUN_ID_CONFLICT","message":"POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used"}
+
+ ✓ test/sim-live.test.ts > retry safety on the real Sim > replay of the same event and version: 409, no new run, so no write 54ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  01:40:13
+   Duration  3.81s (tests 98%, import 2%)
+
