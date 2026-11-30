@@ -1,3 +1,4 @@
+import type { ErrorClass } from "@repo/core";
 import type { MetaServerEvent } from "./payload.ts";
 
 /**
@@ -22,13 +23,7 @@ export interface MetaCapiConfig {
   timeoutMs?: number;
 }
 
-export type MetaErrorClass =
-  | "bad_data"
-  | "config"
-  | "auth"
-  | "rate_limited"
-  | "transient"
-  | "unclassified";
+export type MetaErrorClass = ErrorClass;
 
 export interface MetaRequestBody {
   data: readonly MetaServerEvent[];
@@ -59,18 +54,40 @@ interface GraphError {
   fbtrace_id?: string;
 }
 
-const RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80004]);
+/**
+ * Graph API error codes, from Meta's own tables (read 2026-11-30):
+ * - 1, 2 temporary; 4, 17, 341 throttled; 368 "temporarily blocked… wait and retry"; 102, 190 access
+ *   token; 3, 10, 200-299 permission; 506 duplicate; authentication subcodes 458-492
+ *   https://developers.facebook.com/docs/graph-api/guides/error-handling
+ * - 4, 17, 32, 613 and the 800xx business use case limits
+ *   https://developers.facebook.com/docs/graph-api/overview/rate-limiting
+ * - 100 invalid parameter
+ *   https://developers.facebook.com/documentation/ads-commerce/marketing-api/error-reference
+ * - 100 with subcode 33: the object doesn't exist or a permission is missing
+ *   https://developers.facebook.com/documentation/business-messaging/messenger-platform/error-codes
+ *
+ * UNVERIFIED: which of these the Conversions API's events edge actually returns; no request has been made.
+ */
+const RATE_LIMIT_CODES = new Set([
+  4, 17, 32, 341, 613, 80000, 80001, 80002, 80003, 80004, 80005, 80006, 80008, 80009, 80014,
+]);
+const AUTH_SUBCODES = new Set([458, 459, 460, 463, 464, 467, 492]);
 
-/** Our reading of a Graph API error. The code list is from the Graph error handling pages. */
 export function classifyMetaError(httpStatus: number, error: GraphError | null): MetaErrorClass {
   const code = error?.code;
+  const subcode = error?.error_subcode;
   if (httpStatus === 429 || (code !== undefined && RATE_LIMIT_CODES.has(code))) {
     return "rate_limited";
   }
+  if (code === 368) return "retry_later";
   if (code === 190 || code === 102 || httpStatus === 401) return "auth";
-  if (error?.is_transient || code === 1 || code === 2) return "transient";
-  if (code === 10 || (code !== undefined && code >= 200 && code < 300)) return "config";
-  if (code === 100) return "bad_data";
+  if (subcode !== undefined && AUTH_SUBCODES.has(subcode)) return "auth";
+  if (code === 506) return "duplicate";
+  if (code === 3 || code === 10 || (code !== undefined && code >= 200 && code < 300)) {
+    return "config";
+  }
+  if (code === 100) return subcode === 33 ? "config" : "bad_data";
+  if (error?.is_transient || code === 1 || code === 2 || httpStatus >= 500) return "transient";
   return "unclassified";
 }
 

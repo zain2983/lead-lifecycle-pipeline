@@ -1,0 +1,15 @@
+$ (cd packages/destinations/delivery && pnpm exec vitest run sweep-load)
+
+ RUN  v5.1.2 <repo>/packages/destinations/delivery
+
+stdout | test/sweep-load.test.ts > the sweeper under conversion load > expires the jobs a dead process held, and drains every queue
+{"msg":"sweep under load","jobs":180,"stuck":9,"processed":180,"failed":0,"supervisedMs":148,"seconds":5.931,"jobsPerSecond":30,"hubspotRequests":310}
+
+ ✓ test/sweep-load.test.ts > the sweeper under conversion load > expires the jobs a dead process held, and drains every queue 12960ms
+ ✓ test/sweep-load.test.ts > the sweeper under conversion load > stops at its budget and leaves the rest for the next pass 4596ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:45:12
+   Duration  18.30s (tests 98%, import 1%, transform 1%)
+

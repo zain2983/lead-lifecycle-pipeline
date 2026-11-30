@@ -21,13 +21,16 @@ export const SHOWED_STAGE = "900123";
 export const NOW = new Date("2026-11-30T12:00:00Z");
 const HOUR = 3_600_000;
 
-export async function startWorld() {
+export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
   const prisma: PrismaClient = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
   const portalId = BigInt(800_000_000_000 + randomInt(1_000_000_000));
   const clock = { now: new Date(NOW) };
   const now = () => clock.now;
+  // A load test measures the queues, not the HubSpot client's own limiter (50 requests per 10 s).
+  const rateLimit = options.unlimitedHubSpot ? { maxRequests: 1e6, windowMs: 1_000 } : undefined;
   const hubspot: FakeHubSpot = await startFakeHubSpot({
     token: "fake-hubspot",
+    ...(rateLimit ? { rateLimit } : {}),
     now: () => new Date(NOW.getTime() - 48 * HOUR),
   });
   const meta = await startFakeMeta({ datasetId: "100000000000001", accessToken: "fake", now });
@@ -41,7 +44,11 @@ export async function startWorld() {
       String(100 + i),
     ]),
   );
-  const hubspotClient = new HubSpotClient({ token: "fake-hubspot", baseUrl: hubspot.url });
+  const hubspotClient = new HubSpotClient({
+    token: "fake-hubspot",
+    baseUrl: hubspot.url,
+    ...(rateLimit ? { rateLimit } : {}),
+  });
   const deps: DeliveryDeps = {
     prisma,
     clientFor: () => hubspotClient,
@@ -87,8 +94,10 @@ export async function startWorld() {
   function seededContact(
     pick: (lead: SyntheticLead) => boolean,
     properties: Record<string, string> = {},
+    /** Another seed is another set of records, for tests that need many different leads. */
+    seed = 42,
   ) {
-    const record = demoLeads(42).find(pick);
+    const record = demoLeads(seed).find(pick);
     if (!record) throw new Error("no synthetic lead matches");
     const id = hubspot.mutate.addContact(
       {

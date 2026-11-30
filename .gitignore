@@ -25,6 +25,9 @@ sim/*/.sim/
 sim/*/tsconfig.full.json
 *.pem
 
+# correction upload files (pnpm ops corrections prepare)
+corrections-out/
+
 # test output
 playwright-report/
 test-results/

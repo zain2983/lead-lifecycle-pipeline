@@ -5,16 +5,25 @@
   "type": "module",
   "description": "Dispositions to keep / restate / retract / hold, with approval",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./review": "./src/review.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@repo/core": "workspace:*"
+    "@repo/agent-runtime": "workspace:*",
+    "@repo/core": "workspace:*",
+    "@repo/crm-hubspot": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/delivery": "workspace:*",
+    "@repo/dest-google-datamanager": "workspace:*"
   },
   "devDependencies": {
+    "@repo/dest-meta-capi": "workspace:*",
+    "@repo/queue": "workspace:*",
+    "@repo/synthetic": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -1,0 +1,22 @@
+$ (cd packages/destinations/delivery && pnpm exec vitest run chaos)
+
+ RUN  v5.1.2 <repo>/packages/destinations/delivery
+
+ ✓ test/chaos.test.ts > out-of-order webhooks > records each action once, at the time it happened, whatever order they arrive in 646ms
+ ✓ test/chaos.test.ts > out-of-order webhooks > keeps the first-processed time when one action's two changes arrive reversed 297ms
+ ✓ test/chaos.test.ts > a worker killed mid-job > is expired by the sweeper, waits out the dead claim, and resends the same event ID 6085ms
+ ✓ test/chaos.test.ts > a worker killed mid-job > never calls the killed send unsent, even when a policy now forbids resending 6009ms
+ ✓ test/chaos.test.ts > a worker killed mid-job > burns retries while the dead claim is fresh, and loses nothing 6075ms
+ ✓ test/chaos.test.ts > a destination that times out or fails > calls a timeout unknown, never rejected, to the dead letter and after it 1323ms
+ ✓ test/chaos.test.ts > a destination that times out or fails > calls an unanswered Google ingest unknown, never rejected 1348ms
+ ✓ test/chaos.test.ts > a destination that times out or fails > delivers after a 500 and then a success 328ms
+ ✓ test/chaos.test.ts > replaying the dead-letter queue twice > sends each event once more, and nothing the second time 639ms
+ ✓ test/chaos.test.ts > replaying the dead-letter queue twice > sends nothing for a row the ledger already has as accepted for processing 390ms
+ ✓ test/chaos.test.ts > a rejected send, replayed after the fix > is dry-run by default, sends once when applied, and nothing on a second apply 388ms
+ ✓ test/chaos.test.ts > a rejected send, replayed after the fix > sends a Google row again after a processing refusal, with the same transactionId 366ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  23:46:25
+   Duration  24.20s (tests 99%)
+

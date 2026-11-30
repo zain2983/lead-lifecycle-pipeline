@@ -1,4 +1,6 @@
+import type { ErrorClass } from "@repo/core";
 import type { AccessTokenSource } from "./auth.ts";
+import { classifyGoogleError } from "./errors.ts";
 import {
   buildIngestRequest,
   type EventProblem,
@@ -16,13 +18,7 @@ import { type RequestOutcome, readRequestStatus } from "./status.ts";
  */
 export const DATA_MANAGER_BASE_URL = "https://datamanager.googleapis.com";
 
-export type GoogleErrorClass =
-  | "bad_data"
-  | "config"
-  | "auth"
-  | "rate_limited"
-  | "transient"
-  | "unclassified";
+export type GoogleErrorClass = ErrorClass;
 
 interface Answered {
   httpStatus: number | null;
@@ -53,15 +49,6 @@ export interface DataManagerConfig {
   fetch?: typeof fetch;
   timeoutMs?: number;
   now?: () => Date;
-}
-
-export function classifyGoogleError(httpStatus: number): GoogleErrorClass {
-  if (httpStatus === 400) return "bad_data";
-  if (httpStatus === 401) return "auth";
-  if (httpStatus === 403 || httpStatus === 404) return "config";
-  if (httpStatus === 429) return "rate_limited";
-  if (httpStatus >= 500) return "transient";
-  return "unclassified";
 }
 
 function describeError(httpStatus: number, body: unknown): string {
@@ -149,7 +136,7 @@ export function createDataManagerClient(config: DataManagerConfig) {
           reason: `HTTP ${httpStatus} without a requestId`,
         };
       }
-      const errorClass = classifyGoogleError(httpStatus);
+      const errorClass = classifyGoogleError(httpStatus, answer.response);
       return {
         ...sent,
         status: httpStatus >= 500 ? "unknown" : "rejected",
@@ -178,7 +165,7 @@ export function createDataManagerClient(config: DataManagerConfig) {
       return {
         ...answer,
         status: "error",
-        errorClass: classifyGoogleError(httpStatus),
+        errorClass: classifyGoogleError(httpStatus, answer.response),
         reason: describeError(httpStatus, answer.response),
       };
     },

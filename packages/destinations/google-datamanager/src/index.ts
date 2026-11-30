@@ -8,7 +8,6 @@ export {
   refreshTokenSource,
 } from "./auth.ts";
 export {
-  classifyGoogleError,
   createDataManagerClient,
   DATA_MANAGER_BASE_URL,
   type DataManagerClient,
@@ -17,6 +16,7 @@ export {
   type IngestOutcome,
   type StatusOutcome,
 } from "./client.ts";
+export { classifyGoogleError, classifyGoogleProcessingReason } from "./errors.ts";
 export {
   buildIngestRequest,
   type EventProblem,

@@ -1,0 +1,13 @@
+$ (cd packages/destinations/delivery && pnpm exec vitest run backfill)
+
+ RUN  v5.1.2 <repo>/packages/destinations/delivery
+
+ ✓ test/backfill.test.ts > backfill > is a dry run, then makes each missing job once, and delivers each event once 394ms
+ ✓ test/backfill.test.ts > backfill > sends a recorded event to the destination that has no ledger row 111ms
+ ✓ test/backfill.test.ts > backfill > leaves a failed job to replay, and the console's list shows why it failed 41ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  23:46:49
+   Duration  1.09s (tests 73%, import 15%, transform 12%)
+

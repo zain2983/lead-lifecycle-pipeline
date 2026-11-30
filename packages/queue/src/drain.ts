@@ -1,5 +1,6 @@
 import type { Job, PgBoss } from "pg-boss";
 import { APP_QUEUES, type AppQueueDefinition } from "./queues.ts";
+import { workQueue } from "./settle.ts";
 
 /** One job in, its output out. A throw fails the attempt, and pg-boss retries it per the queue's policy. */
 export type JobHandler = (job: Job<unknown>) => Promise<unknown>;
@@ -28,10 +29,7 @@ export async function drainQueues(
   const workers: { name: string; id: string }[] = [];
   try {
     for (const [name, handler] of Object.entries(handlers)) {
-      const id = await boss.work<unknown>(name, { batchSize: 1 }, async (jobs) => {
-        const [job] = jobs;
-        return job ? handler(job) : undefined;
-      });
+      const id = await workQueue(boss, name, handler);
       workers.push({ name, id });
     }
     const result =

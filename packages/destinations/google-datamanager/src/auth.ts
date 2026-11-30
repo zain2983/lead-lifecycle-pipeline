@@ -1,3 +1,4 @@
+import type { ErrorClass } from "@repo/core";
 /**
  * OAuth access tokens from a refresh token (scope `https://www.googleapis.com/auth/datamanager`). The token
  * is cached until shortly before it expires. Nothing here is ever logged.
@@ -16,6 +17,13 @@ export interface GoogleOAuthConfig {
 
 export class GoogleAuthError extends Error {
   override name = "GoogleAuthError";
+  constructor(
+    message: string,
+    /** `transient` or `rate_limited` where trying again can work; `auth` where Google refused. */
+    readonly errorClass: ErrorClass = "auth",
+  ) {
+    super(message);
+  }
 }
 
 export interface AccessTokenSource {
@@ -50,12 +58,13 @@ export function refreshTokenSource(config: GoogleOAuthConfig): AccessTokenSource
         status = answer.status;
         body = (await answer.json()) as typeof body;
       } catch {
-        throw new GoogleAuthError("token refresh got no readable answer");
+        throw new GoogleAuthError("token refresh got no readable answer", "transient");
       }
       if (status !== 200 || typeof body.access_token !== "string") {
         // The error code only (e.g. invalid_grant): never the body, which could hold a credential.
         const code = typeof body.error === "string" ? body.error : "unknown_error";
-        throw new GoogleAuthError(`token refresh refused: HTTP ${status} ${code}`);
+        const errorClass = status === 429 ? "rate_limited" : status >= 500 ? "transient" : "auth";
+        throw new GoogleAuthError(`token refresh refused: HTTP ${status} ${code}`, errorClass);
       }
       const lifetime = typeof body.expires_in === "number" ? body.expires_in : 3600;
       cached = { token: body.access_token, expiresAt: now() + Math.max(0, lifetime - 120) * 1000 };

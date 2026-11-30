@@ -16,6 +16,7 @@ const config: NextConfig = {
     "@repo/agent-runtime",
     "@repo/capture",
     "@repo/core",
+    "@repo/corrections",
     "@repo/crm-hubspot",
     "@repo/db",
     "@repo/delivery",
