@@ -37,4 +37,5 @@ device before the visitor agrees, and without losing a lead when a session, a CR
   properties (overwritten by the latest submission) are read before the session (R1).
 - A contact deleted in HubSpot between a timed-out inline upsert and the stamp could be created again by the retried
   job: the deletion event names a contact ID no lead holds yet. Not handled.
-- `/api/collect` has no rate limit. Turnstile and the daily cap guard `/api/lead` only.
+- `/api/collect` had no rate limit; Turnstile and the daily cap guarded `/api/lead` only. Phase 14 added limits to
+  both ([ADR 0012](0012-rate-limits.md)).

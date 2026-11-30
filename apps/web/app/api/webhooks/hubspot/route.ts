@@ -1,8 +1,9 @@
-import { loadEnv } from "@repo/core";
 import type { HubSpotWebhookEvent } from "@repo/crm-hubspot";
 import { after } from "next/server";
 import { scheduleAfterDrain } from "../../../../lib/after-drain.ts";
 import { startWebBoss, webDb } from "../../../../lib/db.ts";
+import { routeEnv } from "../../../../lib/env.ts";
+import { guarded } from "../../../../lib/guarded.ts";
 import { fileCapture } from "../../../../lib/hubspot/capture.ts";
 import { ingestHubSpotEvents } from "../../../../lib/hubspot/intake.ts";
 import { handleHubSpotWebhook } from "../../../../lib/hubspot/webhook.ts";
@@ -27,18 +28,22 @@ async function ingest(databaseUrl: string, events: HubSpotWebhookEvent[]) {
 
 // Read at request time, not import time, so `next build` works without HubSpot credentials.
 export async function POST(request: Request): Promise<Response> {
-  const env = loadEnv(["hubspotWebhook", "database"]);
-  const response = await handleHubSpotWebhook(request, {
-    clientSecret: env.HUBSPOT_CLIENT_SECRET,
-    publicWebhookUrl: env.PUBLIC_WEBHOOK_URL,
-    ingest: (events) => ingest(env.DATABASE_URL, events),
-    // Local live tests only; ignored on Vercel even if set by mistake.
-    capture:
-      env.HUBSPOT_WEBHOOK_CAPTURE_DIR && !process.env.VERCEL
-        ? fileCapture(env.HUBSPOT_WEBHOOK_CAPTURE_DIR)
-        : undefined,
+  return guarded("hubspot webhook", async () => {
+    const loaded = routeEnv(["hubspotWebhook", "database"]);
+    if (!loaded.ok) return loaded.response;
+    const { env } = loaded;
+    const response = await handleHubSpotWebhook(request, {
+      clientSecret: env.HUBSPOT_CLIENT_SECRET,
+      publicWebhookUrl: env.PUBLIC_WEBHOOK_URL,
+      ingest: (events) => ingest(env.DATABASE_URL, events),
+      // Local live tests only; ignored on Vercel even if set by mistake.
+      capture:
+        env.HUBSPOT_WEBHOOK_CAPTURE_DIR && !process.env.VERCEL
+          ? fileCapture(env.HUBSPOT_WEBHOOK_CAPTURE_DIR)
+          : undefined,
+    });
+    // Schedules nothing until a DB-only queue exists (lib/after-drain.ts).
+    if (response.ok) scheduleAfterDrain(after, env.DATABASE_URL);
+    return response;
   });
-  // Schedules nothing until a DB-only queue exists (lib/after-drain.ts).
-  if (response.ok) scheduleAfterDrain(after, env.DATABASE_URL);
-  return response;
 }

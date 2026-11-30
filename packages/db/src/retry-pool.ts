@@ -4,6 +4,7 @@
 //
 // Only getting a connection is retried. No statement has been sent at that point, so nothing can run twice.
 // A statement that fails on an open connection is never retried.
+import { redactText } from "@repo/core";
 import pg from "pg";
 
 /** Pauses before the second and third attempts. */
@@ -59,7 +60,9 @@ export class RetryingPool extends pg.Pool {
         if (delay === undefined || !isTransientConnectError(error)) throw error;
         // The code or fixed text only: other error messages can carry the server's address.
         const { code, message } = error as Error & { code?: string };
-        console.warn(`[db] connection dropped during setup (${code ?? message}), retrying`);
+        console.warn(
+          redactText(`[db] connection dropped during setup (${code ?? message}), retrying`),
+        );
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }

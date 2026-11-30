@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { adminAccess } from "./lib/console/auth.ts";
 
-/** Ask for the admin passcode before any console page that shows ledger rows. */
+/** Ask for the admin passcode before any console page: each one shows rows from the database. */
 export function proxy(request: NextRequest): Response {
   const access = adminAccess(request.headers.get("authorization"), process.env.ADMIN_PASSCODE);
   if (access === "ok") return NextResponse.next();
@@ -15,5 +15,10 @@ export function proxy(request: NextRequest): Response {
 }
 
 export const config = {
-  matcher: ["/console/dlq", "/console/deliveries/:path*", "/console/corrections/:path*"],
+  matcher: [
+    "/console/approvals/:path*",
+    "/console/dlq",
+    "/console/deliveries/:path*",
+    "/console/corrections/:path*",
+  ],
 };

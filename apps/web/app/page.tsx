@@ -21,7 +21,7 @@ export default function Home() {
           Health: <code>/api/health</code>
         </li>
         <li>
-          Proposals waiting for a person: <code>/console/approvals</code>
+          Proposals waiting for a person (admin passcode): <code>/console/approvals</code>
         </li>
         <li>
           Case study, the triage agent: <a href="/case-studies/agent">/case-studies/agent</a>

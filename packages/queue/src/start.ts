@@ -1,3 +1,4 @@
+import { redactText } from "@repo/core";
 import { CONNECT_RETRY_DELAYS_MS, isTransientConnectError } from "@repo/db";
 import type { PgBoss } from "pg-boss";
 
@@ -18,7 +19,7 @@ export async function startBossWithRetry(
   options: StartOptions = {},
 ): Promise<PgBoss> {
   const delays = options.delaysMs ?? CONNECT_RETRY_DELAYS_MS;
-  const log = options.log ?? ((line: string) => console.warn(line));
+  const log = options.log ?? ((line: string) => console.warn(redactText(line)));
   for (let attempt = 0; ; attempt++) {
     const boss = make();
     try {

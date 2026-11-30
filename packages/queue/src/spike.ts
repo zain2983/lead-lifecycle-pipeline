@@ -4,7 +4,7 @@
 import type { JobHandler } from "./drain.ts";
 import type { QueueDefinition } from "./queues.ts";
 
-/** The `after()` drain spike: POST /api/spikes/queue enqueues here. */
+/** The `after()` drain spike (docs/adr/0002). Its web route was removed in Phase 14. */
 export const SPIKE_ECHO_QUEUE = "spike-echo";
 /** The kill test's own queue, so it never fetches a job some other spike left behind. */
 export const SPIKE_KILL_QUEUE = "spike-kill";

@@ -1,4 +1,5 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
+import { logLine } from "@repo/core";
 import {
   buildAuthorizeUrl,
   encryptSecret,
@@ -8,6 +9,8 @@ import {
   type OAuthTokenStore,
   refreshTokenAad,
 } from "@repo/crm-hubspot";
+import { adminAccess } from "../console/auth.ts";
+import { issueOAuthState, STATE_TTL_SECONDS, verifyOAuthState } from "./oauth-state.ts";
 
 export type { StoredOAuthToken } from "@repo/crm-hubspot";
 
@@ -15,31 +18,42 @@ export type { StoredOAuthToken } from "@repo/crm-hubspot";
  * OAuth install for the HubSpot app. The worker refreshes access tokens (HubSpotTokenManager); this file
  * only installs.
  *
- * GET /api/hubspot/oauth/start     sets a one-time `state` cookie and redirects to HubSpot's consent page.
- * GET /api/hubspot/oauth/callback  checks `state` against the cookie, exchanges the code at
- *                                  /oauth/v3/token and stores the refresh token encrypted.
+ * GET /api/hubspot/oauth/start     asks for the admin passcode, sets a signed one-time `state` cookie and
+ *                                  redirects to HubSpot's consent page.
+ * GET /api/hubspot/oauth/callback  checks `state` against the cookie and its signature (oauth-state.ts),
+ *                                  exchanges the code at /oauth/v3/token and stores the refresh token
+ *                                  encrypted.
  *
  * A callback with **no `state` parameter at all** came from HubSpot's own Install button (or a test
  * install), which sends none. docs/adr/0006-hubspot-initiated-installs.md: it is accepted only for a
  * portal that is already known (HUBSPOT_KNOWN_PORTAL_IDS, or an install stored earlier), which needs the
  * code exchanged first, since only the token response names the portal. For any other portal the tokens
  * are dropped unstored and the browser gets a page that says what to do. A `state` that is present but
- * empty, wrong or without its cookie is still refused before any exchange.
+ * empty, wrong, unsigned, expired or without its cookie is still refused before any exchange.
  */
 
 export const OAUTH_STATE_COOKIE = "hs_oauth_state";
 const COOKIE_PATH = "/api/hubspot/oauth";
-const STATE_TTL_SECONDS = 10 * 60;
 
 export interface OAuthStartConfig {
   clientId: string;
   redirectUri: string;
-  /** Tests pass a fixed state; production uses 32 random bytes. */
-  state?: string;
+  /** ADMIN_PASSCODE. Unset or short: no install can start. */
+  passcode: string | undefined;
+  now?: () => Date;
 }
 
-export function startHubSpotOAuth(config: OAuthStartConfig): Response {
-  const state = config.state ?? randomBytes(32).toString("base64url");
+export function startHubSpotOAuth(request: Request, config: OAuthStartConfig): Response {
+  const { passcode } = config;
+  const access = adminAccess(request.headers.get("authorization"), passcode);
+  if (access === "not_configured" || !passcode) return notConfigured();
+  if (access === "refused") {
+    return new Response("Admin passcode required.", {
+      status: 401,
+      headers: { "www-authenticate": 'Basic realm="console", charset="UTF-8"' },
+    });
+  }
+  const state = issueOAuthState(passcode, config.now?.().getTime());
   const location = buildAuthorizeUrl({
     clientId: config.clientId,
     redirectUri: config.redirectUri,
@@ -65,6 +79,8 @@ export interface OAuthCallbackConfig {
   store: Pick<OAuthTokenStore, "save" | "load">;
   /** HUBSPOT_KNOWN_PORTAL_IDS: portals that may install without our state. */
   knownPortalIds?: readonly bigint[];
+  /** ADMIN_PASSCODE: checks the state's signature. Unset: only the stateless path above works. */
+  passcode: string | undefined;
   fetch?: typeof fetch;
   now?: () => Date;
 }
@@ -101,6 +117,11 @@ export async function completeHubSpotOAuth(
     const expected = readCookie(request.headers.get("cookie"), OAUTH_STATE_COOKIE);
     if (!state || !expected) return fail(400, { error: "state_missing" });
     if (!sameString(state, expected)) return fail(400, { error: "state_mismatch" });
+    const { passcode } = config;
+    if (adminAccess(null, passcode) === "not_configured" || !passcode) return notConfigured();
+    if (!verifyOAuthState(state, passcode, config.now?.().getTime())) {
+      return fail(400, { error: "state_invalid" });
+    }
   }
 
   const code = url.searchParams.get("code");
@@ -120,7 +141,7 @@ export async function completeHubSpotOAuth(
   } catch (error) {
     if (!(error instanceof HubSpotOAuthError)) throw error;
     console.warn(
-      JSON.stringify({ msg: "hubspot token exchange", kind: error.kind, status: error.status }),
+      logLine({ msg: "hubspot token exchange", kind: error.kind, status: error.status }),
     );
     if (error.kind === "unknown") {
       return fail(504, {
@@ -144,7 +165,7 @@ export async function completeHubSpotOAuth(
     if (!known) {
       // The tokens are dropped here, unstored; the access token expires on its own.
       console.warn(
-        JSON.stringify({
+        logLine({
           msg: "hubspot install rejected",
           reason: "unknown_portal",
           portalId: tokens.portalId.toString(),
@@ -166,7 +187,7 @@ export async function completeHubSpotOAuth(
     installedVia,
   });
   console.info(
-    JSON.stringify({
+    logLine({
       msg: "hubspot installed",
       portalId: tokens.portalId.toString(),
       installedVia,
@@ -186,6 +207,13 @@ export async function completeHubSpotOAuth(
   );
 }
 
+function notConfigured(): Response {
+  return Response.json(
+    { ok: false, error: "not_configured" },
+    { status: 503, headers: { "cache-control": "no-store" } },
+  );
+}
+
 /** 403 for a HubSpot-initiated install into a portal this deployment doesn't know. */
 function rejectionPage(portalId: bigint, headers: Record<string, string>): Response {
   const id = portalId.toString(); // digits only: safe in HTML
@@ -197,7 +225,7 @@ function rejectionPage(portalId: bigint, headers: Record<string, string>): Respo
 <p>HubSpot account <strong>${id}</strong> started this install from HubSpot's own Install button, and this
 deployment doesn't know that account, so nothing was stored.</p>
 <ul>
-<li>To install from here instead: <a href="/api/hubspot/oauth/start">start the install</a>.</li>
+<li>To install from here instead: <a href="/api/hubspot/oauth/start">start the install</a> (it asks for the admin passcode).</li>
 <li>To accept installs from that button for this account: add <code>${id}</code> to
 <code>HUBSPOT_KNOWN_PORTAL_IDS</code>, then install again.</li>
 </ul>

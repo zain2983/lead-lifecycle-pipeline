@@ -1,3 +1,4 @@
+import { errorText } from "@repo/core";
 import { type PgPool, pgConnectionConfig } from "@repo/db";
 import { type ConstructorOptions, type Db, PgBoss } from "pg-boss";
 import { SESSION_POOL_MAX } from "./pools.ts";
@@ -93,7 +94,7 @@ export function createBoss(options: CreateBossOptions): PgBoss {
     : pgConnectionConfig(connectionString as string);
   const boss = new PgBoss({ ...MODE_OPTIONS[mode], ...connection, ...overrides });
   const onError =
-    options.onError ?? ((error: unknown) => console.error(`[pg-boss:${mode}]`, error));
+    options.onError ?? ((error: unknown) => console.error(`[pg-boss:${mode}]`, errorText(error)));
   boss.on("error", onError);
   return boss;
 }

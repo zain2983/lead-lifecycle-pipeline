@@ -8,7 +8,7 @@ import { pgConnectionConfig, TlsConfigError, tlsRule } from "../src/tls.ts";
 import { pgCliUrl, prismaCliUrl, supabaseCaPath } from "../src/tls-cli.ts";
 
 const LOCAL = "postgresql://app:app@localhost:5433/app";
-const HOSTED = "postgresql://user.ref:s3cr%40t@region.pooler.supabase.com:6543/postgres";
+const HOSTED = "postgresql://user.ref:s3cr%40t@region.pooler.supabase.com:6543/postgres"; // secrets-check: fake
 const VERIFIED = `${HOSTED}?sslmode=verify-full`;
 
 /** The settings node-postgres resolves for a config. Constructing a Client opens no connection. */
@@ -46,7 +46,7 @@ describe("a local URL stays plain", () => {
     "postgresql://app:app@postgres:5432/app?pgbouncer=true",
     "postgresql://app@/app?host=/var/run/postgresql",
     "postgresql://app:app@supabase.com.example.org:5432/app",
-    "postgresql://app:app@notsupabase.com:5432/app",
+    "postgresql://app:app@notsupabase.com:5432/app", // secrets-check: fake
   ])("%s", (url) => {
     expect(pgConnectionConfig(url)).toEqual({ connectionString: url });
     expect(pgCliUrl(url)).toBe(url);
@@ -67,8 +67,8 @@ describe("a Supabase URL without sslmode=verify-full is refused", () => {
     `${HOSTED}?uselibpqcompat=true&sslmode=require`,
     `${HOSTED}?ssl=true`,
     `${HOSTED}?sslmode=verify-full&sslmode=disable`,
-    "postgresql://u:p@db.ref.supabase.co:5432/postgres",
-    "postgresql://u:p@REGION.POOLER.SUPABASE.COM.:5432/postgres",
+    "postgresql://u:p@db.ref.supabase.co:5432/postgres", // secrets-check: fake
+    "postgresql://u:p@REGION.POOLER.SUPABASE.COM.:5432/postgres", // secrets-check: fake
     "postgresql://u:p@localhost:5432/postgres?host=region.pooler.supabase.com",
   ])("%s", (url) => {
     for (const convert of [pgConnectionConfig, pgCliUrl, prismaCliUrl]) {
@@ -77,7 +77,8 @@ describe("a Supabase URL without sslmode=verify-full is refused", () => {
   });
 
   it("never puts the URL in the error", () => {
-    for (const url of [HOSTED, "postgresql://user:hunter2@[bad/db"]) {
+    const unreadable = "postgresql://user:hunter2@[bad/db"; // secrets-check: fake
+    for (const url of [HOSTED, unreadable]) {
       let message = "";
       try {
         tlsRule(url);

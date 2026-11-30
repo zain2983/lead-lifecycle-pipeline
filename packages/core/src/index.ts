@@ -19,6 +19,7 @@ export {
   conversionEventId,
 } from "./events.ts";
 export { deterministicJobId, ID_NAMESPACE, uuidV5 } from "./ids.ts";
+export { errorText, logLine, redact, redactText } from "./redact.ts";
 export { isReservedEmail, RESERVED_EMAIL } from "./reserved.ts";
 export {
   AD_DESTINATIONS,

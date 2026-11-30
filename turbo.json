@@ -28,10 +28,10 @@
         "PUBLIC_*",
         "TOKEN_ENCRYPTION_KEY",
         "SIM_*",
-        "SPIKE_ROUTES",
         "TURNSTILE_*",
         "LEAD_*",
-        "BOOKING_*"
+        "BOOKING_*",
+        "RATE_LIMIT_*"
       ]
     }
   },

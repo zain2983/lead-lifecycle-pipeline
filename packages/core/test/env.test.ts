@@ -75,14 +75,7 @@ describe("HubSpot service-key groups", () => {
   });
 });
 
-describe("spikes group", () => {
-  it("is on only for exactly 1", () => {
-    expect(loadEnv(["spikes"], {}).SPIKE_ROUTES).toBe(false);
-    expect(loadEnv(["spikes"], { SPIKE_ROUTES: "0" }).SPIKE_ROUTES).toBe(false);
-    expect(loadEnv(["spikes"], { SPIKE_ROUTES: "true" }).SPIKE_ROUTES).toBe(false);
-    expect(loadEnv(["spikes"], { SPIKE_ROUTES: "1" }).SPIKE_ROUTES).toBe(true);
-  });
-
+describe("known portal IDs", () => {
   it("parses known portal IDs for HubSpot-initiated installs, and rejects anything else", () => {
     expect(loadEnv(["hubspotOAuth"], hubspot).HUBSPOT_KNOWN_PORTAL_IDS).toEqual([]);
     expect(

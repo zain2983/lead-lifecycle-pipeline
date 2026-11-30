@@ -2,41 +2,76 @@ import { randomBytes } from "node:crypto";
 import { decryptSecret, refreshTokenAad } from "@repo/crm-hubspot";
 import { startFakeTokenServer, syntheticTokenResponse } from "@repo/crm-hubspot/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as startRoute } from "../app/api/hubspot/oauth/start/route.ts";
 import {
   completeHubSpotOAuth,
   OAUTH_STATE_COOKIE,
   type StoredOAuthToken,
   startHubSpotOAuth,
 } from "../lib/hubspot/oauth.ts";
+import { issueOAuthState } from "../lib/hubspot/oauth-state.ts";
 
 const redirectUri = "http://localhost:3100/api/hubspot/oauth/callback";
 const clientId = "client-0001";
-const state = "synthetic-state-0001";
+const passcode = "test-admin-passcode-00000000";
+const now = new Date("2026-11-27T15:00:00.000Z");
+const state = issueOAuthState(passcode, now.getTime());
+const basic = (password: string) => `Basic ${Buffer.from(`admin:${password}`).toString("base64")}`;
+const start = (uri = redirectUri, authorization: string | null = basic(passcode)) =>
+  startHubSpotOAuth(
+    new Request("http://localhost:3100/api/hubspot/oauth/start", {
+      headers: authorization ? { authorization } : {},
+    }),
+    { clientId, redirectUri: uri, passcode },
+  );
 const encryptionKey = randomBytes(32);
 
 describe("GET /api/hubspot/oauth/start", () => {
   it("sets a one-time state cookie and redirects to HubSpot's authorize URL", () => {
-    const response = startHubSpotOAuth({ clientId, redirectUri, state });
+    const response = start();
     expect(response.status).toBe(302);
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.origin + location.pathname).toBe("https://app.hubspot.com/oauth/authorize");
     expect(location.searchParams.get("client_id")).toBe(clientId);
     expect(location.searchParams.get("redirect_uri")).toBe(redirectUri);
-    expect(location.searchParams.get("state")).toBe(state);
     expect(location.searchParams.get("scope")).toContain("crm.objects.deals.write");
+    const sent = location.searchParams.get("state");
     expect(response.headers.get("set-cookie")).toBe(
-      `${OAUTH_STATE_COOKIE}=${state}; Path=/api/hubspot/oauth; Max-Age=600; HttpOnly; SameSite=Lax`,
+      `${OAUTH_STATE_COOKIE}=${sent}; Path=/api/hubspot/oauth; Max-Age=600; HttpOnly; SameSite=Lax`,
     );
   });
 
-  it("generates a random state, and marks the cookie Secure on https", () => {
-    const a = startHubSpotOAuth({ clientId, redirectUri: "https://web.example.test/cb" });
-    const b = startHubSpotOAuth({ clientId, redirectUri: "https://web.example.test/cb" });
+  it("generates a new state each time, and marks the cookie Secure on https", () => {
+    const a = start("https://web.example.test/cb");
+    const b = start("https://web.example.test/cb");
     const stateOf = (r: Response) =>
       new URL(r.headers.get("location") ?? "").searchParams.get("state");
-    expect(stateOf(a)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(stateOf(a)).toMatch(/^[A-Za-z0-9_-]{43}\.\d+\.[A-Za-z0-9_-]{43}$/);
     expect(stateOf(a)).not.toBe(stateOf(b));
     expect(a.headers.get("set-cookie")).toContain("; Secure");
+  });
+
+  it.each([null, basic("wrong-passcode-000000000")])(
+    "asks for the admin passcode, and sets no state without it (%s)",
+    (authorization) => {
+      const response = start(redirectUri, authorization);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("set-cookie")).toBeNull();
+    },
+  );
+
+  it("is a 503 through the route when the passcode is unset", async () => {
+    vi.stubEnv("HUBSPOT_CLIENT_ID", clientId);
+    vi.stubEnv("HUBSPOT_CLIENT_SECRET", "client-secret-0001");
+    vi.stubEnv("TOKEN_ENCRYPTION_KEY", encryptionKey.toString("base64"));
+    vi.stubEnv("HUBSPOT_REDIRECT_URI", redirectUri);
+    vi.stubEnv("ADMIN_PASSCODE", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await startRoute(new Request("http://localhost:3100/api/hubspot/oauth/start"));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 });
 
@@ -68,7 +103,8 @@ describe("GET /api/hubspot/oauth/callback (fake token endpoint)", () => {
       save: async (token: StoredOAuthToken) => void saved.push(token),
       load: async (portalId: bigint) => saved.find((t) => t.portalId === portalId) ?? null,
     },
-    now: () => new Date("2026-11-27T15:00:00.000Z"),
+    passcode: passcode as string | undefined,
+    now: () => now,
   });
 
   it("exchanges the code and stores only the encrypted refresh token", async () => {
@@ -116,6 +152,33 @@ describe("GET /api/hubspot/oauth/callback (fake token endpoint)", () => {
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ ok: false, error: "state_mismatch" });
+    expect(server.requests).toHaveLength(0);
+    expect(saved).toHaveLength(0);
+  });
+
+  it.each([
+    ["a state the caller made up", "synthetic-state-0001"],
+    ["a state signed with another key", issueOAuthState("another-passcode-000000", now.getTime())],
+    ["an expired state", issueOAuthState(passcode, now.getTime() - 11 * 60_000)],
+  ])("refuses %s, even with a matching cookie, and stores nothing", async (_name, forged) => {
+    server = await startFakeTokenServer(() => ({ status: 200, body: syntheticTokenResponse() }));
+    const response = await completeHubSpotOAuth(
+      callback(`code=synthetic-code-0001&state=${forged}`, `${OAUTH_STATE_COOKIE}=${forged}`),
+      config(server.url),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, error: "state_invalid" });
+    expect(server.requests).toHaveLength(0);
+    expect(saved).toHaveLength(0);
+  });
+
+  it("is a 503 for a state when the passcode is unset, and stores nothing", async () => {
+    server = await startFakeTokenServer(() => ({ status: 200, body: syntheticTokenResponse() }));
+    const response = await completeHubSpotOAuth(callback(`code=c&state=${state}`), {
+      ...config(server.url),
+      passcode: undefined,
+    });
+    expect(response.status).toBe(503);
     expect(server.requests).toHaveLength(0);
     expect(saved).toHaveLength(0);
   });

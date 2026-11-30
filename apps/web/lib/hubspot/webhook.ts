@@ -1,3 +1,4 @@
+import { errorText, logLine } from "@repo/core";
 import {
   type HubSpotWebhookEvent,
   parseWebhookBatch,
@@ -67,7 +68,7 @@ export async function handleHubSpotWebhook(
         response: body,
       });
     } catch (error) {
-      console.warn(JSON.stringify({ msg: "hubspot webhook capture failed", error: String(error) }));
+      console.warn(logLine({ msg: "hubspot webhook capture failed", error: errorText(error) }));
     }
   }
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -89,13 +90,13 @@ async function evaluate(
     now: config.now?.(),
   });
   if (!check.ok) {
-    console.warn(JSON.stringify({ msg: "hubspot webhook rejected", reason: check.reason }));
+    console.warn(logLine({ msg: "hubspot webhook rejected", reason: check.reason }));
     return { status: 401, body: { ok: false, error: "invalid_signature", reason: check.reason } };
   }
 
   const batch = parseWebhookBatch(rawBody);
   if (!batch.ok) {
-    console.warn(JSON.stringify({ msg: "hubspot webhook unreadable", error: batch.error }));
+    console.warn(logLine({ msg: "hubspot webhook unreadable", error: batch.error }));
     return { status: 400, body: { ok: false, error: batch.error, issues: batch.issues } };
   }
 
@@ -105,7 +106,7 @@ async function evaluate(
   }
   if (!config.ingest) {
     console.info(
-      JSON.stringify({ msg: "hubspot webhook accepted", received: batch.events.length, types }),
+      logLine({ msg: "hubspot webhook accepted", received: batch.events.length, types }),
     );
     return { status: 200, body: { ok: true, received: batch.events.length } };
   }
@@ -113,16 +114,15 @@ async function evaluate(
   try {
     const counts = await config.ingest(batch.events);
     const ms = Math.round(performance.now() - started);
-    console.info(JSON.stringify({ msg: "hubspot webhook accepted", ...counts, types, ms }));
+    console.info(logLine({ msg: "hubspot webhook accepted", ...counts, types, ms }));
     return { status: 200, body: { ok: true, ...counts } };
   } catch (error) {
     // Nothing was committed. HubSpot retries a 500; the retry stores what this attempt couldn't.
     console.error(
-      JSON.stringify({
+      logLine({
         msg: "hubspot webhook not stored",
         received: batch.events.length,
-        error:
-          error instanceof Error ? `${error.name}: ${error.message.slice(0, 300)}` : String(error),
+        error: `${error instanceof Error ? error.name : "Error"}: ${errorText(error, 300)}`,
       }),
     );
     return { status: 500, body: { ok: false, error: "storage_failed" } };

@@ -1,4 +1,5 @@
 import type { DecideOutcome } from "@repo/agent-runtime/store";
+import { logLine } from "@repo/core";
 import { z } from "zod";
 import { secretMatches } from "./secret.ts";
 
@@ -39,7 +40,7 @@ export async function handleDecision(
   approvalId: string,
   deps: DecisionDeps,
 ): Promise<Response> {
-  const log = deps.log ?? ((event) => console.info(JSON.stringify(event)));
+  const log = deps.log ?? ((event) => console.info(logLine(event)));
   const isForm = !(request.headers.get("content-type") ?? "").includes("application/json");
   const answer = (result: DecisionResult) => {
     log({ msg: "approval decision", approvalId, result });

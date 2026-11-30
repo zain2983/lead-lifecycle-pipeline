@@ -2,7 +2,7 @@
 // the only consumer of `triage`, because only this process can reach self-hosted Sim on the Mac.
 // SIGINT or SIGTERM stops it gracefully; a second one, at least a second later, exits at once.
 import { createSimClient } from "@repo/agent-runtime";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPgPool, createPrismaClient } from "@repo/db";
 import { createBoss } from "@repo/queue";
@@ -14,7 +14,7 @@ import { triageDepsFromEnv } from "./triage.ts";
 import { startWorker, type Worker } from "./worker.ts";
 
 const log = (event: Record<string, unknown>) =>
-  console.info(JSON.stringify({ at: new Date().toISOString(), ...event }));
+  console.info(logLine({ at: new Date().toISOString(), ...event }));
 
 loadRootEnvFile();
 const env = loadEnv([
@@ -63,7 +63,7 @@ async function shutdown(signal: string): Promise<void> {
     log({ msg: "stopped", ms: Date.now() - signalledAt });
     process.exit(process.exitCode ?? 0);
   } catch (error) {
-    log({ msg: "stop failed", error: error instanceof Error ? error.message : String(error) });
+    log({ msg: "stop failed", error: errorText(error) });
     process.exit(1);
   }
 }
@@ -79,7 +79,7 @@ try {
         onError: (error) =>
           log({
             msg: "pg-boss error",
-            error: error instanceof Error ? error.message : String(error),
+            error: errorText(error),
           }),
       }),
     handlers: localWorkerHandlers(deps, {
@@ -101,7 +101,7 @@ try {
 } catch (error) {
   log({
     msg: "worker failed to start",
-    error: error instanceof Error ? error.message : String(error),
+    error: errorText(error),
   });
   process.exit(1);
 }
