@@ -1,0 +1,75 @@
+$ pnpm scenario random --seed 101
+day 1 of 14 simulated
+day 2 of 14 simulated
+day 3 of 14 simulated
+day 4 of 14 simulated
+day 5 of 14 simulated
+day 6 of 14 simulated
+day 7 of 14 simulated
+day 8 of 14 simulated
+day 9 of 14 simulated
+day 10 of 14 simulated
+day 11 of 14 simulated
+day 12 of 14 simulated
+day 13 of 14 simulated
+day 14 of 14 simulated
+Drill ready. Read <repo>/.drill/seed-101/brief.md and start your clock.
+
+$ pnpm ops reconcile --drill 101      (first table)
+## Hop by hop
+
+Each row asks one question of the records that reach that hop. Passed + excluded + lost + unexplained
+= total.
+
+| Hop | Destination | Counted | Total | Passed | Excluded | Lost or pending | Unexplained |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| sessions | all | visit: sent the form? | 263 | 135 | 128 | 0 | 0 |
+| leads | all | lead: has a HubSpot contact? | 181 | 169 | 12 | 0 | 0 |
+| hubspot_contacts | all | lead with a contact: has a sales stage change? | 169 | 119 | 33 | 17 | 0 |
+| stage_events | all | HubSpot change: recorded as a conversion? | 221 | 158 | 63 | 0 | 0 |
+| conversion_events | google | conversion × destination: released for sending? | 339 | 128 | 210 | 1 | 0 |
+| conversion_events | meta | conversion × destination: released for sending? | 339 | 57 | 282 | 0 | 0 |
+| sent | google | conversion × destination: the platform took the request? | 128 | 128 | 0 | 0 | 0 |
+| sent | meta | conversion × destination: the platform took the request? | 57 | 57 | 0 | 0 | 0 |
+| platform_status | google | conversion × destination: the platform's own status says it was processed? | 128 | 128 | 0 | 0 | 0 |
+| platform_status | meta | conversion × destination: the platform's own status says it was processed? | 57 | 57 | 0 | 0 | 0 |
+
+$ pnpm ops trace --drill 101 --sample 10
+# Record trace, click dates 2026-11-16 to 2026-11-29
+
+Sampled 10. Available: accepted, recent 77; accepted, old 108; missing, recent 271; missing, old 338.
+`?` means the check could not be made; it is not a pass.
+
+| # | Group | Record | Action | To | Click ID captured | Kept on the CRM record | Stage met the filter | Action name matches | Time is when it happened | Consent met | Appears once |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | accepted, recent | 9e7d8f79 | showed | meta | yes | yes | yes | yes | yes | yes | yes |
+| 2 | accepted, old | 837bb572 | lead | google | yes | ? | yes | ? | yes | yes | **NO** |
+| 3 | missing, recent | a2788f1a | lead | meta | **NO** | ? | yes | ? | yes | yes | yes |
+| 4 | missing, old | b5ef2faa | lead | meta | **NO** | ? | yes | ? | yes | yes | yes |
+| 5 | accepted, recent | 225ba525 | lead | google | yes | yes | yes | ? | yes | yes | yes |
+| 6 | accepted, old | 1384460e | sql_accepted | meta | yes | yes | yes | yes | yes | yes | yes |
+| 7 | missing, recent | ecd6a88f | mql | meta | **NO** | ? | yes | ? | yes | yes | yes |
+| 8 | missing, old | 9d369c94 | lead | meta | **NO** | ? | yes | ? | yes | yes | yes |
+| 9 | accepted, recent | 207d8e3c | showed | meta | yes | yes | yes | yes | yes | yes | yes |
+| 10 | accepted, old | e640b2a8 | verified | meta | yes | yes | yes | yes | yes | yes | yes |
+
+## First broken handoff, per record
+
+1. `9e7d8f79-9201-47e4-95cb-479882173156` (meta, click date 2026-11-22): no check failed. Reconciliation: passed.
+2. `837bb572-9591-4fd0-b9c4-bcc04ed48687` (google, click date 2026-11-16): **Appears once**: 2 conversions of this action for one person reach this destination. Reconciliation: passed.
+3. `a2788f1a-0ae9-457d-890b-cd21068fb9ca` (meta, click date 2026-11-26): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
+4. `b5ef2faa-baae-4ed1-bd49-8a9e60a25c49` (meta, click date 2026-11-22): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
+5. `225ba525-c78d-46fa-83c0-a9a31474ab40` (google, click date 2026-11-28): no check failed. Reconciliation: passed.
+6. `1384460e-0d6f-415b-9be1-d37f7f7c3ced` (meta, click date 2026-11-20): no check failed. Reconciliation: passed.
+7. `ecd6a88f-dfe7-44cd-8e00-0d0944688918` (meta, click date 2026-11-24): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
+8. `9d369c94-0767-4d1a-bef9-14f468a1d392` (meta, click date 2026-11-16): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_click_id.
+9. `207d8e3c-bc57-4a4d-9176-65b9ae27492d` (meta, click date 2026-11-21): no check failed. Reconciliation: passed.
+10. `e640b2a8-1a6b-4e09-a10f-3fe57c0cf24f` (meta, click date 2026-11-18): no check failed. Reconciliation: passed.
+
+$ pnpm ops retention      (dry run, on the shared development database with test rows)
+{"retention":{"applied":false,"heartbeats":0,"reconciliationRuns":0,"visitsWithoutLead":0,"leadPersonalData":8}}
+Dry run: nothing changed. Add --apply to delete.
+$ pnpm ops alerts
+{"alerts":[],"slack":{"outcome":"off"}}
+$ pnpm ops heartbeat
+{"heartbeat":{"outcome":"off"}}
