@@ -124,3 +124,15 @@ HubSpot key, a Google API key or OAuth secret, a Meta or Sim token, a private ke
 password for a host that isn't local or reserved; or when an `.env*` file (other than `.env.example`), `*.pem` or
 `*.key` file is tracked. A line marked `secrets-check: fake` is skipped: five such lines in the TLS tests. It
 reads the current files, not git history, and knows only these shapes. Tests: `packages/core/test/secret-scan.test.ts`.
+
+## Dependencies
+
+`pnpm audit`, 2026-12-01.
+
+| Advisory                          | Package and path                                              | Ships to production                                           | Action                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| GHSA-7589-6fvf-x4pw (high, ReDoS) | `effect` 3.20.0, pinned by `prisma` > `@prisma/config` 7.10.1 | listed by `--prod`; used by the Prisma CLI to read its config | **fixed**: override to `^3.22.1` (3.22.5 resolved) in `pnpm-workspace.yaml`; generate, validate, deploy and tests pass |
+| GHSA-g3hv-75wg-m249 (moderate)    | `minimatch` under `@hubspot/cli` (root dev dependency)        | no                                                            | open: the fix is a new major under a third party's tree. It runs only on an operator's machine, on this repo's files   |
+| GHSA-3g3m-2fjr-6pw4 (moderate)    | `glob`, same path                                             | no                                                            | open, same reason                                                                                                      |
+
+After the fix, `pnpm audit --prod` reports no known vulnerabilities. CI doesn't run the audit.
