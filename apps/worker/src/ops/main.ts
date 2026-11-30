@@ -1,4 +1,5 @@
 import { BACKFILL_USAGE, parseBackfillArgs, runBackfill } from "./backfill.ts";
+import { CORRECTIONS_USAGE, parseCorrectionsArgs, runCorrections } from "./corrections.ts";
 import { parseQueuesArgs, QUEUES_USAGE, runQueues } from "./queues.ts";
 import { parseRedeliverArgs, REDELIVER_USAGE, runRedeliver } from "./redeliver.ts";
 import { parseReplayArgs, REPLAY_USAGE, runReplay } from "./replay.ts";
@@ -10,6 +11,7 @@ export const USAGE = [
   REPLAY_USAGE,
   REDELIVER_USAGE,
   BACKFILL_USAGE,
+  CORRECTIONS_USAGE,
 ].join("\n\n");
 
 /** Parse a command's arguments, then run it. Exit code 2 for bad arguments, 1 for a failed run. */
@@ -36,6 +38,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (name === "replay") return command(rest, parseReplayArgs, runReplay);
   if (name === "redeliver") return command(rest, parseRedeliverArgs, runRedeliver);
   if (name === "backfill") return command(rest, parseBackfillArgs, runBackfill);
+  if (name === "corrections") return command(rest, parseCorrectionsArgs, runCorrections);
   console.error(`ops: unknown command ${name ?? "(none)"}\n\n${USAGE}`);
   return 2;
 }

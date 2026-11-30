@@ -20,7 +20,9 @@ export type {
   MetaDelivery,
   PortalMapping,
 } from "./deps.ts";
+export { destinationRef } from "./destination-ref.ts";
 export { type RecordOutcome, recordConversion, syntheticLead } from "./events.ts";
+export { type LeadFacts, leadFacts } from "./facts.ts";
 export { conversionHandlers, createConversionHandler } from "./handlers.ts";
 export { type DeliveryJobData, parseDeliveryJob, pollJob, sendJob } from "./jobs.ts";
 export {

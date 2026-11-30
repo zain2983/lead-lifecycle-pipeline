@@ -185,14 +185,14 @@ export function createLedger(
      * Withheld by policy. A row with a send that got no answer stays `unknown` (it may have arrived); only
      * the reason says why it wasn't tried again.
      */
-    withhold: (row: Row, reason: string, now: Date) =>
+    withhold: (row: Row, reason: string, now: Date, ruleVersion = ROUTING_RULE_VERSION) =>
       run(async (tx) => {
         const standing = await standingOf(tx, row, now);
         if (standing.kind !== "open") return standing;
         if (standing.unanswered) {
           await setStatus(tx, row, "unknown", `unknown; retry withheld: ${reason}`, now);
         } else {
-          await setStatus(tx, row, "not_sent_policy", reason, now, ROUTING_RULE_VERSION);
+          await setStatus(tx, row, "not_sent_policy", reason, now, ruleVersion);
         }
         return standing;
       }),

@@ -67,6 +67,11 @@ export async function purgeLeadPii(
 }
 
 async function purgeAgentRecords(tx: Tx, leadId: string): Promise<void> {
+  // An operator's words about a correction (Phase 12) may quote the lead.
+  await tx.$executeRaw`
+    UPDATE correction_item SET result = result #- '{confirmation,note}', updated_at = now()
+    WHERE result #> '{confirmation,note}' IS NOT NULL
+      AND conversion_event_id IN (SELECT id FROM conversion_event WHERE lead_id = ${leadId}::uuid)`;
   await tx.$executeRaw`
     UPDATE agent_run SET output = NULL, error = NULL, updated_at = now()
     WHERE lead_id = ${leadId}::uuid AND (output IS NOT NULL OR error IS NOT NULL)`;

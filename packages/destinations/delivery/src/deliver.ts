@@ -1,5 +1,6 @@
 import {
   type AdDestinationName,
+  DISPOSITION_RULE_VERSION,
   type ErrorClass,
   isRetryable,
   platformEventName,
@@ -24,6 +25,7 @@ import {
 import { buildMetaEvent, redactMetaRequest, scrubMetaResponse } from "@repo/dest-meta-capi";
 import { CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE } from "@repo/queue";
 import type { DeliveryDeps, GoogleDelivery, MetaDelivery } from "./deps.ts";
+import { destinationRef } from "./destination-ref.ts";
 import { type LeadFacts, leadFacts, siteSendsTo } from "./facts.ts";
 import { pollJob, sendJob } from "./jobs.ts";
 import {
@@ -185,11 +187,20 @@ export async function deliver(
 
   const standing = await ledger.standing(row, now());
   if (standing.kind !== "open") return settled(deps, row, standing);
-  const withheld = async (reason: string) => {
-    await ledger.withhold(row, reason, now());
+  const withheld = async (reason: string, ruleVersion?: string) => {
+    await ledger.withhold(row, reason, now(), ruleVersion);
     return { state: "not_sent_policy", reason };
   };
   if (lead.piiPurgedAt) return withheld("privacy_deleted");
+  // A lead being retracted as spam or a test sends nothing more (Phase 12), unless that was rejected.
+  const retracted = await prisma.correctionItem.count({
+    where: {
+      kind: "retract",
+      conversionEvent: { leadId: lead.id },
+      batch: { OR: [{ decision: null }, { decision: "approved" }] },
+    },
+  });
+  if (retracted > 0) return withheld("lead_retracted", DISPOSITION_RULE_VERSION);
   if (!site) return withheld("destination_not_configured");
 
   let contact = null;
@@ -366,7 +377,10 @@ async function sendGoogle(context: Context, google: GoogleDelivery): Promise<Del
       {
         attemptNumber,
         mode,
-        request: redactIngestRequest(outcome.request),
+        request: {
+          ...redactIngestRequest(outcome.request),
+          destinationRef: destinationRef(destination),
+        },
         response: scrubGoogleResponse(outcome.response, outcome.request),
         httpStatus: outcome.httpStatus,
         // A passed validation or an accepted request is not a delivery.

@@ -15,6 +15,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@repo/agent-runtime",
     "@repo/core",
+    "@repo/corrections",
     "@repo/crm-hubspot",
     "@repo/db",
     "@repo/queue",

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseBackfillArgs } from "../src/ops/backfill.ts";
+import { parseCorrectionsArgs } from "../src/ops/corrections.ts";
 import { main } from "../src/ops/main.ts";
 import { formatAge, parseQueuesArgs } from "../src/ops/queues.ts";
 import { parseRedeliverArgs } from "../src/ops/redeliver.ts";
@@ -61,6 +62,29 @@ describe("ops backfill and redeliver arguments", () => {
     });
     expect(() => parseRedeliverArgs([...meta, "--class", "oops"])).toThrow(/--class/);
     expect(() => parseRedeliverArgs(["--since", "1h"])).toThrow(/--destination/);
+  });
+});
+
+describe("ops corrections arguments", () => {
+  const lead = "11111111-1111-1111-1111-111111111111";
+
+  it("defaults to UTC, and needs evidence and a name for a stated disposition", () => {
+    expect(parseCorrectionsArgs(["prepare"])).toMatchObject({ utcOffset: "+0000" });
+    expect(() => parseCorrectionsArgs(["prepare", "--time-zone", "PST"])).toThrow(/offset/);
+    expect(() => parseCorrectionsArgs(["prepare", "--lead", lead])).toThrow(/--evidence/);
+    const stated = ["--lead", lead, "--disposition", "partial_refund", "--evidence", "note 7"];
+    expect(
+      parseCorrectionsArgs(["prepare", ...stated, "--confirmed-by", "me", "--total", "12.50"]),
+    ).toMatchObject({ manual: { restatedTotal: 12.5, confirmedBy: "me" } });
+  });
+
+  it("needs a name and what was seen to approve", () => {
+    expect(() => parseCorrectionsArgs(["approve", "--batch", lead])).toThrow(/--by/);
+    expect(
+      parseCorrectionsArgs(["approve", "--batch", lead, "--by", "me", "--fingerprint", "ab"]),
+    ).toMatchObject({ approved: true });
+    expect(() => parseCorrectionsArgs(["submit"])).toThrow(/--batch/);
+    expect(() => parseCorrectionsArgs(["delete"])).toThrow(/unknown/);
   });
 });
 
