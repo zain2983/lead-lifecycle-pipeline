@@ -1,0 +1,118 @@
+== packages/core
+
+ RUN  v5.1.2 <repo>/packages/core
+
+ ✓ test/errors.test.ts > error classes > retries only rate_limited and transient now, retry_later much later, nothing else 1ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  23:46:17
+   Duration  123ms (transform 69%, import 20%, worker 6%, tests 5%)
+
+== packages/crm-hubspot
+
+ RUN  v5.1.2 <repo>/packages/crm-hubspot
+
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 400 { status: 'error', …(1) } is bad_data 1ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 401 { status: 'error' } is auth 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 403 { status: 'error' } is config 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 409 { status: 'error', …(1) } is duplicate 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 414 {} is bad_data 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 423 {} is transient 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 429 { policyName: 'TEN_SECONDLY_ROLLING' } is rate_limited 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 429 { policyName: 'DAILY' } is retry_later 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 477 {} is retry_later 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 502 '<html>timeout</html>' is transient 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 503 {} is transient 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 524 {} is transient 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 525 {} is config 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > HTTP 418 {} is unclassified 0ms
+ ✓ test/errors.test.ts > classifyHubSpotError > reads the client's other failures 0ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  23:46:18
+   Duration  226ms (import 48%, transform 48%, tests 2%, worker 2%)
+
+== packages/destinations/meta-capi
+
+ RUN  v5.1.2 <repo>/packages/destinations/meta-capi
+
+ ✓ test/client.test.ts > Meta CAPI client > posts to the pinned version with test_event_code, and the token never in the URL 28ms
+ ✓ test/client.test.ts > Meta CAPI client > can't be built without a test event code 2ms
+ ✓ test/client.test.ts > Meta CAPI client > keeps the fake's invalid-request error as it came (an invalid lead_id) 7ms
+ ✓ test/client.test.ts > Meta CAPI client > deduplicates a resent event_id + event_name (the fake, as documented) 6ms
+ ✓ test/client.test.ts > Meta CAPI client > calls a timeout unknown, never failed or accepted 103ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 500 as { error: { code: 1 } } 7ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 200 as { ok: true } 4ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 429 as { error: { code: 4 } } 4ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: { code: 80004 } } 4ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 401 as { error: { code: 190 } } 2ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 403 as { error: { code: 200 } } 2ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: [Object] } 1ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: { code: 368 } } 2ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: { code: 506 } } 2ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: [Object] } 2ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: [Object] } 3ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: { code: 341 } } 3ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: { code: 1609005 } } 3ms
+ ✓ test/client.test.ts > Meta CAPI client > reports fewer events_received than sent as partial 3ms
+ ✓ test/client.test.ts > Meta CAPI client > masks every identifier for the ledger, in the request and in an echoing answer 1ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  23:46:19
+   Duration  369ms (tests 70%, transform 20%, import 8%, worker 2%)
+
+== packages/destinations/google-datamanager
+
+ RUN  v5.1.2 <repo>/packages/destinations/google-datamanager
+
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 400 { error: [Object] } is bad_data 1ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 400 { error: [Object] } is config 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 401 { error: [Object] } is auth 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 403 { error: [Object] } is config 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 404 { error: [Object] } is config 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 400 { error: [Object] } is config 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 409 { error: [Object] } is transient 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 409 { error: [Object] } is duplicate 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 429 { error: [Object] } is rate_limited 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 429 { error: [Object] } is retry_later 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 500 { error: [Object] } is transient 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 503 'unavailable' is transient 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 504 { error: [Object] } is transient 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > HTTP 418 'teapot' is unclassified 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason DUPLICATE_TRANSACTION_ID is duplicate 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason INTERNAL_ERROR is transient 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason TOO_RECENT_CLICK is retry_later 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason DESTINATION_TOO_RECENTLY_CREATED is retry_later 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason NO_CONSENT is config 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason INVALID_GCLID is bad_data 0ms
+ ✓ test/errors.test.ts > classifyGoogleError > processing reason DECRYPTION_ERROR is unclassified 0ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  23:46:21
+   Duration  128ms (transform 66%, import 22%, tests 7%, worker 6%)
+
+== packages/destinations/delivery
+
+ RUN  v5.1.2 <repo>/packages/destinations/delivery
+
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > HTTP 400 code 100 (bad_data): rejected, stored on the attempt, not retried 305ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > HTTP 401 code 190 (auth): rejected, stored on the attempt, not retried 171ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > HTTP 403 code 200 (config): rejected, stored on the attempt, not retried 137ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > HTTP 418 code 999 (unclassified): rejected, stored on the attempt, not retried 88ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > records a duplicate as duplicate 123ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > defers retry_later by hours instead of burning the queue's retries, then gives up 502ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > keeps an unanswered send unknown when the retry is refused for auth 475ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > ends a refused Google token as rejected auth, with no attempt: nothing was sent 93ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > releases the claim and retries when the token endpoint is down 164ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > calls a processing answer of 'already uploaded' duplicate 145ms
+ ✓ test/error-classes.test.ts > retry only what the class says is retryable > dead-letters a HubSpot failure no retry fixes, with its class; retries the others 33ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  23:46:22
+   Duration  2.59s (tests 90%, import 6%, transform 4%)
+

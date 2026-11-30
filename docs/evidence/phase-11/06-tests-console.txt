@@ -1,0 +1,15 @@
+$ (cd apps/web && pnpm exec vitest run console)
+
+ RUN  v5.1.2 <repo>/apps/web
+
+pg-boss schema "pgboss" is already at version 48 (latest: 48)
+ ✓ test/console.test.ts > the passcode in front of the console > asks for it, refuses a wrong one, and shows nothing when none is configured 5ms
+ ✓ test/console.test.ts > the passcode in front of the console > covers the dead letters, deliveries and corrections 0ms
+ ✓ test/console.test.ts > the pages' reads > lists a dead-lettered job with its class and a link, and none of its other data 34ms
+ ✓ test/console.test.ts > the pages' reads > shows one delivery's attempts, request hash, response and state 22ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  23:46:51
+   Duration  1.16s (tests 57%, transform 21%, import 21%)
+
