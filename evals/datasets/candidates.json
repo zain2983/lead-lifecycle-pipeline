@@ -1,0 +1,24 @@
+[
+  {
+    "key": "candidate-af1d0a40",
+    "origin": "approval:af1d0a40-1849-4068-82e4-24ad3aa91ae3",
+    "snapshot": {
+      "emailDomain": "indusledger.example.com",
+      "jobTitle": "Controller",
+      "companyName": "Indus Ledger Works",
+      "message": "We would like a demo this week and a quote for 40 seats. Budget is approved at over 10k and we plan to start this month.",
+      "city": "Karachi",
+      "country": "Pakistan",
+      "lifecycleStage": "lead",
+      "optedOut": false,
+      "sensitive": true
+    },
+    "rejected": {
+      "disposition": "qualified",
+      "confidence": 1,
+      "rationale": "The lead represents a business buyer requesting a demo and a quote with an approved budget and immediate timeline.",
+      "comment": "Phase 5 rejection check"
+    },
+    "expected": null
+  }
+]
