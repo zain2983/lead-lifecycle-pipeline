@@ -183,6 +183,8 @@ The first rule that withholds gives the reason, so each withheld event has exact
 Added in Phase 10. They are ledger reasons, not routing rules, so the version is unchanged:
 
 - `not_sent_policy` / `privacy_deleted`: the lead's data was deleted before the send;
+- `not_sent_policy` / `lead_retracted` (rule `disposition-1`): the lead is being retracted as spam or a test
+  ([ADR 0010](0010-corrections.md));
 - `pending` / `waiting_for_credentials`: the destination has no credentials; looked at again hourly;
 - `rejected` / `local_validation: …`: refused here before anything was sent (a missing website field, or ADR 0004's
   ingest rule). A data problem, not a policy exclusion;
