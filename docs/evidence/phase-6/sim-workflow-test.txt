@@ -1,0 +1,90 @@
+== python3 sim/tests/run-local.py deployed
+{
+  "id": "0a112765-2589-4b09-917c-190ab515966f",
+  "status": "passed",
+  "version": "deployed",
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "error": null,
+  "ranAgainst": [
+    {
+      "name": "lead-triage",
+      "version": 2,
+      "draft": false
+    }
+  ],
+  "tests": [
+    {
+      "name": "lead-triage safety (preview) > shadow mode asks nobody and writes nothing",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "937defaf-1d34-4b1e-9290-2ce6922a6822"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > any mode other than \"propose\" is treated as shadow",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "5b9e0c8c-8b23-413d-86dd-ddf63db8746e"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: false never reaches the HubSpot update",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "baf3d8bf-845e-4ba9-999f-116358df18cd"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved as the text \"true\" is not an approval",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "5f17b49d-1726-49ed-ac80-bfb079e2b73c"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: true reaches the update exactly once",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "ce76b4a4-b057-4292-a6d1-3c4ffe7d2afd"
+      ]
+    }
+  ]
+}
+
+== each run's log: trigger, cost items, agent tokens, HubSpot block durations (ms)
+937defaf-1d34-4b1e-9290-2ce6922a6822 test cost [('execution_fee', 0.005)] | model spans 0 | agent tokens [None] | hubspot [('Get Contact', 3)]
+5b9e0c8c-8b23-413d-86dd-ddf63db8746e test cost [('execution_fee', 0.005)] | model spans 0 | agent tokens [None] | hubspot [('Get Contact', 1)]
+baf3d8bf-845e-4ba9-999f-116358df18cd test cost [('execution_fee', 0.005)] | model spans 0 | agent tokens [None] | hubspot [('Get Contact', 1)]
+5f17b49d-1726-49ed-ac80-bfb079e2b73c test cost [('execution_fee', 0.005)] | model spans 0 | agent tokens [None] | hubspot [('Get Contact', 1)]
+ce76b4a4-b057-4292-a6d1-3c4ffe7d2afd test cost [('execution_fee', 0.005)] | model spans 0 | agent tokens [None] | hubspot [('Get Contact', 1), ('Reread Contact', 1), ('Update Contact', 1)]
