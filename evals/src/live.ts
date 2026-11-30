@@ -71,12 +71,23 @@ export async function runLive(options: LiveOptions): Promise<number> {
     );
     return 1;
   }
+  const hash = sourceHash(dir);
+  const other = readRecordings().find(
+    (r) =>
+      r.recording.meta.workflowVersion === options.version && r.recording.meta.sourceHash !== hash,
+  );
+  if (other) {
+    console.error(
+      `version ${options.version} is already recorded for another source: ${other.file}`,
+    );
+    return 1;
+  }
   const header = {
     workflowId,
     workflowVersion: options.version,
     split: options.split,
     model: deployedModel(deployed),
-    sourceHash: sourceHash(dir),
+    sourceHash: hash,
   };
 
   const prisma = createPrismaClient(env.DATABASE_URL);

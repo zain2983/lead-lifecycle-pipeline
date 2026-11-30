@@ -45,6 +45,20 @@ export function replay(
     }
   }
 
+  // A deployed version never changes, so two sources under one version number means one recording is wrong.
+  const hashes = new Map<number, Set<string>>();
+  for (const { recording } of all) {
+    const { workflowVersion, sourceHash } = recording.meta;
+    hashes.set(workflowVersion, (hashes.get(workflowVersion) ?? new Set()).add(sourceHash));
+  }
+  for (const [version, seen] of hashes) {
+    if (seen.size > 1) {
+      fail(
+        `v${version} is recorded under ${seen.size} sources: ${[...seen].map(hashFolder).join(", ")}`,
+      );
+    }
+  }
+
   // The source in this checkout must be a version that was run on the held-out split.
   const current = all
     .map((r) => r.recording.meta)

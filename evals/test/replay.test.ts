@@ -34,6 +34,13 @@ describe("replay", () => {
     expect(replay(config, [base, edited], current).passed).toBe(false);
   });
 
+  it("fails when one version is recorded under two sources", () => {
+    const again = recording(2, { split: "dev", hash: "c".repeat(64) });
+    const result = replay(config, [base, candidate, again], current);
+    expect(result.passed).toBe(false);
+    expect(result.lines.join("\n")).toContain("recorded under 2 sources");
+  });
+
   it("fails when a version known to be bad would pass", () => {
     const guarded = { ...config, known_blocked: [3] };
     expect(replay(guarded, [base, candidate, recording(3)], current).passed).toBe(false);
