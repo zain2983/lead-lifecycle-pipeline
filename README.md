@@ -43,6 +43,12 @@ erDiagram
     String detail "nullable"
     DateTime createdAt
   }
+  RateLimitWindow {
+    String route
+    String clientHash
+    DateTime windowStart
+    Int count
+  }
   OAuthToken {
     BigInt id PK
     BigInt portalId UK

@@ -1,7 +1,9 @@
 import { parseEncryptionKey } from "@repo/crm-hubspot";
+import { webDb } from "../../../../../lib/db.ts";
 import { routeEnv } from "../../../../../lib/env.ts";
 import { completeHubSpotOAuth } from "../../../../../lib/hubspot/oauth.ts";
 import { prismaTokenStore } from "../../../../../lib/hubspot/token-store.ts";
+import { rateLimit } from "../../../../../lib/rate-limit.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +11,8 @@ export async function GET(request: Request): Promise<Response> {
   const loaded = routeEnv(["database", "hubspotOAuth"]);
   if (!loaded.ok) return loaded.response;
   const { env } = loaded;
+  const limited = await rateLimit(webDb(env.DATABASE_URL).prisma, request, "oauth");
+  if (limited) return limited;
   return completeHubSpotOAuth(request, {
     clientId: env.HUBSPOT_CLIENT_ID,
     clientSecret: env.HUBSPOT_CLIENT_SECRET,

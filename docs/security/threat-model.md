@@ -84,3 +84,9 @@ Replay, redeliver, backfill and correction submission have no route: they are `p
 both unauthenticated when `SPIKE_ROUTES=1`) is deleted with its flag and proof script. Its evidence stays in
 `docs/evidence/spike-a/`. The `spike-echo` queue and handler stay: tests and the kill spike use them. Whether
 `SPIKE_ROUTES` is still set on Vercel wasn't checked (no live calls); nothing reads it now.
+
+## Rate limits
+
+`/api/collect`, `/api/lead`, the two console decision routes and the two OAuth routes are limited per client
+address, with the choice, the numbers and what they don't cover in
+[ADR 0012](../adr/0012-rate-limits.md). Tests: `apps/web/test/rate-limit.test.ts`.

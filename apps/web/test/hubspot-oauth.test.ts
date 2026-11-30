@@ -60,14 +60,14 @@ describe("GET /api/hubspot/oauth/start", () => {
     },
   );
 
-  it("is a 503 through the route when the passcode is unset", () => {
+  it("is a 503 through the route when the passcode is unset", async () => {
     vi.stubEnv("HUBSPOT_CLIENT_ID", clientId);
     vi.stubEnv("HUBSPOT_CLIENT_SECRET", "client-secret-0001");
     vi.stubEnv("TOKEN_ENCRYPTION_KEY", encryptionKey.toString("base64"));
     vi.stubEnv("HUBSPOT_REDIRECT_URI", redirectUri);
     vi.stubEnv("ADMIN_PASSCODE", "");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const response = startRoute(new Request("http://localhost:3100/api/hubspot/oauth/start"));
+    const response = await startRoute(new Request("http://localhost:3100/api/hubspot/oauth/start"));
     expect(response.status).toBe(503);
     expect(response.headers.get("set-cookie")).toBeNull();
     vi.unstubAllEnvs();

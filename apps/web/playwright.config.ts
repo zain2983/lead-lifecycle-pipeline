@@ -30,6 +30,8 @@ export default defineConfig({
       TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
       TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
       LEAD_DAILY_CAP: "10000",
+      // Every test submits from one address.
+      RATE_LIMIT_SCALE: "100",
       // Empty, so a developer's .env can't make a browser test write to HubSpot.
       HUBSPOT_FORM_PORTAL_ID: "",
       BOOKING_BASE_URL: "http://127.0.0.1:3100",

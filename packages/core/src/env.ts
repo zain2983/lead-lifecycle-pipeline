@@ -158,6 +158,11 @@ export const envGroups = {
      */
     BOOKING_BASE_URL: optional.pipe(z.url().optional()),
   }),
+  /**
+   * Multiplies the public routes' rate limits, for the browser tests, which all come from one address. Read
+   * only off Vercel (apps/web/lib/rate-limit.ts).
+   */
+  rateLimit: z.object({ RATE_LIMIT_SCALE: optional }),
   /** sweeper.yml's daily step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({
     BETTERSTACK_HEARTBEAT_URL: z.url().optional(),

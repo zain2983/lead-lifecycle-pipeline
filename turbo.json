@@ -30,7 +30,8 @@
         "SIM_*",
         "TURNSTILE_*",
         "LEAD_*",
-        "BOOKING_*"
+        "BOOKING_*",
+        "RATE_LIMIT_*"
       ]
     }
   },

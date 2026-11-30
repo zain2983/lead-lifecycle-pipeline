@@ -91,6 +91,10 @@ export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
     failure = error instanceof Error ? error.message : String(error);
   }
   const detail = failure ? { ok: false, error: failure } : { ok: true, ...summary };
+  // Rate-limit counters live a day (docs/adr/0012-rate-limits.md). A failure here doesn't fail the sweep.
+  await prisma.rateLimitWindow
+    .deleteMany({ where: { windowStart: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } })
+    .catch(() => console.log(JSON.stringify({ msg: "rate limit retention failed" })));
   try {
     const heartbeat = await prisma.heartbeat.create({
       data: { source: "sweeper", detail: JSON.stringify(detail) },
