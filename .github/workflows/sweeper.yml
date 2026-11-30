@@ -2,8 +2,9 @@ name: sweeper
 
 # The hosted half of the queue (docs/adr/0002-queue-and-db.md): every 10 minutes, `ops sweep --once` creates
 # or updates the queues, expires abandoned jobs, releases held triage keys and works every queue it has a
-# handler for except triage. Once a day it also pings both HubSpot test accounts and the Better Stack
-# heartbeat. GitHub can delay scheduled runs, and disables them after 60 days without repository activity.
+# handler for except triage, then checks the dead-letter queues. After every successful run it pings the
+# Better Stack heartbeat; once a day it also pings both HubSpot test accounts. GitHub can delay scheduled
+# runs, and disables them after 60 days without repository activity.
 on:
   schedule:
     - cron: "7-59/10 * * * *"
@@ -70,20 +71,22 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
         run: pnpm ops sweep --once --budget 240
-      # The daily steps run even when the sweep failed (the accounts must not expire), but the heartbeat
-      # only after everything before it succeeded, so a failure shows up in Better Stack.
+      - name: Queue alerts
+        if: ${{ !cancelled() }}
+        env:
+          # Optional: unset, the alerts are only printed.
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: pnpm ops alerts
+      # The daily step runs even when the sweep failed: the accounts must not expire.
       - name: Keep the HubSpot test accounts active
         if: ${{ !cancelled() && (github.event.schedule == '33 5 * * *' || inputs.daily) }}
         env:
           HUBSPOT_SERVICE_KEY_DEMO: ${{ secrets.HUBSPOT_SERVICE_KEY_DEMO }}
           HUBSPOT_SERVICE_KEY_EVAL: ${{ secrets.HUBSPOT_SERVICE_KEY_EVAL }}
         run: pnpm hs:ping --account demo,eval
+      # Only after everything before it succeeded, so a failed or missing sweep shows up in Better Stack.
       - name: Better Stack heartbeat
-        if: ${{ success() && (github.event.schedule == '33 5 * * *' || inputs.daily) }}
+        if: ${{ success() }}
         env:
           BETTERSTACK_HEARTBEAT_URL: ${{ secrets.BETTERSTACK_HEARTBEAT_URL }}
-        run: |
-          if [ -z "$BETTERSTACK_HEARTBEAT_URL" ]; then
-            echo "BETTERSTACK_HEARTBEAT_URL is not set: heartbeat skipped"; exit 0
-          fi
-          curl --fail --silent --show-error --max-time 10 --retry 3 --output /dev/null "$BETTERSTACK_HEARTBEAT_URL"
+        run: pnpm ops heartbeat

@@ -1,0 +1,86 @@
+$ pnpm --filter @repo/worker exec vitest run month incident retention phase13-ops --reporter=verbose
+
+ RUN  v5.1.2 <repo>/apps/worker
+
+ ✓ test/retention.test.ts > erasure > erases every lead of the person, from either kind of lead, and keeps the rows 179ms
+ ✓ test/retention.test.ts > erasure > erases a person with no HubSpot contact 31ms
+ ✓ test/retention.test.ts > erasure > takes one lead, or one portal and contact 1ms
+ ✓ test/retention.test.ts > retention > counts first, deletes only with apply, and keeps a person with a newer lead 140ms
+stderr | test/phase13-ops.test.ts > Phase 13 operator commands > answers 2 for bad arguments
+Unknown option '--nope'
+
+stderr | test/phase13-ops.test.ts > Phase 13 operator commands > answers 2 for bad arguments
+--sample must be 1 to 200
+
+usage: pnpm ops trace --sample <n> [--seed <n>] [--days <n> | --from <date> --to <date>]
+                       [--read-crm] [--json] [--out <file>] [--drill <seed>]
+
+  trace          sample accepted and missing, recent and old records, check each handoff and name the first
+                 broken one. Read-only. --read-crm also reads each sampled contact from HubSpot (needs the
+                 app's credentials); without it that check shows "?".
+
+ ✓ test/phase13-ops.test.ts > Phase 13 operator commands > reconciles the 30 days ending yesterday by default 15ms
+ ✓ test/phase13-ops.test.ts > Phase 13 operator commands > takes one date, and treats the scheduled run's empty date as none 1ms
+ ✓ test/phase13-ops.test.ts > Phase 13 operator commands > refuses arguments it can't honour 1ms
+ ✓ test/phase13-ops.test.ts > Phase 13 operator commands > answers 2 for bad arguments 6ms
+ ✓ test/incident.test.ts > the incident: a redirect drops the click ID > raises no click alert while the install is healthy 3ms
+ ✓ test/incident.test.ts > the incident: a redirect drops the click ID > alerts on the first broken day's reconciliation 2ms
+ ✓ test/incident.test.ts > the incident: a redirect drops the click ID > has the evidence that names the cause 18ms
+ ✓ test/incident.test.ts > the incident: a redirect drops the click ID > is verified fixed by the next reconciliations 0ms
+ ✓ test/incident.test.ts > the incident: a redirect drops the click ID > never leaves a record unexplained, broken or not 0ms
+ ✓ test/incident.test.ts > the incident: a redirect drops the click ID > keeps the evidence when asked 0ms
+ ✓ test/incident.test.ts > pnpm scenario random > fixes the fault by seed, and different seeds reach every fault 1ms
+ ✓ test/incident.test.ts > pnpm scenario random > refuses a database that isn't local 1ms
+ ✓ test/month.test.ts > a seeded month > has no unexplained gap 2ms
+ ✓ test/month.test.ts > a seeded month > accounts for every record at every hop 63ms
+ ✓ test/month.test.ts > a seeded month > shows both kinds of gap, each with a described reason 3ms
+ ✓ test/month.test.ts > a seeded month > has no unexplained gap for any single click date either 3510ms
+ ✓ test/month.test.ts > a seeded month > stores the run and its rows 12ms
+ ✓ test/month.test.ts > a seeded month > reports match quality and lag 0ms
+ ✓ test/month.test.ts > a seeded month > traces a stratified sample and names the first broken handoff 216ms
+ ✓ test/month.test.ts > a seeded month > reports a record nothing explains, instead of putting it in a bucket 94ms
+ ✓ test/month.test.ts > a seeded month > reports a waiting delivery whose job has vanished 101ms
+
+ Test Files  4 passed (4)
+      Tests  25 passed (25)
+   Start at  00:52:45
+   Duration  56.94s (tests 98%, transform 1%, import 1%)
+
+
+$ pnpm --filter @repo/reconciliation exec vitest run --reporter=verbose
+
+ RUN  v5.1.2 <repo>/packages/reconciliation
+
+ ✓ test/classify.test.ts > where a delivery stops > accepted with a send 16ms
+ ✓ test/classify.test.ts > where a delivery stops > a timeout 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a timeout whose job gave up 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a refusal, with its class 0ms
+ ✓ test/classify.test.ts > where a delivery stops > our own check 0ms
+ ✓ test/classify.test.ts > where a delivery stops > no credentials, with a job waiting 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a retry 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a refused token, with nothing sent 0ms
+ ✓ test/classify.test.ts > where a delivery stops > an unanswered send whose retry was refused 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a reopened row 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a lead being retracted 0ms
+ ✓ test/classify.test.ts > where a delivery stops > a state a later phase adds 0ms
+ ✓ test/classify.test.ts > where a delivery stops > calls it unexplained: accepted with nothing sent 1ms
+ ✓ test/classify.test.ts > where a delivery stops > calls it unexplained: pending with no job 0ms
+ ✓ test/classify.test.ts > where a delivery stops > calls it unexplained: no status and no job 0ms
+ ✓ test/classify.test.ts > where a delivery stops > counts a policy exclusion with its rule version 0ms
+ ✓ test/classify.test.ts > where a delivery stops > notices a record the database counted that nothing looked at 0ms
+ ✓ test/classify.test.ts > counting rules > never carries a value from a record into a reason 1ms
+ ✓ test/classify.test.ts > counting rules > flags a day younger than the action's lag 1ms
+ ✓ test/classify.test.ts > counting rules > accepts real dates only 0ms
+ ✓ test/alerts.test.ts > what raises an alert > fires a gap reason only above both its count and its share 2ms
+ ✓ test/alerts.test.ts > what raises an alert > always fires an unexplained record 0ms
+ ✓ test/alerts.test.ts > what raises an alert > fires a dead-letter queue that grew, and a contact held too long 0ms
+ ✓ test/alerts.test.ts > the outside calls, against a fake > does nothing when no URL is set 0ms
+ ✓ test/alerts.test.ts > the outside calls, against a fake > posts one Slack message, escaped, and nothing when there is no alert 18ms
+ ✓ test/alerts.test.ts > the outside calls, against a fake > reports a refusal and a silence as they are 108ms
+ ✓ test/alerts.test.ts > the outside calls, against a fake > checks in to the cron monitor and pings the heartbeat 9ms
+
+ Test Files  2 passed (2)
+      Tests  27 passed (27)
+   Start at  00:53:43
+   Duration  863ms (transform 59%, import 28%, tests 12%)
+

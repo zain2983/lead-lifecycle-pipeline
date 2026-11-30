@@ -150,6 +150,9 @@ importers:
       '@repo/agent-runtime':
         specifier: workspace:*
         version: link:../../packages/agent-runtime
+      '@repo/capture':
+        specifier: workspace:*
+        version: link:../../packages/capture
       '@repo/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -165,9 +168,21 @@ importers:
       '@repo/delivery':
         specifier: workspace:*
         version: link:../../packages/destinations/delivery
+      '@repo/dest-google-datamanager':
+        specifier: workspace:*
+        version: link:../../packages/destinations/google-datamanager
+      '@repo/dest-meta-capi':
+        specifier: workspace:*
+        version: link:../../packages/destinations/meta-capi
+      '@repo/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
       '@repo/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@repo/reconciliation':
+        specifier: workspace:*
+        version: link:../../packages/reconciliation
       '@repo/synthetic':
         specifier: workspace:*
         version: link:../../packages/synthetic
@@ -492,6 +507,18 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+      '@repo/crm-hubspot':
+        specifier: workspace:*
+        version: link:../crm-hubspot
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/queue':
+        specifier: workspace:*
+        version: link:../queue
+      '@repo/synthetic':
+        specifier: workspace:*
+        version: link:../synthetic
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

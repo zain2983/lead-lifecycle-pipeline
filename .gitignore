@@ -37,3 +37,6 @@ blob-report/
 .vercel/
 .DS_Store
 *.log
+
+# drill data written by pnpm scenario random
+.drill/
