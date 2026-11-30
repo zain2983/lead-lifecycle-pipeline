@@ -8,7 +8,7 @@
 - **Result:** the "done when" holds as a test: a confirmed-spam lead with a synthetic click ends as an approved,
   versioned retraction file and a `CorrectionItem` with status `cannot_adjust_original_not_recorded`
   (`packages/corrections/test/corrections.test.ts`, first test). Decisions:
-  [ADR 0010](../../adr/0010-corrections.md).
+  [ADR 0011](../../adr/0011-corrections.md).
 
 | File                           | What it shows                                                                                                |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |

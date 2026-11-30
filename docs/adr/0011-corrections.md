@@ -1,4 +1,4 @@
-# 0010. Corrections: what is retracted or restated, and how
+# 0011. Corrections: what is retracted or restated, and how
 
 - **Status:** accepted for building Phase 12. Nothing has been sent or uploaded to a platform
 - **Date:** 2026-11-30. Platform pages read the same day
