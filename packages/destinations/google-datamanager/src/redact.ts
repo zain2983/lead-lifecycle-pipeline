@@ -36,7 +36,10 @@ export function scrubGoogleResponse(response: unknown, request?: GoogleIngestReq
     ]) ?? []),
   ];
   let text = JSON.stringify(response);
-  for (const value of sent) text = text.replaceAll(String(value), "<redacted>");
+  // A very short value would also match inside unrelated text; real IDs are far longer.
+  for (const value of sent) {
+    if (String(value).length >= 6) text = text.replaceAll(String(value), "<redacted>");
+  }
   // A status answer echoes the destination, whose IDs the caller may not have at hand.
   text = text.replaceAll(/"(accountId|productDestinationId)":"[^"]*"/g, '"$1":"<redacted>"');
   return JSON.parse(text);

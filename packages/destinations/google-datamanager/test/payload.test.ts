@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIngestRequest, type GoogleConversion, ingestRuleProblems } from "../src/payload.ts";
-import { redactIngestRequest } from "../src/redact.ts";
+import { redactIngestRequest, scrubGoogleResponse } from "../src/redact.ts";
 
 const destination = {
   loginAccountId: "1111111111",
@@ -88,6 +88,17 @@ describe("events:ingest", () => {
         { ...conversion(), userData: {} } as GoogleConversion,
       ]).map((p) => p.index),
     ).toEqual([0, 1, 2]);
+  });
+
+  it("masks IDs an answer echoes, without eating unrelated text", () => {
+    const result = build([conversion()]);
+    expect(
+      result.ok &&
+        scrubGoogleResponse(
+          { message: "gclid synthetic-gclid-abc, account 2222222222, request 333-1" },
+          result.request,
+        ),
+    ).toEqual({ message: "gclid <redacted>, account <redacted>, request 333-1" });
   });
 
   it("masks account and click IDs for the ledger", () => {
