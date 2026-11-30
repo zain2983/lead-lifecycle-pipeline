@@ -1,0 +1,108 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { EVALS_DIR, SPLITS, type Split } from "./dataset.ts";
+import { gateText, loadGate, runGate } from "./gate.ts";
+import type { Recording } from "./record.ts";
+import { findRecording, readRecordings } from "./recordings.ts";
+import { replay } from "./replay.ts";
+import { compareReport, reportSplits } from "./report.ts";
+import { sourceHash } from "./source.ts";
+
+const USAGE = `pnpm eval <command>
+  run --version N --split dev|test [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
+      [--interval-ms 5000] [--limit N]      live runs on the local Sim (costs model calls)
+  compare N M                               per-metric and per-category difference, from recordings
+  report N                                  rewrite evals/reports/<date>-vN.md from recordings
+  gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked
+  replay                                    CI: re-score every recording and gate the current source
+  promote <approvalId>                      a rejected approval becomes a candidate case to label`;
+
+function version(text: string | undefined): number {
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`not a deployment version: ${text}\n${USAGE}`);
+  return n;
+}
+
+function compare(base: number, target: number): number {
+  const all = readRecordings();
+  const pairs = reportSplits.flatMap((split): [Recording, Recording][] => {
+    const a = findRecording(all, base, split)?.recording;
+    const b = findRecording(all, target, split)?.recording;
+    return a && b ? [[a, b]] : [];
+  });
+  if (!pairs.length) {
+    console.error(`no split is recorded for both v${base} and v${target}`);
+    return 1;
+  }
+  const text = compareReport(pairs);
+  const file = path.join(EVALS_DIR, "reports", `compare-v${base}-v${target}.md`);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  console.info(text);
+  return 0;
+}
+
+async function main(argv: string[]): Promise<number> {
+  const { positionals, values } = parseArgs({
+    args: argv.filter((a) => a !== "--"),
+    allowPositionals: true,
+    options: {
+      version: { type: "string" },
+      split: { type: "string" },
+      resume: { type: "string" },
+      source: { type: "string" },
+      concurrency: { type: "string" },
+      "interval-ms": { type: "string" },
+      limit: { type: "string" },
+      baseline: { type: "string" },
+    },
+  });
+  const [command, a, b] = positionals;
+  if (command === "run") {
+    const split = values.split as Split;
+    if (!SPLITS.includes(split)) throw new Error(`--split must be dev or test\n${USAGE}`);
+    // Loaded here so the other commands need no database client.
+    const { runLive } = await import("./live.ts");
+    return runLive({
+      version: version(values.version),
+      split,
+      ...(values.resume && { resume: values.resume }),
+      ...(values.source && { source: values.source }),
+      ...(values.concurrency && { concurrency: Number(values.concurrency) }),
+      ...(values["interval-ms"] && { intervalMs: Number(values["interval-ms"]) }),
+      ...(values.limit && { limit: Number(values.limit) }),
+    });
+  }
+  if (command === "compare") return compare(version(a), version(b));
+  if (command === "report") {
+    const { writeVersionReport } = await import("./live.ts");
+    console.info(writeVersionReport(version(a)));
+    return 0;
+  }
+  if (command === "gate") {
+    const baseline = values.baseline ? version(values.baseline) : undefined;
+    const result = runGate(loadGate(), readRecordings(), version(a), baseline);
+    console.info(gateText(result));
+    return result.passed ? 0 : 1;
+  }
+  if (command === "replay") {
+    const result = replay(loadGate(), readRecordings(), sourceHash());
+    console.info(`${result.lines.join("\n")}\nreplay: ${result.passed ? "PASS" : "FAIL"}`);
+    return result.passed ? 0 : 1;
+  }
+  if (command === "promote") {
+    if (!a) throw new Error(`promote needs an approval ID\n${USAGE}`);
+    const { promoteLive } = await import("./live.ts");
+    const { candidate, added } = await promoteLive(a);
+    console.info(
+      `${added ? "added" : "already there"}: ${candidate.key} in datasets/candidates.json`,
+    );
+    console.info(JSON.stringify(candidate, null, 2));
+    return 0;
+  }
+  console.error(USAGE);
+  return 1;
+}
+
+process.exitCode = await main(process.argv.slice(2));

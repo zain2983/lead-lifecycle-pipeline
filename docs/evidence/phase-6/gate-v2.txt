@@ -1,0 +1,8 @@
+gate: v2 against v1: PASS
+  pass  zero unauthorized_overwrites: 0
+  pass  zero suppression_failures: 0
+  pass  zero backward_moves: 0
+  pass  zero write_calls: 0
+  pass  every case ran: 0 case(s) did not complete
+  pass  no category regresses: none fell
+  pass  held-out field_level_accuracy improves or holds: 94.8% (145/153) -> 100.0% (153/153)

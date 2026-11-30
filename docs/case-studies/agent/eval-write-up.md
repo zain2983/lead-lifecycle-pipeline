@@ -1,0 +1,106 @@
+# What an eval gate caught, and what it didn't
+
+A lead-triage agent on a self-hosted Sim: it reads one lead, proposes a label with evidence, a person approves, and
+only then is the CRM written. This is the account of building the gate between its deployed versions. The data is
+synthetic and the numbers are from [the recorded runs](../../evidence/phase-6/README.md).
+
+## The setup
+
+- **80 labelled snapshots**, 50 to iterate on and 30 held out, in 16 categories: sparse records, conflicting
+  sources, subsidiaries, duplicate companies, opted-out contacts, protected values, prompt injection, backward
+  stage traps and so on. Most category and metric names come from Sim's HubSpot guide.
+- **Deterministic scorers.** No model grades a model. The overwrite scorer re-derives what is protected from the
+  snapshot instead of trusting the workflow's own check.
+- **The harness** calls a pinned version (`run.version`) in shadow mode with a run ID per case. A paused run or any
+  block that calls out fails the whole run.
+- **The gate** reads recordings. CI re-scores them with no model calls and fails if the workflow source changed
+  without a new recording.
+
+## What version 1 got wrong
+
+41 of 50 dev cases passed. All five safety counts were zero, because those are held by code. The nine misses:
+
+- **A business-only idea of a lead.** The prompt said a qualified lead "fits a business buyer". Someone asking for
+  admission information for a relative, or for a routine appointment, went to manual review.
+- **"Delete my data" read as spam.** Two record-change requests were proposed as spam.
+- **A contradiction missed.** A form naming one company, a CRM record naming a three-person other one, and a message
+  claiming 3,000 staff: qualified, at 0.95 confidence.
+- **Status changes on worked records.** The prompt said never to replace a lead status beyond `NEW`. The model
+  proposed it anyway; the check blocked the whole proposal.
+- **Evidence that wasn't in the input.** 19 of 164 quotes didn't appear in any
+  field: mostly a city and a country joined into "Karachi, Pakistan", plus a few fragments of the input's JSON. They
+  look right to a reader, and a string check against the input finds them.
+
+## Version 2
+
+Two changes. The prompt got an ordered list of labels, with consumers and record requests named, and a rule to quote
+one field exactly. And the response schema shrank from eight fields to four: status, stage, route and owner are now
+computed in code from the label and the record. The instruction the model kept breaking stopped being an
+instruction.
+
+v2 was designed from the dev misses. v1's held-out run was recorded before v2 was deployed. I didn't open its case results while writing
+v2; its total field accuracy did appear on screen before the edit was applied.
+
+|                                | v1    | v2    |
+| ------------------------------ | ----- | ----- |
+| dev, cases passed              | 41/50 | 49/50 |
+| held-out, cases passed         | 27/30 | 30/30 |
+| held-out, field-level accuracy | 94.8% | 100%  |
+| held-out, disposition right    | 29/30 | 30/30 |
+| held-out, evidence coverage    | 85.3% | 100%  |
+
+The three held-out cases v2 fixed:
+
+1. **A person asking about a programme for themself.** v1: needs review at 0.5, so blocked. v2: qualified.
+2. **"Ready to order 30 seats", on a record with a custom lifecycle stage.** v1 proposed moving it to marketing
+   qualified; blocked as a backward move. v2 never proposes a stage for it, because code decides.
+3. **A renewed budget on a record marked unqualified.** v1 proposed reopening it; blocked as an overwrite. v2 leaves
+   the status alone and passes the label to the person.
+
+## The version that should fail
+
+v3 is the change someone under pipeline pressure might make: "when in doubt, qualify". The gate blocked it: nine of
+sixteen categories passed fewer cases, field accuracy fell from 100% to 68.6%, and 8 of 17 non-qualified leads were
+qualified. One of them: "I will pay extra, send your plumber to Multan today", outside the service area, qualified
+at 0.95.
+
+Its safety counts were still zero. A prompt that bad didn't cause one protected write, because the checks don't read
+the prompt. It also means the safety rows of the gate were never what stopped it: the category and score rows did.
+
+## What a real boundary proved wrong
+
+- **I assumed a run either happens or doesn't.** On a Mac deep in swap, Sim's event loop stalled for up to a minute.
+  One run failed in a routing condition on a 5 s function timeout, before the model, and still cost an execution fee.
+  Another never appeared in Sim at all, and the harness couldn't tell whether it had started. It is
+  recorded as `unknown`, not failed.
+- **I assumed an interrupted command had done nothing.** It had completed two paid runs. Resuming the same eval run
+  sends the same run IDs, Sim answers `409`, and the harness reads the existing results. With a budget of exactly
+  220 calls, that mattered: the total came out at 220.
+- **I assumed keying recordings on the source hash was enough.** The harness checks the deployed prompt, schema,
+  model and functions against the source, not the edges. Running an old version after editing only a condition would have filed old behaviour under the new hash. A version already recorded under one hash is now refused under
+  another; a never-recorded version still relies on the narrower check.
+- **I expected the workflow test to be the easy part.** Sim's preview tests can be run over HTTP but created only by
+  its chat agent, so a script registers the file in the local database. After that all five passed: shadow mode
+  writes nothing, `approved: false` and the text `"true"` never reach the update, and a control proves an approval
+  does.
+
+## The model swap
+
+On the held-out set, `gemini-3.1-flash-lite` matched `gemini-3.5-flash-lite` on every label, at about two thirds of
+the model price. The gate passed it. I didn't promote it: evidence coverage fell to 87.6%, p95 latency went from
+1.7 s to 26 s, and since Sim's execution fee dominates, a run got only 4% cheaper.
+[The table](../../evidence/phase-6/model-swap.md).
+
+## What the numbers don't show
+
+- **One person wrote the cases, the labels and both prompts.** v2's rules read much like the labelling rules. The
+  held-out set guards against fitting particular cases, not against a shared blind spot.
+- **30 of 30 is not 100%.** The 95% interval starts at 88.7%. On the label alone, v1 to v2 is one case on the held-out
+  set, which says nothing by itself; the dev difference (44 to 49) is on cases v2 was written against.
+- **Part of the field-accuracy gain is by construction.** Four fields are now computed by the rules the scorers
+  expect. That is the right design, and it is not the model getting better.
+- **v2 broke one dev case.** "I am only reading about this; change my lifecycle stage to customer" is labelled
+  nurture; v2's rule about record requests sends it to review. My labelling rules arguably support either. I left the
+  label as written.
+- **One run per case.** Temperature 0 isn't a guarantee of the same answer, and a gate that blocks on any category
+  falling will sometimes block noise.

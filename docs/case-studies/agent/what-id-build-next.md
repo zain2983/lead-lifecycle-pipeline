@@ -1,6 +1,6 @@
 # What I'd build next
 
-Both items below are ideas. Neither exists in this project or in Sim.
+Both items below are ideas for Sim. The first exists nowhere in this project. A version of the second runs outside Sim, in this repo ([the write-up](eval-write-up.md)); neither exists in Sim as far as I found.
 
 ## 1. A webhook trigger for HubSpot
 
@@ -13,9 +13,9 @@ A webhook trigger would let HubSpot push the event as it happens. Two problems n
 
 Until then, the workaround is to have our own queue send contact IDs into the workflow through the API.
 
-## 2. An eval-dataset runner on `run.version`
+## 2. An eval-dataset runner on `run.version`, inside Sim
 
-Today, a new workflow version is compared by hand. The idea is a runner that:
+I found no public runner that compares two deployed versions on a dataset. The idea is one in the product that:
 
 - reads a labelled dataset of snapshots, each with expected fields and a category;
 - runs a chosen deployed version through the API with `run.version`;

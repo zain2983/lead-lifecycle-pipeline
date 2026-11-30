@@ -8,15 +8,20 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "eval": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@repo/agent-runtime": "workspace:*",
     "@repo/core": "workspace:*",
-    "@repo/agent-runtime": "workspace:*"
+    "@repo/db": "workspace:*",
+    "yaml": "^2.9.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

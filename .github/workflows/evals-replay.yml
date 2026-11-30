@@ -1,0 +1,30 @@
+name: evals-replay
+
+# The CI half of the eval gate: re-scores the recorded runs and applies evals/gate.yaml. It calls no model,
+# no Sim and no database, and needs no secret. It fails when sim/lead-triage changed without a new recording.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: evals-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm eval replay

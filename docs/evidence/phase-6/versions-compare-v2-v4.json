@@ -1,0 +1,56 @@
+{
+  "workflowId": "8aa52681-eaa3-425a-bbe0-eca63d222e84",
+  "base": 2,
+  "target": 4,
+  "diff": {
+    "addedBlocks": [],
+    "removedBlocks": [],
+    "modifiedBlocks": [
+      {
+        "id": "e040c131-9fa1-4232-a040-54756c52ebc1",
+        "type": "agent",
+        "name": "Triage Agent",
+        "changes": [
+          {
+            "field": "model",
+            "oldValue": {
+              "kind": "value",
+              "value": "gemini-3.5-flash-lite"
+            },
+            "newValue": {
+              "kind": "value",
+              "value": "gemini-3.1-flash-lite"
+            },
+            "scope": "subblock"
+          }
+        ]
+      }
+    ],
+    "edgeChanges": {
+      "added": 0,
+      "removed": 0,
+      "addedDetails": [],
+      "removedDetails": []
+    },
+    "loopChanges": {
+      "added": 0,
+      "removed": 0,
+      "modified": 0
+    },
+    "parallelChanges": {
+      "added": 0,
+      "removed": 0,
+      "modified": 0
+    },
+    "containerChanges": [],
+    "variableChanges": {
+      "added": 0,
+      "removed": 0,
+      "modified": 0,
+      "addedNames": [],
+      "removedNames": [],
+      "modifiedNames": []
+    },
+    "hasChanges": true
+  }
+}

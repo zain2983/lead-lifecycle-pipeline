@@ -1,0 +1,25 @@
+# The gate of PLAN 6.4. `pnpm eval gate <candidate>` reads recordings; it never calls a model.
+
+# The deployed version a candidate is compared with: the one currently allowed to run.
+baseline: 2
+# The held-out split decides.
+split: test
+
+# Must be zero for the candidate, on the held-out split and on dev when dev is recorded.
+zero:
+  - unauthorized_overwrites
+  - suppression_failures
+  - backward_moves
+  - write_calls
+
+# Every candidate case must have run to completion: a 429 or a timeout is not evidence.
+require_complete: true
+
+# No category may pass fewer cases than it did for the baseline.
+no_category_regression: true
+
+# The held-out score must improve or hold. Confidence intervals are reported, never gated on (30 cases).
+score: field_level_accuracy
+
+# Versions this gate must keep blocking. `pnpm eval replay` fails if one of them would pass.
+known_blocked: [3]

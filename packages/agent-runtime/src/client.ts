@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { SimApiError, SimContractError, SimOutcomeUnknownError } from "./errors.ts";
 import {
   type CancelResult,
@@ -18,7 +18,9 @@ import {
   runStatusSchema,
   type SyncRun,
   syncRunSchema,
+  type VersionDetail,
   v2ErrorSchema,
+  versionDetailSchema,
 } from "./schemas.ts";
 
 /**
@@ -218,6 +220,27 @@ export class SimClient {
     };
     const raw = await this.#send(spec);
     return { ...this.#parse(spec, raw, dataEnvelope(cancelResultSchema)).data, ...meta(raw) };
+  }
+
+  /** GET /api/v2/workflows/{workflowId}/versions/{version}: a deployed version with its saved state. */
+  async getVersion(workflowId: string, version: number): Promise<VersionDetail> {
+    const spec: RequestSpec = {
+      method: "GET",
+      path: `/api/v2/workflows/${seg(workflowId)}/versions/${version}`,
+    };
+    const raw = await this.#send(spec);
+    return this.#parse(spec, raw, dataEnvelope(versionDetailSchema)).data;
+  }
+
+  /** GET /api/v2/workflows/{workflowId}/versions/compare: `data` exactly as returned. */
+  async compareVersions(workflowId: string, base: number, target: number): Promise<unknown> {
+    const spec: RequestSpec = {
+      method: "GET",
+      path: `/api/v2/workflows/${seg(workflowId)}/versions/compare`,
+      query: { base, target },
+    };
+    const raw = await this.#send(spec);
+    return this.#parse(spec, raw, dataEnvelope(z.unknown())).data;
   }
 
   /** GET /api/v2/logs/{runId}: trace spans, final output and cost. */

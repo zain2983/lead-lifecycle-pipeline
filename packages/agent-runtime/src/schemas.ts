@@ -149,6 +149,22 @@ export const logDetailSchema = z.looseObject({
   createdAt: z.string(),
 });
 
+/** `data` of GET /api/v2/workflows/{workflowId}/versions/{version}. */
+export const versionDetailSchema = z.looseObject({
+  version: z.number().int(),
+  isActive: z.boolean(),
+  state: z.looseObject({
+    blocks: z.record(
+      z.string(),
+      z.looseObject({
+        name: z.string(),
+        type: z.string(),
+        subBlocks: z.record(z.string(), z.looseObject({ value: z.unknown() })),
+      }),
+    ),
+  }),
+});
+
 /** The v2 error envelope: `{ error: { code, message, details?, requestId? } }`. */
 export const v2ErrorSchema = z.looseObject({
   error: z.looseObject({
@@ -169,3 +185,4 @@ export type PausedRunsPage = z.infer<typeof pausedRunsPageSchema>;
 export type QueuedResume = z.infer<typeof queuedResumeSchema>;
 export type CancelResult = z.infer<typeof cancelResultSchema>;
 export type LogDetail = z.infer<typeof logDetailSchema>;
+export type VersionDetail = z.infer<typeof versionDetailSchema>;

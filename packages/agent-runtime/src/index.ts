@@ -23,6 +23,7 @@ export type {
   RunStatus,
   RunStatusValue,
   SyncRun,
+  VersionDetail,
 } from "./schemas.ts";
 export {
   type ApprovalDiff,
@@ -40,6 +41,7 @@ export {
   TRIAGE_OUTCOMES,
   TRIAGE_OWNERS,
   TRIAGE_ROUTES,
+  type TriageAnswer,
   type TriageChange,
   type TriageCheck,
   type TriageMode,
@@ -47,6 +49,7 @@ export {
   type TriageProposal,
   type TriageRunResult,
   type TriageSnapshot,
+  triageAnswerSchema,
   triageChangeSchema,
   triageCheckSchema,
   triageProposalSchema,
