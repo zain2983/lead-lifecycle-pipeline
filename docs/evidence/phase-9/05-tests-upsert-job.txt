@@ -1,0 +1,11 @@
+
+ RUN  v5.1.2 <repo>/apps/worker
+
+ ✓ test/hubspot-upsert.test.ts > the hubspot-upsert job > creates the contact and stamps the web-form lead 217ms
+ ✓ test/hubspot-upsert.test.ts > the hubspot-upsert job > is consumed only with the HubSpot app's credentials 3ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:46:20
+   Duration  839ms (transform 47%, tests 30%, import 23%)
+
