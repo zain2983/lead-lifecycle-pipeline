@@ -1,12 +1,19 @@
 import { deterministicJobId } from "@repo/core";
 import type { ConversionCrmJobData } from "@repo/queue";
 
+/** A stored Salesforce change (`salesforce_change_event.id`) that may be a conversion. */
+export interface SalesforceChangeJobData {
+  kind: "salesforce_change";
+  changeId: string;
+}
+
 /**
- * The jobs on a `conversion-*` queue. `crm_change` comes from the webhook intake; `send` and `poll` are
- * follow-ups. A website `lead` made by the form (Phase 9) is a `send`. No job holds personal data.
+ * The jobs on a `conversion-*` queue. `crm_change` comes from the webhook intake, `salesforce_change`
+ * from the Salesforce subscription; `send` and `poll` are follow-ups. A website `lead` made by the form (Phase 9) is a `send`. No job holds personal data.
  */
 export type DeliveryJobData =
   | ConversionCrmJobData
+  | SalesforceChangeJobData
   | { kind: "send"; conversionEventId: string }
   | {
       kind: "poll";
@@ -36,6 +43,9 @@ export function parseDeliveryJob(data: unknown): DeliveryJobData {
       need("portalId", NUMERIC);
       need("objectId", NUMERIC);
       need("objectType", /^(contact|deal)$/);
+      break;
+    case "salesforce_change":
+      need("changeId", NUMERIC);
       break;
     case "send":
       need("conversionEventId", UUID);

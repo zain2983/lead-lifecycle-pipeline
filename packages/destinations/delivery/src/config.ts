@@ -1,7 +1,8 @@
 import type { Env } from "@repo/core";
+import { salesforceConfig } from "@repo/crm-salesforce";
 import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-datamanager";
 import { createMetaClient } from "@repo/dest-meta-capi";
-import type { GoogleDelivery, MetaDelivery, PortalMapping } from "./deps.ts";
+import type { GoogleDelivery, MetaDelivery, PortalMapping, SalesforceDelivery } from "./deps.ts";
 
 /** `portalId:value,…` → portal → values. Throws on anything else. */
 export function parsePortalPairs(name: string, raw: string | undefined): Map<string, string[]> {
@@ -92,6 +93,28 @@ export function googleFromEnv(env: Env<"googleDataManager">): GoogleDelivery | u
         refreshToken,
         tokenUrl: env.GOOGLE_OAUTH_TOKEN_URL,
       }),
+    }),
+  };
+}
+
+/**
+ * Undefined without an org ID. Throws on settings that would let our own writes, or nobody's, count (see
+ * `salesforceConfig`). No record reader: there is no live Salesforce client.
+ */
+export function salesforceFromEnv(env: Env<"salesforceMapping">): SalesforceDelivery | undefined {
+  if (!env.SALESFORCE_ORG_ID) return undefined;
+  return {
+    config: salesforceConfig({
+      orgId: env.SALESFORCE_ORG_ID,
+      integrationUserIds: env.SALESFORCE_INTEGRATION_USER_IDS,
+      ownClientNames: env.SALESFORCE_CLIENT_NAMES,
+      salesUserIds: env.SALESFORCE_SALES_USER_IDS,
+      simulatedSalesUserIds: env.SALESFORCE_SALES_SIM_USER_IDS,
+      personClientNames: env.SALESFORCE_PERSON_CLIENT_NAMES,
+      mqlLeadStatuses: env.SALESFORCE_MQL_LEAD_STATUSES,
+      sqlLeadStatuses: env.SALESFORCE_SQL_LEAD_STATUSES,
+      showedStageNames: env.SALESFORCE_SHOWED_STAGES,
+      wonStageNames: env.SALESFORCE_WON_STAGES,
     }),
   };
 }

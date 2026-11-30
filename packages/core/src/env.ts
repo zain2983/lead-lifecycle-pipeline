@@ -201,6 +201,25 @@ export const envGroups = {
     HUBSPOT_SHOWED_STAGE_IDS: optional,
   }),
   /**
+   * Salesforce Change Data Capture (docs/salesforce-cdc.md). All optional; without an org ID it isn't set up.
+   * Comma-separated lists; user IDs are the 18-character ones change events carry.
+   */
+  salesforceMapping: z.object({
+    SALESFORCE_ORG_ID: optional,
+    /** Users this project's own writes are made as. Required with an org ID. */
+    SALESFORCE_INTEGRATION_USER_IDS: optional,
+    /** `Sforce-Call-Options` client names of this project's own API calls. */
+    SALESFORCE_CLIENT_NAMES: optional,
+    SALESFORCE_SALES_USER_IDS: optional,
+    SALESFORCE_SALES_SIM_USER_IDS: optional,
+    /** `changeOrigin` clients that mean a person in the UI. */
+    SALESFORCE_PERSON_CLIENT_NAMES: optional,
+    SALESFORCE_MQL_LEAD_STATUSES: optional,
+    SALESFORCE_SQL_LEAD_STATUSES: optional,
+    SALESFORCE_SHOWED_STAGES: optional,
+    SALESFORCE_WON_STAGES: optional,
+  }),
+  /**
    * The sales simulator (`pnpm scenario sales`). Its own key where one exists; otherwise it writes with
    * the demo key, and those writes never count as sales outcomes.
    */

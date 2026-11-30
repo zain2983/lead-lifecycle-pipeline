@@ -18,12 +18,15 @@
     "@repo/core": "workspace:*",
     "@repo/corrections": "workspace:*",
     "@repo/crm-hubspot": "workspace:*",
+    "@repo/crm-salesforce": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/delivery": "workspace:*",
     "@repo/queue": "workspace:*",
     "@repo/synthetic": "workspace:*"
   },
   "devDependencies": {
+    "@repo/dest-google-datamanager": "workspace:*",
+    "@repo/dest-meta-capi": "workspace:*",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

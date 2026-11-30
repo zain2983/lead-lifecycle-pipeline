@@ -47,7 +47,7 @@ export function syntheticLead(key: string): SyntheticLead | null {
  * The lead's site. A contact made in HubSpot has none; a seeded one gets the site of its synthetic record.
  * Otherwise there is none, and nothing is recorded: without a site we can't tell whether it is sensitive.
  */
-async function siteOf(
+export async function siteOf(
   prisma: PrismaClient,
   lead: { id: string; siteId: string | null; syntheticKey: string | null },
 ): Promise<Site | null> {
@@ -97,7 +97,7 @@ async function recordSeededConsent(
 }
 
 /** Hash the lead's email and phone once per destination rule set. Nothing for a purged lead. */
-async function storeIdentifiers(
+export async function storeIdentifiers(
   prisma: PrismaClient,
   lead: { id: string; email: string | null; phone: string | null; piiPurgedAt: Date | null },
 ): Promise<void> {

@@ -159,6 +159,9 @@ importers:
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../packages/crm-hubspot
+      '@repo/crm-salesforce':
+        specifier: workspace:*
+        version: link:../../packages/crm-salesforce
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -172,6 +175,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/synthetic
     devDependencies:
+      '@repo/dest-google-datamanager':
+        specifier: workspace:*
+        version: link:../../packages/destinations/google-datamanager
+      '@repo/dest-meta-capi':
+        specifier: workspace:*
+        version: link:../../packages/destinations/meta-capi
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
@@ -408,6 +417,9 @@ importers:
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../crm-hubspot
+      '@repo/crm-salesforce':
+        specifier: workspace:*
+        version: link:../../crm-salesforce
       '@repo/db':
         specifier: workspace:*
         version: link:../../db
