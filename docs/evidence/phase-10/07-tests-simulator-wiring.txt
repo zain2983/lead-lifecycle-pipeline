@@ -1,0 +1,14 @@
+ ✓ test/sales.test.ts > pnpm scenario sales > does nothing without approved-qualified leads 375ms
+ ✓ test/conversions.test.ts > conversion wiring > consumes nothing without the HubSpot app's credentials, and says so 28ms
+ ✓ test/conversions.test.ts > conversion wiring > consumes both queues, each destination waiting until it has credentials 14ms
+ ✓ test/sales.test.ts > pnpm scenario sales > labels as simulated triage with the integration key, and sells with its own 230ms
+ ✓ test/sales.test.ts > pnpm scenario sales > writes nothing twice, and nothing on a dry run 215ms
+ ✓ test/sales.test.ts > pnpm scenario sales > shows HubSpot's refusal as it came, once, and keeps the other steps 158ms
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+ ✓ test/sales.test.ts > planSales > moves a lead as far as the days allow, in order, and is deterministic 5ms
+ ✓ test/sales.test.ts > planSales > touches only approved-qualified leads, and never moves a stage backwards 0ms
+ ✓ test/sales.test.ts > planSales > follows the record's own outcome: a no-show is never showed or won 1ms
+ ✓ test/sales.test.ts > planSales > draws a share for leads without an outcome of their own 7ms
+ Test Files  1 passed (1)
+      Tests  4 passed (4)

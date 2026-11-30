@@ -1,0 +1,14 @@
+ RUN  v5.1.2 <repo>/packages/core
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > sends to both when both click IDs and consent are there, and records the rule version 2ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > claims only on a platform's own click ID (R2, R5) 0ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > withholds without granted ad_user_data (R3), and no record is unspecified 0ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > withholds a GPC event from Meta without an IP, and denies Google personalisation (R4) 0ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > never sends a sensitive website event to Meta, nor an LDU event from a sensitive site (R6) 0ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > applies the age limits (R8) 0ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > makes a young click and a future event wait, without changing the event time 0ms
+ ✓ test/routing.test.ts > routeToDestination (ADR 0005, routing-1) > gives exactly one reason, in the documented order 0ms
+ ✓ test/routing.test.ts > click IDs (R1) > reads the record, then the session, then the landing URL, and only fills gaps 0ms
+ ✓ test/routing.test.ts > names and values (signal design) > uses neutral names on a sensitive site 0ms
+ ✓ test/routing.test.ts > names and values (signal design) > uses the table values, and a deal amount only for a non-sensitive won deal 0ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)

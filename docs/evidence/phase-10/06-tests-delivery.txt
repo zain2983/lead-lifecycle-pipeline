@@ -1,0 +1,24 @@
+ ✓ test/delivery.test.ts > one synthetic stage change, end to end (fakes) > records one primary event and sends it once to each destination 7041ms
+ ✓ test/queue.test.ts > on the queues > delivers from a crm_change job, and its delayed poll holds nobody's later jobs 4059ms
+ ✓ test/delivery.test.ts > one synthetic stage change, end to end (fakes) > sends a sensitive site's fbc alone, under neutral names 924ms
+ ✓ test/delivery.test.ts > withheld and waiting > records a policy outcome with its rule version, and sends nothing 568ms
+ ✓ test/delivery.test.ts > withheld and waiting > waits, and keeps looking, while a destination has no credentials 660ms
+ ✓ test/delivery.test.ts > withheld and waiting > makes a click under six hours old wait, and never takes it from the other platform 826ms
+ ✓ test/delivery.test.ts > withheld and waiting > refuses a click ID that isn't labelled synthetic, before any request 2007ms
+ ✓ test/delivery.test.ts > withheld and waiting > records nothing for a change that isn't a conversion, without reading HubSpot 500ms
+ ✓ test/delivery.test.ts > withheld and waiting > records simulated triage as a secondary signal under its own name 2617ms
+ ✓ test/delivery.test.ts > withheld and waiting > sends nothing for a lead whose data was deleted 459ms
+ ✓ test/delivery.test.ts > deals > resolves the contact, and keys the event by the deal 648ms
+ ✓ test/delivery.test.ts > deals > doesn't guess which contact of several converted 114ms
+ ✓ test/delivery.test.ts > the ledger under failure > calls a Meta timeout unknown, retries the same event, and Meta keeps one copy 960ms
+ ✓ test/delivery.test.ts > the ledger under failure > keeps an unanswered send unknown when the retry is no longer allowed 1104ms
+ ✓ test/delivery.test.ts > the ledger under failure > retries a rate limit and keeps a bad request rejected 1714ms
+ ✓ test/delivery.test.ts > the ledger under failure > calls an unanswered ingest unknown and resends the same transactionId 1376ms
+ ✓ test/delivery.test.ts > the ledger under failure > schedules the poll again, without resending, if the job died after the ingest 631ms
+ ✓ test/delivery.test.ts > the ledger under failure > records PARTIAL_SUCCESS as Google worded it, and never resends 570ms
+ ✓ test/delivery.test.ts > the ledger under failure > records FAILED as Google worded it, and never resends 453ms
+ ✓ test/delivery.test.ts > the ledger under failure > sends again after a too-recent click, three times at most 466ms
+ ✓ test/delivery.test.ts > the ledger under failure > polls for 24 hours, then calls it unknown 3108ms
+ ✓ test/delivery.test.ts > mapping settings > refuses a simulator sourceId that also syncs or seeds 2ms
+ Test Files  2 passed (2)
+      Tests  22 passed (22)

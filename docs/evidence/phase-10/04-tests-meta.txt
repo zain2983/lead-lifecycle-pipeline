@@ -1,0 +1,24 @@
+ RUN  v5.1.2 <repo>/packages/destinations/meta-capi
+ ✓ test/client.test.ts > Meta CAPI client > posts to the pinned version with test_event_code, and the token never in the URL 175ms
+ ✓ test/client.test.ts > Meta CAPI client > can't be built without a test event code 6ms
+ ✓ test/payload.test.ts > Meta golden payloads > website Lead, paired with the Pixel by event_id + event_name 4ms
+ ✓ test/payload.test.ts > Meta golden payloads > a CRM stage is system_generated, without the Conversion Leads fields 0ms
+ ✓ test/payload.test.ts > Meta golden payloads > a sensitive site sends fbc alone and a neutral name, whatever it is given 1ms
+ ✓ test/payload.test.ts > Meta golden payloads > makes fbc from fbclid without changing its case 0ms
+ ✓ test/payload.test.ts > Meta golden payloads > sends Limited Data Use only with a client IP address 1ms
+ ✓ test/payload.test.ts > Meta golden payloads > leaves custom_data out when there is no value 1ms
+ ✓ test/payload.test.ts > Meta golden payloads > refuses what must not be sent 1ms
+ ✓ test/client.test.ts > Meta CAPI client > keeps the fake's invalid-request error as it came (an invalid lead_id) 72ms
+ ✓ test/client.test.ts > Meta CAPI client > deduplicates a resent event_id + event_name (the fake, as documented) 37ms
+ ✓ test/client.test.ts > Meta CAPI client > calls a timeout unknown, never failed or accepted 107ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 500 as { error: { code: 1 } } 22ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 200 as { ok: true } 21ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 429 as { error: { code: 4 } } 53ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: { code: 80004 } } 22ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 401 as { error: { code: 190 } } 14ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 403 as { error: { code: 200 } } 6ms
+ ✓ test/client.test.ts > Meta CAPI client > reads HTTP 400 as { error: [Object] } 4ms
+ ✓ test/client.test.ts > Meta CAPI client > reports fewer events_received than sent as partial 5ms
+ ✓ test/client.test.ts > Meta CAPI client > masks every identifier for the ledger, in the request and in an echoing answer 2ms
+ Test Files  2 passed (2)
+      Tests  21 passed (21)

@@ -1,7 +1,7 @@
 # 0005. Routing policy: what is sent where, and what is withheld
 
 - **Status:** accepted for building Phase 10, with one rule **provisional until Spike D** (consent, R3).
-  Nothing is routed yet
+  Built in Phase 10 (`routing-1` in `@repo/core`); nothing has been sent to a platform
 - **Date:** 2026-11-29. Platform pages read the same day
 - **Rule version:** `routing-1`. Any change to a rule below is a new version, and every decision stores the version
   that made it
@@ -177,6 +177,20 @@ The first rule that withholds gives the reason, so each withheld event has exact
 6. age and timing (R8).
 
 `no_click_id` means no platform's click is known; `no_own_click_id` means another platform's is.
+
+## What delivery records beside these rules
+
+Added in Phase 10. They are ledger reasons, not routing rules, so the version is unchanged:
+
+- `not_sent_policy` / `privacy_deleted`: the lead's data was deleted before the send;
+- `pending` / `waiting_for_credentials`: the destination has no credentials; looked at again hourly;
+- `rejected` / `local_validation: …`: refused here before anything was sent (a missing website field, or ADR 0004's
+  ingest rule). A data problem, not a policy exclusion;
+- `unknown` / `unknown; retry withheld: <reason>`: a send got no answer, and a rule now forbids sending again.
+
+Google's click time is the attribution session's, where it saw the click; otherwise only an upper bound is known (the
+submission), which can delay a send or prove a click expired, never that an event preceded it. An `fbc`'s timestamp
+is Meta's click time and says nothing about Google's.
 
 ## Consequences
 

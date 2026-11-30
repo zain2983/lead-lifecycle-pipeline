@@ -203,8 +203,16 @@ Anything else, including a missing `sourceId` or an empty list, makes no primary
 **UNVERIFIED (Spike D or Phase 10 live check):** that a second service key in the same account gets a different
 `sourceId`; that `deal.propertyChange` events carry it too; and what Sim's HubSpot block and the OAuth app send.
 
-The draft table in `packages/crm-hubspot/src/conversion-mapping.ts` doesn't implement this yet (no vertical, no
-`showed`, no simulator list). Phase 10 replaces it with this document.
+`packages/crm-hubspot/src/conversion-mapping.ts` implements this section (Phase 10). The lists are
+`HUBSPOT_SALES_SIM_SOURCE_IDS`, `HUBSPOT_INTEGRATION_SOURCE_IDS` and `HUBSPOT_SHOWED_STAGE_IDS`.
+
+Two points it adds:
+
+- `--simulate-triage` marks the contact `triage_source = simulated_triage`, and its `mql` is recorded as
+  `simulated_triage` (secondary only).
+- A `qualified` disposition written through the API counts as `agent_approved` only when an approval is recorded
+  for the lead. The mark stays on a contact, so a later API write of `qualified` to a marked contact would also be
+  read as simulated; use the mark only where no agent runs.
 
 ## 7. Event identity
 

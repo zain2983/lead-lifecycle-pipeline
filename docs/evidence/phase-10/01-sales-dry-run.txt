@@ -1,0 +1,26 @@
+$ pnpm --filter @repo/worker run scenario sales --days 14 --simulate-triage --limit 5 --dry-run
+$ tsx src/cli/scenario.ts sales --days 14 --simulate-triage --limit 5 --dry-run
+scenario  sales  days 14  limit 5  simulate-triage  (dry run: reads only)
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      no simulator key of its own: sales writes use HUBSPOT_SERVICE_KEY_DEMO (redacted), so they will NOT count as sales outcomes (docs/signal-design.md, section 6)
+read      20 seeded contacts (seed 42)
+plan      5 contacts have a step due within 14 days (limit 5)
+dry run   would s42-demo-03 (contact 609031662327): triage_disposition = qualified, simulated_triage
+dry run   would s42-demo-03 (contact 609031662327): lifecyclestage = salesqualifiedlead (day 1)
+dry run   would s42-demo-04 (contact 609031662328): triage_disposition = qualified, simulated_triage
+dry run   would s42-demo-04 (contact 609031662328): lifecyclestage = salesqualifiedlead (day 1)
+dry run   would s42-demo-04 (contact 609031662328): create "synthetic deal s42-demo-04" in appointmentscheduled
+skipped   s42-demo-04 (contact 609031662328): showed (no "Meeting showed" stage ID in HUBSPOT_SHOWED_STAGE_IDS)
+dry run   would s42-demo-11 (contact 609031663295): triage_disposition = qualified, simulated_triage
+dry run   would s42-demo-11 (contact 609031663295): lifecyclestage = salesqualifiedlead (day 2)
+dry run   would s42-demo-11 (contact 609031663295): create "synthetic deal s42-demo-11" in appointmentscheduled
+skipped   s42-demo-11 (contact 609031663295): showed (no "Meeting showed" stage ID in HUBSPOT_SHOWED_STAGE_IDS)
+dry run   would s42-demo-13 (contact 609031663297): triage_disposition = qualified, simulated_triage
+dry run   would s42-demo-13 (contact 609031663297): lifecyclestage = salesqualifiedlead (day 2)
+dry run   would s42-demo-13 (contact 609031663297): create "synthetic deal s42-demo-13" in appointmentscheduled
+skipped   s42-demo-13 (contact 609031663297): showed (no "Meeting showed" stage ID in HUBSPOT_SHOWED_STAGE_IDS)
+dry run   would s42-demo-15 (contact 609031663299): triage_disposition = qualified, simulated_triage
+dry run   would s42-demo-15 (contact 609031663299): lifecyclestage = salesqualifiedlead (day 2)
+dry run   would s42-demo-15 (contact 609031663299): create "synthetic deal s42-demo-15" in appointmentscheduled
+skipped   s42-demo-15 (contact 609031663299): showed (no "Meeting showed" stage ID in HUBSPOT_SHOWED_STAGE_IDS)
+summary   candidates 20, planned 5, triaged 5, written 0, failed 0, unknown 0
