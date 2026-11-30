@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { EVALS_DIR, SPLITS, type Split } from "./dataset.ts";
+import { gateText, loadGate, runGate } from "./gate.ts";
 import type { Recording } from "./record.ts";
 import { findRecording, readRecordings } from "./recordings.ts";
 import { compareReport, reportSplits } from "./report.ts";
@@ -10,7 +11,8 @@ const USAGE = `pnpm eval <command>
   run --version N --split dev|test [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
       [--interval-ms 5000] [--limit N]      live runs on the local Sim (costs model calls)
   compare N M                               per-metric and per-category difference, from recordings
-  report N                                  rewrite evals/reports/<date>-vN.md from recordings`;
+  report N                                  rewrite evals/reports/<date>-vN.md from recordings
+  gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked`;
 
 function version(text: string | undefined): number {
   const n = Number(text);
@@ -49,6 +51,7 @@ async function main(argv: string[]): Promise<number> {
       concurrency: { type: "string" },
       "interval-ms": { type: "string" },
       limit: { type: "string" },
+      baseline: { type: "string" },
     },
   });
   const [command, a, b] = positionals;
@@ -72,6 +75,12 @@ async function main(argv: string[]): Promise<number> {
     const { writeVersionReport } = await import("./live.ts");
     console.info(writeVersionReport(version(a)));
     return 0;
+  }
+  if (command === "gate") {
+    const baseline = values.baseline ? version(values.baseline) : undefined;
+    const result = runGate(loadGate(), readRecordings(), version(a), baseline);
+    console.info(gateText(result));
+    return result.passed ? 0 : 1;
   }
   console.error(USAGE);
   return 1;

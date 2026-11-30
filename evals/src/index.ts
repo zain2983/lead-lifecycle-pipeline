@@ -1,6 +1,7 @@
 export * from "../scorers/case.ts";
 export * from "../scorers/metrics.ts";
 export * from "./dataset.ts";
+export * from "./gate.ts";
 export * from "./record.ts";
 export * from "./recordings.ts";
 export * from "./report.ts";
