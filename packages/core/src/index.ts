@@ -1,4 +1,14 @@
 // loadRootEnvFile lives at @repo/core/dotenv: it walks the filesystem, so app bundles must not import it.
+export {
+  type ConfirmationKind,
+  type CorrectionAction,
+  DISPOSITION_MAP,
+  DISPOSITION_RULE_VERSION,
+  DISPOSITIONS,
+  type Disposition,
+  type DispositionDecision,
+  decideDisposition,
+} from "./dispositions.ts";
 export { type Env, EnvError, type EnvGroup, envGroups, loadEnv } from "./env.ts";
 export { ERROR_CLASSES, type ErrorClass, isRetryable, RETRY_POLICY } from "./errors.ts";
 export {
