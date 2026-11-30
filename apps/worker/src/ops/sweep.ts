@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPgPool, createPrismaClient } from "@repo/db";
 import {
@@ -77,38 +77,40 @@ export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
       prisma,
       boss: () => started,
       transaction: { timeout: 20_000, maxWait: 10_000 },
-      log: (event) => console.log(JSON.stringify(event)),
+      log: (event) => console.log(logLine(event)),
     });
     const upsert = hubspotUpsertHandlersFromEnv({
       prisma,
       transaction: { timeout: 20_000, maxWait: 10_000 },
-      log: (event) => console.log(JSON.stringify(event)),
+      log: (event) => console.log(logLine(event)),
     });
     summary = await sweepOnce(boss, sweeperHandlers({ ...conversions, ...upsert }), {
       budgetSeconds,
     });
   } catch (error) {
-    failure = error instanceof Error ? error.message : String(error);
+    failure = errorText(error);
   }
   const detail = failure ? { ok: false, error: failure } : { ok: true, ...summary };
   // Rate-limit counters live a day (docs/adr/0012-rate-limits.md). A failure here doesn't fail the sweep.
   await prisma.rateLimitWindow
     .deleteMany({ where: { windowStart: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } })
-    .catch(() => console.log(JSON.stringify({ msg: "rate limit retention failed" })));
+    .catch(() => console.log(logLine({ msg: "rate limit retention failed" })));
   try {
     const heartbeat = await prisma.heartbeat.create({
       data: { source: "sweeper", detail: JSON.stringify(detail) },
     });
-    console.log(JSON.stringify({ sweep: detail, heartbeatId: heartbeat.id.toString() }));
+    console.log(logLine({ sweep: detail, heartbeatId: heartbeat.id.toString() }));
     if (process.env.GITHUB_ACTIONS) {
       for (const line of blockedWarnings(summary?.blocked ?? [])) console.log(line);
     }
   } catch (error) {
-    failure ??= `heartbeat: ${error instanceof Error ? error.message : String(error)}`;
-    console.log(JSON.stringify({ sweep: detail, heartbeatError: failure }));
+    failure ??= `heartbeat: ${errorText(error)}`;
+    console.log(logLine({ sweep: detail, heartbeatError: failure }));
   } finally {
     // stop() waits (up to 10 s) for a batch still running when the budget ran out.
-    await boss?.stop({ timeout: 10_000 }).catch((error: unknown) => console.error(error));
+    await boss
+      ?.stop({ timeout: 10_000 })
+      .catch((error: unknown) => console.error(errorText(error)));
     await prisma.$disconnect();
     await pool.end();
   }

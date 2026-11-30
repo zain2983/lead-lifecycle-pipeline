@@ -1,8 +1,9 @@
 // `pnpm --filter @repo/queue reset-local`: delete the app queues whose policy or partitioning no longer
 // matches their definition (pg-boss can't change those), then create them again. **Their jobs are lost.**
 // Local and test databases only; it refuses any other host.
+
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { resetLocalQueues } from "../reset.ts";
 
@@ -16,8 +17,8 @@ try {
     all: values.all,
     dryRun: values["dry-run"],
   });
-  console.log(JSON.stringify(result, null, 2));
+  console.log(logLine({ ...result }));
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(errorText(error));
   process.exitCode = 1;
 }

@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@repo/core";
+import { type ErrorClass, errorText } from "@repo/core";
 import type { JobResult, PgBoss, WorkOptions } from "pg-boss";
 import type { JobHandler } from "./drain.ts";
 
@@ -27,7 +27,8 @@ export function failureOutput(error: unknown) {
   };
   return {
     name: name ?? "Error",
-    message: (message ?? String(error)).slice(0, 600),
+    // Stored with the job, copied to its dead-letter queue and shown on the console.
+    message: errorText(error instanceof Error ? error : (message ?? String(error))),
     ...(errorClass ? { errorClass } : {}),
   };
 }

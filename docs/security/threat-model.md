@@ -90,3 +90,29 @@ both unauthenticated when `SPIKE_ROUTES=1`) is deleted with its flag and proof s
 `/api/collect`, `/api/lead`, the two console decision routes and the two OAuth routes are limited per client
 address, with the choice, the numbers and what they don't cover in
 [ADR 0012](../adr/0012-rate-limits.md). Tests: `apps/web/test/rate-limit.test.ts`.
+
+## Logs and public pages
+
+`redact`, `redactText`, `logLine` and `errorText` (`packages/core/src/redact.ts`) are the one helper. The web
+app, the worker, the ops and HubSpot CLIs, the delivery handlers, pg-boss errors and a failed job's stored output
+go through it. Every API route runs inside `guarded`, so an error that escapes is logged redacted, not by Next.
+
+| What                                                                              | How it is found                                            |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| emails (also `%40`), phones, IPv4 and IPv6, click IDs, `_fbc`/`_fbp`, OAuth codes | shape                                                      |
+| HubSpot, Google, Meta, bearer and JWT tokens, database passwords                  | shape                                                      |
+| names, company, approver, comment, passcode, user agent                           | the key they sit under, in an object or a quoted body      |
+| a Prisma error                                                                    | only its last line (the reason); the rest quotes the query |
+
+Not found: a name or a bare digit-string phone in free text with no key. A platform's error body is otherwise kept
+as it came back (CLAUDE.md rule 3).
+
+Kept on purpose, and not logs: the database rows themselves, the delivery ledger (redacted per destination), and
+`HUBSPOT_WEBHOOK_CAPTURE_DIR`, which writes raw deliveries to a local directory and is ignored on Vercel.
+`pnpm eval` prints synthetic eval cases. The dev-only spike scripts are not covered.
+
+**Public pages show no database row.** `/console/approvals` quoted a lead's message and showed approvers' names to
+anyone; it now needs the passcode like the other console pages.
+
+Tests: `packages/core/test/redact.test.ts`, `log-helper.test.ts`; `apps/web/test/pii-logs.test.ts` (runs the main
+paths with synthetic personal data and reads everything written to the console), `public-pages.test.ts`.

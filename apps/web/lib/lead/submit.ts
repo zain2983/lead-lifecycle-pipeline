@@ -1,5 +1,5 @@
 import { cleanUrl, UUID_PATTERN } from "@repo/capture";
-import { deterministicJobId, isReservedEmail } from "@repo/core";
+import { deterministicJobId, errorText, isReservedEmail, logLine } from "@repo/core";
 import { type HubSpotClient, upsertWebFormLead } from "@repo/crm-hubspot";
 import { Prisma, type PrismaClient, type Site } from "@repo/db";
 import { recordWebsiteLead } from "@repo/delivery";
@@ -77,7 +77,7 @@ type Stored =
   | { kind: "already_recorded"; metaPixelAllowed: boolean }
   | { kind: "daily_cap" };
 
-const defaultLog = (event: Record<string, unknown>) => console.info(JSON.stringify(event));
+const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
 export async function handleLead(request: Request, deps: LeadDeps): Promise<Response> {
   const log = deps.log ?? defaultLog;
@@ -289,10 +289,7 @@ async function inlineUpsert(
     log({
       msg: "inline hubspot upsert failed: left to the queue",
       leadId: stored.leadId,
-      error: (error instanceof Error ? error.message : String(error)).replace(
-        /[^\s"'<>]+@[^\s"'<>]+/g,
-        "[email]",
-      ),
+      error: errorText(error),
     });
     return "queued";
   } finally {

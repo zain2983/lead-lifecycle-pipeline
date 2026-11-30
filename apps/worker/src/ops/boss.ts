@@ -1,4 +1,4 @@
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createBoss, type PgBoss, startBossWithRetry } from "@repo/queue";
 
@@ -17,7 +17,7 @@ export async function withOpsBoss(work: (boss: PgBoss) => Promise<void>): Promis
     await work(boss);
     return true;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorText(error));
     return false;
   } finally {
     await boss?.stop();

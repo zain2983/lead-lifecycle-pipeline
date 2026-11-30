@@ -1,4 +1,4 @@
-import { type Env, EnvError, type EnvGroup, loadEnv } from "@repo/core";
+import { type Env, EnvError, type EnvGroup, loadEnv, logLine } from "@repo/core";
 
 /**
  * For a route that writes: its environment, or the 503 to answer with. A missing secret closes the route,
@@ -11,7 +11,7 @@ export function routeEnv<const G extends EnvGroup>(
     return { ok: true, env: loadEnv(groups) };
   } catch (error) {
     if (!(error instanceof EnvError)) throw error;
-    console.error(JSON.stringify({ msg: "route not configured", groups }));
+    console.error(logLine({ msg: "route not configured", groups }));
     return {
       ok: false,
       response: Response.json(

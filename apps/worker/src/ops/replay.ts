@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { redactText } from "@repo/core";
 import { APP_QUEUES, planReplay, type ReplayItem, replayDeadLettered } from "@repo/queue";
 import { withOpsBoss } from "./boss.ts";
 
@@ -74,7 +75,7 @@ export async function runReplay({ queue, since, dryRun }: ReplayArgs): Promise<b
     console.log(
       `replay ${queue} since ${since.toISOString()}${dryRun ? " (dry run: nothing changes)" : ""}`,
     );
-    for (const item of items) console.log(formatReplayItem(item, dryRun));
+    for (const item of items) console.log(redactText(formatReplayItem(item, dryRun)));
     const skipped = items.filter((item) => item.action === "skip").length;
     console.log(
       `${items.length - skipped} ${dryRun ? "to replay" : "replayed"}, ${skipped} skipped`,

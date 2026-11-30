@@ -1,3 +1,4 @@
+import { logLine } from "@repo/core";
 import type { BatchDecision } from "@repo/corrections/review";
 import { z } from "zod";
 import { secretMatches } from "../sim/secret.ts";
@@ -28,7 +29,7 @@ export async function handleCorrectionDecision(
   batchId: string,
   deps: CorrectionDecisionDeps,
 ): Promise<Response> {
-  const log = deps.log ?? ((event) => console.info(JSON.stringify(event)));
+  const log = deps.log ?? ((event) => console.info(logLine(event)));
   const answer = (result: BatchDecision | "invalid" | "wrong_passcode") => {
     log({ msg: "correction decision", batchId, result });
     return new Response(null, {

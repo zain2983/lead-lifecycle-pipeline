@@ -1,4 +1,4 @@
-import { type Env, EnvError, loadEnv } from "@repo/core";
+import { type Env, EnvError, loadEnv, logLine } from "@repo/core";
 import {
   HubSpotTokenManager,
   parseEncryptionKey,
@@ -20,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function createHubSpotUpsertHandler(
   deps: WebLeadUpsertDeps & { log?: (event: Record<string, unknown>) => void },
 ): JobHandler {
-  const log = deps.log ?? ((event) => console.info(JSON.stringify(event)));
+  const log = deps.log ?? ((event) => console.info(logLine(event)));
   return async (job: Job<unknown>) => {
     const leadId = (job.data as { leadId?: unknown } | null)?.leadId;
     if (typeof leadId !== "string" || !UUID.test(leadId)) {

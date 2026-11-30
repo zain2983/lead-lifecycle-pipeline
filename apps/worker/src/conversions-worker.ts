@@ -1,7 +1,7 @@
 // The conversions-only worker: `pnpm --filter @repo/worker start:conversions`, and the worker of
 // `docker compose --profile conversions` (PLAN Phase 10.7). It consumes the two conversion queues and
 // nothing that needs Sim.
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPgPool, createPrismaClient } from "@repo/db";
 import { createBoss } from "@repo/queue";
@@ -9,7 +9,7 @@ import { conversionHandlersFromEnv } from "./conversions.ts";
 import { startWorker, type Worker } from "./worker.ts";
 
 const log = (event: Record<string, unknown>) =>
-  console.info(JSON.stringify({ at: new Date().toISOString(), ...event }));
+  console.info(logLine({ at: new Date().toISOString(), ...event }));
 
 loadRootEnvFile();
 // Fail at start-up, with the list of what is missing: this worker has nothing else to do.
@@ -40,7 +40,7 @@ worker = await startWorker({
       onError: (error) =>
         log({
           msg: "pg-boss error",
-          error: error instanceof Error ? error.message : String(error),
+          error: errorText(error),
         }),
     }),
   handlers: conversionHandlersFromEnv({

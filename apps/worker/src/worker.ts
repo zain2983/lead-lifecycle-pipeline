@@ -1,3 +1,4 @@
+import { errorText } from "@repo/core";
 import {
   APP_QUEUES,
   type AppQueueDefinition,
@@ -76,8 +77,6 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     chain = next.catch(() => {});
     return next;
   };
-  const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
   async function connect(): Promise<void> {
     listenFailed = false;
     boss = await startBossWithRetry(
@@ -146,7 +145,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
         await connect();
       }).then(scheduleRestart, (error: unknown) => {
         // Nothing is consuming any more: exit non-zero rather than look alive.
-        log({ msg: "worker restart failed", error: message(error) });
+        log({ msg: "worker restart failed", error: errorText(error) });
         process.exitCode = 1;
         process.kill(process.pid, "SIGTERM");
       });
@@ -178,7 +177,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
           });
         }
       })
-        .catch((error: unknown) => log({ msg: "release pass failed", error: message(error) }))
+        .catch((error: unknown) => log({ msg: "release pass failed", error: errorText(error) }))
         .finally(scheduleRelease);
     }, releaseIntervalSeconds * 1000);
   }

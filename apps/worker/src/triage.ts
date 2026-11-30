@@ -1,4 +1,4 @@
-import { type Env, loadEnv } from "@repo/core";
+import { type Env, loadEnv, logLine } from "@repo/core";
 import {
   type HubSpotClient,
   HubSpotNotInstalledError,
@@ -39,7 +39,7 @@ export interface TriageDeps {
   log?: (event: Record<string, unknown>) => void;
 }
 
-const defaultLog = (event: Record<string, unknown>) => console.info(JSON.stringify(event));
+const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
 export function parseTriageJob(data: unknown): {
   crmEventId: bigint;

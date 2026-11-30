@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { logLine } from "@repo/core";
 import {
   buildAuthorizeUrl,
   encryptSecret,
@@ -140,7 +141,7 @@ export async function completeHubSpotOAuth(
   } catch (error) {
     if (!(error instanceof HubSpotOAuthError)) throw error;
     console.warn(
-      JSON.stringify({ msg: "hubspot token exchange", kind: error.kind, status: error.status }),
+      logLine({ msg: "hubspot token exchange", kind: error.kind, status: error.status }),
     );
     if (error.kind === "unknown") {
       return fail(504, {
@@ -164,7 +165,7 @@ export async function completeHubSpotOAuth(
     if (!known) {
       // The tokens are dropped here, unstored; the access token expires on its own.
       console.warn(
-        JSON.stringify({
+        logLine({
           msg: "hubspot install rejected",
           reason: "unknown_portal",
           portalId: tokens.portalId.toString(),
@@ -186,7 +187,7 @@ export async function completeHubSpotOAuth(
     installedVia,
   });
   console.info(
-    JSON.stringify({
+    logLine({
       msg: "hubspot installed",
       portalId: tokens.portalId.toString(),
       installedVia,

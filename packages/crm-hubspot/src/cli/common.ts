@@ -1,6 +1,6 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { EnvError, loadEnv } from "@repo/core";
+import { EnvError, errorText, loadEnv, redactText } from "@repo/core";
 import { HUBSPOT_API_BASE_URL, HubSpotClient } from "../api.ts";
 import { ACCOUNTS, type Account } from "../seed.ts";
 
@@ -29,7 +29,7 @@ export function parseCli(
       },
     });
   } catch (error) {
-    console.error(`${(error as Error).message}\nusage: ${usage}`);
+    console.error(`${errorText(error)}\nusage: ${usage}`);
     process.exit(64);
   }
   const account = parsed.values.account;
@@ -46,7 +46,7 @@ export function clientFor(account: Account): { client: HubSpotClient; target: st
     return makeClient(account);
   } catch (error) {
     if (!(error instanceof EnvError)) throw error;
-    console.error(`error     ${error.message}`);
+    console.error(`error     ${errorText(error, 4_000)}`);
     process.exit(1);
   }
 }
@@ -67,7 +67,7 @@ function makeClient(account: Account): { client: HubSpotClient; target: string }
   const client = new HubSpotClient({
     token: env.key,
     baseUrl,
-    log: (line) => console.log(`  ... ${line}`),
+    log: (line) => console.log(redactText(`  ... ${line}`)),
   });
   const target = real
     ? `${baseUrl} (HubSpot), key ${env.name} (redacted)`

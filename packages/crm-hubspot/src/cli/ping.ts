@@ -1,7 +1,7 @@
 // `pnpm hs:ping --account demo,eval`: one read-only GET per account with its service key. Exit 0 when every
 // account answered, 1 when one answered with an error, 2 when one didn't answer.
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { HUBSPOT_API_BASE_URL, HubSpotClient } from "../api.ts";
 import { type PingResult, pingAccount } from "../ping.ts";
 import { parseAccounts } from "../seed.ts";
@@ -15,7 +15,7 @@ try {
   const { values } = parseArgs({ options: { account: { type: "string" } } });
   accounts = parseAccounts(values.account);
 } catch (error) {
-  console.error(`${(error as Error).message}\nusage: ${USAGE}`);
+  console.error(`${errorText(error)}\nusage: ${USAGE}`);
   process.exit(64);
 }
 
@@ -30,12 +30,12 @@ for (const account of accounts) {
     const client = new HubSpotClient({ token, baseUrl, maxRetries: 0 });
     const result = await pingAccount(account, client);
     const real = client.baseUrl === HUBSPOT_API_BASE_URL;
-    console.log(JSON.stringify({ ...result, api: real ? baseUrl : `${baseUrl} (NOT HubSpot)` }));
+    console.log(logLine({ ...result, api: real ? baseUrl : `${baseUrl} (NOT HubSpot)` }));
     results.push(result);
   } catch (error) {
     // A missing key, for one: report it and still ping the other account.
     const result: PingResult = { account, outcome: "failed", error: (error as Error).message };
-    console.log(JSON.stringify(result));
+    console.log(logLine({ ...result }));
     results.push(result);
   }
 }
