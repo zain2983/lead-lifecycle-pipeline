@@ -15,7 +15,8 @@ const USAGE = `pnpm eval <command>
   compare N M                               per-metric and per-category difference, from recordings
   report N                                  rewrite evals/reports/<date>-vN.md from recordings
   gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked
-  replay                                    CI: re-score every recording and gate the current source`;
+  replay                                    CI: re-score every recording and gate the current source
+  promote <approvalId>                      a rejected approval becomes a candidate case to label`;
 
 function version(text: string | undefined): number {
   const n = Number(text);
@@ -89,6 +90,16 @@ async function main(argv: string[]): Promise<number> {
     const result = replay(loadGate(), readRecordings(), sourceHash());
     console.info(`${result.lines.join("\n")}\nreplay: ${result.passed ? "PASS" : "FAIL"}`);
     return result.passed ? 0 : 1;
+  }
+  if (command === "promote") {
+    if (!a) throw new Error(`promote needs an approval ID\n${USAGE}`);
+    const { promoteLive } = await import("./live.ts");
+    const { candidate, added } = await promoteLive(a);
+    console.info(
+      `${added ? "added" : "already there"}: ${candidate.key} in datasets/candidates.json`,
+    );
+    console.info(JSON.stringify(candidate, null, 2));
+    return 0;
   }
   console.error(USAGE);
   return 1;

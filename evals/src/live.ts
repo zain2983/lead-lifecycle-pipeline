@@ -7,6 +7,7 @@ import { createPrismaClient } from "@repo/db";
 import { scoreCase } from "../scorers/case.ts";
 import { score } from "../scorers/metrics.ts";
 import { EVALS_DIR, loadSplit, type Split } from "./dataset.ts";
+import { promote } from "./promote.ts";
 import type { CaseRun, Recording } from "./record.ts";
 import { findRecording, readRecordings, writeRecording } from "./recordings.ts";
 import { versionReport } from "./report.ts";
@@ -164,6 +165,18 @@ export async function runLive(options: LiveOptions): Promise<number> {
     });
     console.info(`recording ${path.relative(REPO, file)}\nreport ${path.relative(REPO, report)}`);
     return 0;
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+export async function promoteLive(approvalId: string) {
+  loadRootEnvFile();
+  const env = loadEnv(["database", "sim"]);
+  const sim = createSimClient({ baseUrl: env.SIM_BASE_URL, apiKey: env.SIM_API_KEY });
+  const prisma = createPrismaClient(env.DATABASE_URL);
+  try {
+    return await promote({ prisma, sim }, approvalId);
   } finally {
     await prisma.$disconnect();
   }
