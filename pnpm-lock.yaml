@@ -132,9 +132,15 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@repo/delivery':
+        specifier: workspace:*
+        version: link:../../packages/destinations/delivery
       '@repo/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@repo/synthetic':
+        specifier: workspace:*
+        version: link:../../packages/synthetic
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

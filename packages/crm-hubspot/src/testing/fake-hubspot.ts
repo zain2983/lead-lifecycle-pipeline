@@ -63,6 +63,8 @@ interface Fault {
 export interface FakeHubSpotOptions {
   /** The service key the fake accepts as `Authorization: Bearer <token>`. */
   token: string;
+  /** The `sourceId` a contact change made with this bearer token is recorded under. */
+  sourceIdFor?: (bearer: string) => string;
   /** Other bearer tokens to accept, e.g. OAuth access tokens a fake token server issued. */
   acceptToken?: (token: string) => boolean;
   /** Burst limit the fake enforces itself (default 100 per 10 s, the lowest documented tier). */
@@ -177,6 +179,8 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
   );
   const contacts = new Map<string, FakeContact>();
   const deals = new Map<string, { properties: Record<string, string>; contactIds: string[] }>();
+  /** Per contact and property: the sources of its changes, newest first. */
+  const history = new Map<string, { value: string; sourceType: string; sourceId: string }[]>();
   let nextId = 1001;
   const requests: FakeRequest[] = [];
   const faults: Fault[] = [];
@@ -227,14 +231,62 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
     path: string,
     body: unknown,
     query: URLSearchParams,
+    bearer: string,
   ): { status: number; body: unknown } {
     const b = (body ?? {}) as Record<string, unknown>;
+    const changes = (b.properties ?? {}) as Record<string, string>;
 
     // --- A page of contacts (only `limit`; hs:ping reads one) ---
     if (path === OBJECTS && method === "GET") {
       const limit = Number(query.get("limit") ?? 10);
       const results = [...contacts.values()].slice(0, limit).map((c) => contactView(c, []));
       return { status: 200, body: { results } };
+    }
+
+    // --- Deals: create, update, and a contact's associations and history ---
+    const sales = new RegExp(`^${OBJECTS}/(\\d+)$`).exec(path);
+    if (sales && method === "PATCH") {
+      const contact = contacts.get(sales[1] ?? "");
+      if (!contact) return error(404, "OBJECT_NOT_FOUND", "resource not found");
+      for (const [name, value] of Object.entries(changes)) {
+        const problem = validateValue(name, value);
+        if (problem) return error(400, "VALIDATION_ERROR", problem);
+      }
+      Object.assign(contact.properties, changes);
+      contact.updatedAt = now().toISOString();
+      for (const [name, value] of Object.entries(changes)) {
+        const key = `${contact.id}:${name}`;
+        history.set(key, [
+          { value, sourceType: "INTEGRATION", sourceId: options.sourceIdFor?.(bearer) ?? "1" },
+          ...(history.get(key) ?? []),
+        ]);
+      }
+      return { status: 200, body: contactView(contact, null) };
+    }
+    if (sales && method === "GET" && query.has("propertiesWithHistory")) {
+      const name = query.get("propertiesWithHistory") ?? "";
+      return {
+        status: 200,
+        body: {
+          id: sales[1],
+          propertiesWithHistory: { [name]: history.get(`${sales[1]}:${name}`) ?? [] },
+        },
+      };
+    }
+    if (sales && method === "GET" && query.get("associations") === "deals") {
+      const results = [...deals]
+        .filter(([, deal]) => deal.contactIds.includes(sales[1] ?? ""))
+        .map(([id]) => ({ id, type: "contact_to_deal" }));
+      return {
+        status: 200,
+        body: { id: sales[1], ...(results.length ? { associations: { deals: { results } } } : {}) },
+      };
+    }
+    if (path === `/crm/objects/${API}/0-3` && method === "POST") {
+      const id = String(nextId++);
+      const to = (b.associations ?? []) as { to: { id: string } }[];
+      deals.set(id, { properties: { ...changes }, contactIds: to.map((a) => a.to.id) });
+      return { status: 201, body: { id, properties: changes } };
     }
 
     // --- One contact by record ID ---
@@ -263,6 +315,12 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
 
     // --- One deal, with its associated contacts ---
     const dealMatch = new RegExp(`^/crm/objects/${API}/0-3/(\\d+)$`).exec(path);
+    if (dealMatch && method === "PATCH") {
+      const deal = deals.get(dealMatch[1] ?? "");
+      if (!deal) return error(404, "OBJECT_NOT_FOUND", "resource not found");
+      Object.assign(deal.properties, changes);
+      return { status: 200, body: { id: dealMatch[1], properties: deal.properties } };
+    }
     if (dealMatch && method === "GET") {
       const id = dealMatch[1] ?? "";
       const deal = deals.get(id);
@@ -534,7 +592,7 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
       return;
     }
     sent.push(nowMs);
-    reply(route(method, path, body, new URLSearchParams(rawQuery)));
+    reply(route(method, path, body, new URLSearchParams(rawQuery), bearer ?? ""));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
