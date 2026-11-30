@@ -1,0 +1,53 @@
+# Threat model
+
+Scope: the web app (Vercel), the local worker and operator CLIs, the GitHub workflows and the Postgres they
+share. Synthetic data only (CLAUDE.md rule 1), but the controls are written as if the data were real. Written in
+Phase 14 (2026-12-01) from the code; nothing here was probed against a live system.
+
+## Entry points
+
+The inventory as found at the start of the pass (commit `96cc803`). **Gap** marks what this pass changes.
+
+### HTTP (apps/web)
+
+| Entry point | Who may call it | How that's checked | What it can write |
+| --- | --- | --- | --- |
+| `POST /api/collect` | any browser | none; zod, 32 kB cap, JSON content type. **Gap: no rate limit** | `attribution_session`, `consent_record`, `site` (the fixed demo sites) |
+| `POST /api/lead` | any browser | Turnstile, reserved-domain guard, daily cap. **Gap: no rate limit** (the guards run after parsing and an outside call) | `lead`, `consent_record`, `identifier`, `conversion_event`, `delivery_status`, queue jobs; one HubSpot contact upsert in the form portal |
+| `POST /api/webhooks/hubspot` | HubSpot | signature v3 with a 5-minute window, before parsing | `crm_event`, queue jobs, a PII purge |
+| `POST /api/sim/approvals` | the Sim workflow | shared secret header, before the body is read. **Gap: 500, not 503, when unset** | `approval` (pending only) |
+| `POST /api/console/approvals/{id}` | admin | passcode in the body. **Gap: no limit on guesses; 500 when unset** | the decision on one `approval` row |
+| `POST /api/console/corrections/{id}` | admin | passcode in the body. **Gap: as above** | the decision on one `correction_batch` |
+| `GET /api/hubspot/oauth/start` | **Gap: anyone** | none | a state cookie |
+| `GET /api/hubspot/oauth/callback` | HubSpot's redirect | `state` equals the cookie. **Gap: the caller can choose both, so any portal can store a token** (needs a valid HubSpot code) | `oauth_token` |
+| `POST`, `GET /api/spikes/queue` | **Gap: anyone when `SPIKE_ROUTES=1`** | env flag only | `heartbeat`, a queue job; reads a job's output |
+| `GET /api/health` | anyone | none | nothing |
+| `GET /go/{mode}` | anyone | fixed relative redirect | nothing |
+| `GET /scenarios/pixel-stub` | anyone | none | nothing |
+| `/`, `/sites/**`, `/scenarios/**`, `/case-studies/agent` | anyone | public pages, no database reads | nothing (their scripts call `/api/collect` and `/api/lead`) |
+| `/console/approvals` | **Gap: anyone** | none, though it shows proposals quoting a lead's words and approvers' names | nothing (its form posts to the API above) |
+| `/console/dlq`, `/console/deliveries/{id}`, `/console/corrections` | admin | `proxy.ts` Basic auth and `requireAdmin()` on the page; 503 when unset | nothing |
+
+There are no server actions (`"use server"` appears nowhere). `apps/web/proxy.ts` only guards console pages.
+
+### Command line (an operator's machine, holding `.env`)
+
+Whoever can run these already holds the database URL, so the operating-system account is the control.
+
+| Entry point | What it can write |
+| --- | --- |
+| `pnpm --filter @repo/worker start`, `start:conversions` | queue jobs, ledger, agent runs; HubSpot, Sim, ad platforms when configured |
+| `pnpm ops sweep \| queues \| replay \| redeliver \| backfill \| corrections` | queues, ledger, correction batches |
+| `pnpm scenario sales` | HubSpot deals in the demo account |
+| `pnpm hs:setup \| hs:seed \| hs:ping \| hs:replay` | HubSpot test accounts; `hs:replay` posts a signed fixture to the webhook |
+| `pnpm eval …` | eval tables, recordings |
+| `pnpm db:deploy`, `db:migrate`, `@repo/queue migrate` and `reset-local` | schema; `reset-local` empties local queues |
+
+### GitHub Actions
+
+| Workflow | Trigger | Secrets | What it can write |
+| --- | --- | --- | --- |
+| `ci.yml` | pull request, push to `main` | the default token, read only | nothing outside its own job |
+| `evals-replay.yml` | pull request, push to `main` | none | nothing |
+| `migrate.yml` | push to `main` (paths), manual | `production`: `DIRECT_URL` | production schema |
+| `sweeper.yml` | schedule, manual | `production`: database, HubSpot, ad platform, heartbeat | production queues and ledger. Its logs are as visible as the repository |
