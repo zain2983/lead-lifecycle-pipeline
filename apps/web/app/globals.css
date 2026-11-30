@@ -90,3 +90,76 @@ main.console {
   flex-direction: column;
   font-size: 0.85rem;
 }
+
+/* Case studies: readable on a phone; wide tables scroll inside their own box. */
+main.case {
+  padding-block: 2rem;
+  overflow-wrap: break-word;
+}
+
+.case a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
+.case .scroll {
+  overflow-x: auto;
+}
+
+.case table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.case caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 0.3rem;
+}
+
+.case th,
+.case td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.35rem 0.6rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.case tbody th {
+  font-weight: 400;
+}
+
+/* The workflow diagram: one box per block, joined top to bottom. */
+.case .flow {
+  list-style: none;
+  padding: 0;
+}
+
+.case .flow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.case .flow li + li::before {
+  content: "\2193";
+  position: absolute;
+  top: -1.55rem;
+  left: 0.9rem;
+}
+
+.case .flow strong {
+  color: var(--fg);
+}
+
+.case .flow em {
+  border-top: 1px dashed var(--rule);
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  font-size: 0.9rem;
+}
