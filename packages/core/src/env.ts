@@ -65,6 +65,12 @@ const hubspotOAuth = hubspotTokenRefresh.extend({
   HUBSPOT_KNOWN_PORTAL_IDS: knownPortalIds,
 });
 
+/** An optional value: an empty line in `.env` counts as unset. */
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => value?.trim() || undefined);
+
 export const envGroups = {
   /** Runtime connection (Vercel, local worker): the transaction pooler in production. */
   database: z.object({
@@ -135,6 +141,47 @@ export const envGroups = {
       .string()
       .optional()
       .transform((value) => value === "1"),
+  }),
+  /**
+   * Conversion delivery to Meta (local worker, Actions). All optional: a destination with a value missing
+   * isn't configured, and its events wait. A demo-only dataset, never a real pixel.
+   */
+  metaCapi: z.object({
+    META_DATASET_ID: optional,
+    META_CAPI_TOKEN: optional,
+    META_TEST_EVENT_CODE: optional,
+    /** Override only to point at a local fake. */
+    META_GRAPH_BASE_URL: optional,
+  }),
+  /** Conversion delivery to Google (local worker, Actions). Same rule as `metaCapi`. */
+  googleDataManager: z.object({
+    GADS_MANAGER_ID: optional,
+    GADS_CLIENT_ID: optional,
+    /** `name:id` pairs, comma-separated: each conversion action's name and its ID. */
+    GADS_CONVERSION_ACTION_IDS: optional,
+    GOOGLE_OAUTH_CLIENT_ID: optional,
+    GOOGLE_OAUTH_CLIENT_SECRET: optional,
+    GOOGLE_OAUTH_REFRESH_TOKEN: optional,
+    /** Overrides only to point at a local fake. */
+    GOOGLE_OAUTH_TOKEN_URL: optional,
+    GADS_API_BASE_URL: optional,
+  }),
+  /** What HubSpot's webhooks need for the conversion mapping (docs/signal-design.md, section 6). */
+  conversionMapping: z.object({
+    /** `portalId:sourceId` pairs: the sales simulator's own service key. */
+    HUBSPOT_SALES_SIM_SOURCE_IDS: optional,
+    /** `portalId:sourceId` pairs of keys that sync or seed. None may also be a simulator key. */
+    HUBSPOT_INTEGRATION_SOURCE_IDS: optional,
+    /** `portalId:stageId` pairs: each account's custom "Meeting showed" deal stage. */
+    HUBSPOT_SHOWED_STAGE_IDS: optional,
+  }),
+  /**
+   * The sales simulator (`pnpm scenario sales`). Its own key where one exists; otherwise it writes with
+   * the demo key, and those writes never count as sales outcomes.
+   */
+  salesSimulator: z.object({
+    HUBSPOT_SERVICE_KEY_DEMO: z.string().min(1),
+    HUBSPOT_SALES_SIM_KEY_DEMO: optional,
   }),
 } as const;
 

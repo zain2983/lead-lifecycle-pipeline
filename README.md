@@ -277,6 +277,19 @@ erDiagram
     DateTime createdAt
     DateTime updatedAt
   }
+  DeliveryCheck {
+    BigInt id PK
+    String conversionEventId FK
+    AdDestination destination
+    String platformRequestId
+    Int checkNumber
+    Int httpStatus "nullable"
+    String requestStatus "nullable"
+    DeliveryState state
+    Json response "nullable"
+    DateTime checkedAt
+    DateTime createdAt
+  }
   CorrectionBatch {
     String id PK
     AdDestination destination
@@ -342,6 +355,7 @@ erDiagram
   CrmEvent |o--o{ ConversionEvent : "crmEventId"
   ConversionEvent ||--o{ DeliveryAttempt : "conversionEventId"
   ConversionEvent ||--o{ DeliveryStatus : "conversionEventId"
+  ConversionEvent ||--o{ DeliveryCheck : "conversionEventId"
   CorrectionBatch ||--o{ CorrectionItem : "batchId"
   ConversionEvent ||--o{ CorrectionItem : "conversionEventId"
   ReconciliationRun ||--o{ ReconciliationRow : "runId"
@@ -360,7 +374,7 @@ Enums:
 - `IdentifierType`: `email` · `phone`
 - `ConversionAction`: `lead` · `call` · `mql` · `qualified_call` · `sql_accepted` · `verified` · `showed` · `closed_won` · `admit`
 - `ConversionTier`: `primary` · `secondary`
-- `ConversionRecorder`: `website` · `call_tracking` · `agent_approved` · `person` · `simulated_sales`
+- `ConversionRecorder`: `website` · `call_tracking` · `agent_approved` · `person` · `simulated_sales` · `simulated_triage`
 - `DeliveryState`: `accepted` · `partial` · `rejected` · `not_sent_policy` · `duplicate` · `pending` · `unknown`
 - `DeliveryMode`: `validate_only` · `test_event` · `ingest`
 - `CorrectionPath`: `data_manager` · `ui_file` · `not_correctable`

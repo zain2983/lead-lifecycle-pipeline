@@ -1,4 +1,4 @@
-export type { Job, PgBoss } from "pg-boss";
+export type { Job, JobInsert, PgBoss } from "pg-boss";
 export { type BossMode, type CreateBossOptions, createBoss, MODE_OPTIONS, poolDb } from "./boss.ts";
 export {
   type BlockedKey,
@@ -59,6 +59,8 @@ export { assertLocalDatabase, resetLocalQueues } from "./reset.ts";
 export {
   CONTACT_OBJECT_TYPE_ID,
   CONVERSION_TRIGGERS,
+  type ConversionCrmJobData,
+  conversionJobKey,
   OWN_CHANGE_SOURCES,
   type RoutableCrmEvent,
   type RoutingDecision,

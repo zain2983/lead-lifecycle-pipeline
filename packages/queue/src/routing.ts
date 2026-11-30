@@ -1,15 +1,16 @@
-import { CONVERSION_QUEUES, TRIAGE_QUEUE } from "./queues.ts";
+import { CONVERSION_QUEUES, contactKey, TRIAGE_QUEUE } from "./queues.ts";
 
 /**
- * Where one stored HubSpot webhook event goes (PLAN Phase 4.1). The webhook intake calls only
- * `routeCrmEvent`.
+ * Where one stored HubSpot webhook event goes (PLAN Phases 4.1 and 10.1). The webhook intake calls only
+ * `routeCrmEvent`. Which platform an event is finally sent to is a later decision, made by the worker
+ * with the lead's facts (`routeToDestination` in @repo/core).
  *
  * - A contact's `object.creation` → `triage`, whatever made the contact (a person, an import, our seed).
- * - A stage or disposition change → logged with the conversion queues it would use. **Part B enqueues
- *   nothing to `conversion-*`**: nothing consumes those queues until Phase 10.
+ * - A stage or disposition change → both conversion queues, whoever made it (the sales simulator writes
+ *   through the API too).
  * - **Loop guard:** a property change never goes to `triage`, so the HubSpot write an approval makes can't
- *   start another triage run. Changes made by our own integration are marked `ownChange`. The guard is
- *   about property changes only, never about `object.creation`.
+ *   start another triage run. Changes made by an integration are marked `ownChange`. The guard is about
+ *   property changes only, never about `object.creation`.
  * - Everything else → logged. `contact.privacyDeletion` is handled by the intake itself (a DB-only purge in
  *   the same transaction), not by a queue.
  */
@@ -54,14 +55,34 @@ export interface TriageJobData {
   occurredAt: string;
 }
 
+/**
+ * The payload of a `conversion-*` job made by the intake. A deal event carries only the deal's ID: the
+ * worker resolves the contact. `contactId` is set for contact events (a privacy purge matches on it).
+ */
+export interface ConversionCrmJobData {
+  kind: "crm_change";
+  crmEventId: string;
+  dedupeKey: string;
+  portalId: string;
+  objectType: "contact" | "deal";
+  objectId: string;
+  contactId?: string;
+  occurredAt: string;
+}
+
 export type RoutingDecision =
   | { action: "enqueue"; queue: typeof TRIAGE_QUEUE; reason: string }
   | {
+      action: "enqueue_conversion";
+      queues: typeof CONVERSION_QUEUES;
+      objectType: "contact" | "deal";
+      reason: string;
+      /** A property change our own integration may have made. It never goes back to triage. */
+      ownChange?: true;
+    }
+  | {
       action: "log_only";
       reason: string;
-      /** The queues this event would go to once something consumes them. */
-      wouldEnqueue?: readonly string[];
-      /** A property change our own integration may have made. */
       ownChange?: true;
     };
 
@@ -89,13 +110,28 @@ export function routeCrmEvent(event: RoutableCrmEvent): RoutingDecision {
   }
   const own = (OWN_CHANGE_SOURCES as readonly string[]).includes(event.changeSource ?? "");
   const guard = own ? "; changed by an integration, possibly ours: never back to triage" : "";
-  const isTrigger = CONVERSION_TRIGGERS[subscriptionType]?.includes(propertyName ?? "") ?? false;
+  const ownChange = own ? { ownChange: true as const } : {};
+  if (CONVERSION_TRIGGERS[subscriptionType]?.includes(propertyName ?? "")) {
+    return {
+      action: "enqueue_conversion",
+      queues: CONVERSION_QUEUES,
+      objectType: subscriptionType === "deal.propertyChange" ? "deal" : "contact",
+      reason: `${what}: stage or disposition change${guard}`,
+      ...ownChange,
+    };
+  }
   return {
     action: "log_only",
-    reason: isTrigger
-      ? `${what}: stage or disposition change; nothing consumes the conversion queues before Phase 10${guard}`
-      : `${what}: not a stage or disposition change${guard}`,
-    ...(isTrigger ? { wouldEnqueue: CONVERSION_QUEUES } : {}),
-    ...(own ? { ownChange: true as const } : {}),
+    reason: `${what}: not a stage or disposition change${guard}`,
+    ...ownChange,
   };
+}
+
+/** The FIFO key of a conversion job: per contact, or per deal where the event names only the deal. */
+export function conversionJobKey(
+  portalId: number | bigint | string,
+  objectType: "contact" | "deal",
+  objectId: number | bigint | string,
+): string {
+  return objectType === "contact" ? contactKey(portalId, objectId) : `${portalId}:deal:${objectId}`;
 }

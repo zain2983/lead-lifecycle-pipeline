@@ -1,0 +1,97 @@
+import type { Env } from "@repo/core";
+import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-datamanager";
+import { createMetaClient } from "@repo/dest-meta-capi";
+import type { GoogleDelivery, MetaDelivery, PortalMapping } from "./deps.ts";
+
+/** `portalId:value,…` → portal → values. Throws on anything else. */
+export function parsePortalPairs(name: string, raw: string | undefined): Map<string, string[]> {
+  const pairs = new Map<string, string[]>();
+  for (const part of (raw ?? "").split(",")) {
+    const text = part.trim();
+    if (!text) continue;
+    const match = /^([1-9]\d*):([\w-]+)$/.exec(text);
+    if (!match) throw new Error(`${name}: expected portalId:value pairs, got "${text}"`);
+    const [, portal = "", value = ""] = match;
+    pairs.set(portal, [...(pairs.get(portal) ?? []), value]);
+  }
+  return pairs;
+}
+
+/**
+ * The per-portal mapping settings. Refuses to start if a sales-simulator `sourceId` is also one used for
+ * syncing or seeding: that key's writes would then count as a person's sales outcome.
+ */
+export function portalMappingFromEnv(
+  env: Env<"conversionMapping">,
+): (portalId: bigint) => PortalMapping {
+  const simulator = parsePortalPairs(
+    "HUBSPOT_SALES_SIM_SOURCE_IDS",
+    env.HUBSPOT_SALES_SIM_SOURCE_IDS,
+  );
+  const integration = parsePortalPairs(
+    "HUBSPOT_INTEGRATION_SOURCE_IDS",
+    env.HUBSPOT_INTEGRATION_SOURCE_IDS,
+  );
+  const stages = parsePortalPairs("HUBSPOT_SHOWED_STAGE_IDS", env.HUBSPOT_SHOWED_STAGE_IDS);
+  for (const [portal, ids] of simulator) {
+    const shared = ids.filter((id) => integration.get(portal)?.includes(id));
+    if (shared.length > 0) {
+      throw new Error(
+        `portal ${portal}: sourceId ${shared.join(", ")} is listed both as the sales simulator's and ` +
+          "as a sync or seed key. The simulator needs its own service key (docs/signal-design.md).",
+      );
+    }
+  }
+  return (portalId) => ({
+    salesSimulatorSourceIds: simulator.get(portalId.toString()) ?? [],
+    showedStageId: stages.get(portalId.toString())?.[0] ?? null,
+  });
+}
+
+/** Null when any credential is missing: the destination isn't configured. */
+export function metaFromEnv(env: Env<"metaCapi">): MetaDelivery | undefined {
+  const { META_DATASET_ID: datasetId, META_CAPI_TOKEN: accessToken } = env;
+  const testEventCode = env.META_TEST_EVENT_CODE;
+  if (!datasetId || !accessToken || !testEventCode) return undefined;
+  return {
+    client: createMetaClient({
+      datasetId,
+      accessToken,
+      testEventCode,
+      baseUrl: env.META_GRAPH_BASE_URL,
+    }),
+  };
+}
+
+export function googleFromEnv(env: Env<"googleDataManager">): GoogleDelivery | undefined {
+  const {
+    GADS_MANAGER_ID: loginAccountId,
+    GADS_CLIENT_ID: operatingAccountId,
+    GADS_CONVERSION_ACTION_IDS: actions,
+    GOOGLE_OAUTH_CLIENT_ID: clientId,
+    GOOGLE_OAUTH_CLIENT_SECRET: clientSecret,
+    GOOGLE_OAUTH_REFRESH_TOKEN: refreshToken,
+  } = env;
+  if (!loginAccountId || !operatingAccountId || !actions) return undefined;
+  if (!clientId || !clientSecret || !refreshToken) return undefined;
+  const conversionActionIds = new Map<string, string>();
+  for (const part of actions.split(",")) {
+    const match = /^\s*(\w+):(\d+)\s*$/.exec(part);
+    if (!match) throw new Error("GADS_CONVERSION_ACTION_IDS: expected name:id pairs");
+    conversionActionIds.set(match[1] as string, match[2] as string);
+  }
+  return {
+    loginAccountId,
+    operatingAccountId,
+    conversionActionIds,
+    client: createDataManagerClient({
+      baseUrl: env.GADS_API_BASE_URL,
+      tokens: refreshTokenSource({
+        clientId,
+        clientSecret,
+        refreshToken,
+        tokenUrl: env.GOOGLE_OAUTH_TOKEN_URL,
+      }),
+    }),
+  };
+}

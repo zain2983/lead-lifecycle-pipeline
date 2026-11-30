@@ -179,6 +179,8 @@ enum ConversionRecorder {
   agent_approved
   person
   simulated_sales
+  /// The demo's `--simulate-triage` label, used where no agent runs. Never primary.
+  simulated_triage
 
   @@map("conversion_recorder")
 }
@@ -618,6 +620,7 @@ model ConversionEvent {
   crmEvent         CrmEvent?         @relation(fields: [crmEventId], references: [id], onDelete: SetNull)
   deliveryAttempts DeliveryAttempt[]
   deliveryStatuses DeliveryStatus[]
+  deliveryChecks   DeliveryCheck[]
   correctionItems  CorrectionItem[]
 
   @@unique([leadId, action, occurrenceKey])
@@ -674,6 +677,30 @@ model DeliveryStatus {
   @@id([conversionEventId, destination])
   @@index([state, destination])
   @@map("delivery_status")
+}
+
+/// Append-only: every answer to a status question about a request a platform accepted for processing
+/// (Google's `requestStatus:retrieve`), as it came back.
+model DeliveryCheck {
+  id                BigInt        @id @default(autoincrement())
+  conversionEventId String        @map("conversion_event_id") @db.Uuid
+  destination       AdDestination
+  platformRequestId String        @map("platform_request_id")
+  checkNumber       Int           @map("check_number")
+  httpStatus        Int?          @map("http_status")
+  /// The platform's own status word (`SUCCESS`, `PROCESSING`, …). Null when the answer held none.
+  requestStatus     String?       @map("request_status")
+  /// Our delivery state after this answer.
+  state             DeliveryState
+  response          Json?
+  checkedAt         DateTime      @map("checked_at") @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversionEvent ConversionEvent @relation(fields: [conversionEventId], references: [id], onDelete: Restrict)
+
+  @@index([conversionEventId, destination, checkedAt])
+  @@index([platformRequestId])
+  @@map("delivery_check")
 }
 
 // --- Corrections (Phase 8; used by Phase 12) ----------------------------------------------------------

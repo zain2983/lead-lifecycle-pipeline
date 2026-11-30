@@ -1,0 +1,22 @@
+# Never in an image: secrets, local state and build output.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+infra/sim/.cli
+sim/*/.sim
+sim/*/tsconfig.full.json
+.vercel
+.git
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/.DS_Store
+packages/db/src/generated
+test-results
+playwright-report
+blob-report

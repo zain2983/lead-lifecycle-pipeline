@@ -50,7 +50,25 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
+      # The conversion queues are worked only when the HubSpot app's three secrets are set; each ad
+      # platform only when all its own are. Anything unset leaves its jobs waiting (see .env.example).
       - name: Sweep
+        env:
+          HUBSPOT_CLIENT_ID: ${{ secrets.HUBSPOT_CLIENT_ID }}
+          HUBSPOT_CLIENT_SECRET: ${{ secrets.HUBSPOT_CLIENT_SECRET }}
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+          HUBSPOT_SALES_SIM_SOURCE_IDS: ${{ vars.HUBSPOT_SALES_SIM_SOURCE_IDS }}
+          HUBSPOT_INTEGRATION_SOURCE_IDS: ${{ vars.HUBSPOT_INTEGRATION_SOURCE_IDS }}
+          HUBSPOT_SHOWED_STAGE_IDS: ${{ vars.HUBSPOT_SHOWED_STAGE_IDS }}
+          META_DATASET_ID: ${{ secrets.META_DATASET_ID }}
+          META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+          META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
+          GADS_MANAGER_ID: ${{ secrets.GADS_MANAGER_ID }}
+          GADS_CLIENT_ID: ${{ secrets.GADS_CLIENT_ID }}
+          GADS_CONVERSION_ACTION_IDS: ${{ secrets.GADS_CONVERSION_ACTION_IDS }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
         run: pnpm ops sweep --once --budget 240
       # The daily steps run even when the sweep failed (the accounts must not expire), but the heartbeat
       # only after everything before it succeeded, so a failure shows up in Better Stack.
