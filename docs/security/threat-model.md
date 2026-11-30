@@ -116,3 +116,11 @@ anyone; it now needs the passcode like the other console pages.
 
 Tests: `packages/core/test/redact.test.ts`, `log-helper.test.ts`; `apps/web/test/pii-logs.test.ts` (runs the main
 paths with synthetic personal data and reads everything written to the console), `public-pages.test.ts`.
+
+## Secrets
+
+Secrets come from the environment only. `pnpm secrets:check` runs in CI and fails when a tracked file holds a
+HubSpot key, a Google API key or OAuth secret, a Meta or Sim token, a private key, or a Postgres URL with a
+password for a host that isn't local or reserved; or when an `.env*` file (other than `.env.example`), `*.pem` or
+`*.key` file is tracked. A line marked `secrets-check: fake` is skipped: five such lines in the TLS tests. It
+reads the current files, not git history, and knows only these shapes. Tests: `packages/core/test/secret-scan.test.ts`.

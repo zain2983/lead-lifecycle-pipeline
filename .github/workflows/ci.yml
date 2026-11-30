@@ -38,6 +38,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Fails on a credential in a tracked file (docs/security/threat-model.md, "Secrets").
+      - run: pnpm secrets:check
       - run: pnpm db:generate
       - run: pnpm lint
       - run: pnpm typecheck
