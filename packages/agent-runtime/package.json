@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Client for Sim's v2 API: execute, run status, paused runs, resume, cancel, logs",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./store": "./src/store.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
@@ -14,6 +15,8 @@
   },
   "dependencies": {
     "@repo/core": "workspace:*",
+    "@repo/crm-hubspot": "workspace:*",
+    "@repo/db": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

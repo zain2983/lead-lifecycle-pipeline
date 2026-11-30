@@ -17,7 +17,7 @@
     },
     "test": {
       "dependsOn": ["^generate", "generate"],
-      "env": ["TEST_*"]
+      "env": ["TEST_*", "SIM_LIVE_TESTS"]
     },
     "dev": {
       "dependsOn": ["^generate"],

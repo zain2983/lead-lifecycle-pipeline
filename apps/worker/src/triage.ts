@@ -11,19 +11,21 @@ import {
 } from "@repo/crm-hubspot";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import type { Job, JobHandler, TriageJobData } from "@repo/queue";
+import { type ProposeDeps, type ProposeOutcome, startProposalRun } from "./propose.ts";
 
 /**
- * The `triage` queue's handler, as far as Phase 3 goes: make sure the contact has a `hubspot_direct`
- * Lead (read the contact through the portal's OAuth install, then upsert). Phase 5 continues from the
- * returned Lead into the Sim run. Only the local worker consumes `triage` (sweepOnce refuses it).
+ * The `triage` queue's handler: make sure the contact has a `hubspot_direct` Lead (read the contact through
+ * the portal's OAuth install, then upsert), then start the Sim `propose` run for it (propose.ts). Only the
+ * local worker consumes `triage` (sweepOnce refuses it).
  *
- * This step lives here and not in the webhook, because the webhook payload has no email and the
- * receiver must not call HubSpot inline (a change to PLAN 3.3).
+ * The Lead step lives here and not in the webhook, because the webhook payload has no email and the receiver
+ * must not call HubSpot inline (a change to PLAN 3.3).
  *
- * A HubSpot error or a token refresh with no answer throws: the job fails, pg-boss retries it per the
- * queue's policy and dead-letters it when the retries run out. A skip is a completed job with its reason as
- * the output. A portal with no install is a skip too (`no_install`), because a retry can't fix it
- * (docs/adr/0002). A skipped job isn't replayable: after installing, the contact needs a new event.
+ * A HubSpot or Sim error, or a call with no answer, throws: the job fails, pg-boss retries it per the queue's
+ * policy and dead-letters it when the retries run out. A skip is a completed job with its reason as the
+ * output. A portal with no install is a skip too (`no_install`), because a retry can't fix it (docs/adr/0002).
+ * A skipped job isn't replayable: after installing, the contact needs a new event. The job never waits for the
+ * run or for the person who approves it.
  */
 
 export interface TriageDeps {
@@ -32,6 +34,8 @@ export interface TriageDeps {
   transaction?: LeadUpsertDeps["transaction"];
   /** A HubSpot client acting for one portal. */
   clientFor: (portalId: bigint) => HubSpotClient;
+  /** Where proposal runs go. Absent (offline checks of the Lead step): no run is started. */
+  sim?: Pick<ProposeDeps, "sim" | "workflowId" | "version" | "portalId">;
   log?: (event: Record<string, unknown>) => void;
 }
 
@@ -41,6 +45,7 @@ export function parseTriageJob(data: unknown): {
   crmEventId: bigint;
   portalId: bigint;
   contactId: bigint;
+  dedupeKey: string;
 } {
   const job = (data ?? {}) as Partial<Record<keyof TriageJobData, unknown>>;
   const id = (name: keyof TriageJobData) => {
@@ -50,10 +55,19 @@ export function parseTriageJob(data: unknown): {
     }
     return BigInt(value);
   };
-  return { crmEventId: id("crmEventId"), portalId: id("portalId"), contactId: id("contactId") };
+  if (typeof job.dedupeKey !== "string" || job.dedupeKey === "") {
+    throw new TypeError("triage job: dedupeKey must be a non-empty string");
+  }
+  return {
+    crmEventId: id("crmEventId"),
+    portalId: id("portalId"),
+    contactId: id("contactId"),
+    dedupeKey: job.dedupeKey,
+  };
 }
 
-export type TriageOutcome = LeadUpsertOutcome | { outcome: "skipped"; reason: "no_install" };
+export type TriageOutcome = (LeadUpsertOutcome | { outcome: "skipped"; reason: "no_install" }) &
+  Partial<ProposeOutcome>;
 
 export function createTriageHandler(deps: TriageDeps): JobHandler {
   const log = deps.log ?? defaultLog;
@@ -73,6 +87,13 @@ export function createTriageHandler(deps: TriageDeps): JobHandler {
     } catch (error) {
       if (!(error instanceof HubSpotNotInstalledError)) throw error;
       result = { outcome: "skipped", reason: "no_install" };
+    }
+    if (deps.sim && result.outcome !== "skipped") {
+      const proposal = await startProposalRun(
+        { prisma: deps.prisma, transaction: deps.transaction, ...deps.sim },
+        { ...input, crmEventKey: input.dedupeKey, leadId: result.leadId },
+      );
+      result = { ...result, ...proposal } as TriageOutcome;
     }
     log({
       msg: "triage lead upsert",

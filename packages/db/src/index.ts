@@ -5,12 +5,14 @@ export {
   type PgPoolOptions,
   type PrismaClient,
 } from "./client.ts";
-export type {
-  AttributionSession,
-  ConversionEvent,
-  Lead,
-  Site,
+export {
+  type AgentRun,
+  type Approval,
+  type AttributionSession,
+  type ConversionEvent,
+  type Lead,
+  Prisma,
+  type Site,
 } from "./generated/prisma/client.ts";
-export { Prisma } from "./generated/prisma/client.ts";
 export { CONNECT_RETRY_DELAYS_MS, isTransientConnectError } from "./retry-pool.ts";
 export { type PgConnectionConfig, pgConnectionConfig, TlsConfigError } from "./tls.ts";

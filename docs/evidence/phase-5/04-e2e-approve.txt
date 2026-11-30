@@ -1,0 +1,122 @@
+== hs project upload (dev app, webhooks pointed at a Cloudflare quick tunnel): build #2 succeeded and deployed
+
+== node create-lead.mjs (demo test account, service key)
+{"at":"2026-11-28T20:50:40.533Z","status":201,"id":"609146473202","createdAt":"2026-11-28T20:50:40.154Z"}
+
+== web log
+{"msg":"hubspot event routed","crmEventId":"673","portalId":"248175909","objectId":"609146473202","subscriptionType":"contact.propertyChange","propertyName":"lifecyclestage","attemptNumber":2,"decision":"log_only","reason":"contact.propertyChange (lifecyclestage): stage or disposition change; nothing consumes the conversion queues before Phase 10; changed by an integration, possibly ours: never back to triage","wouldEnqueue":["conversion-google","conversion-meta"],"ownChange":true}
+{"msg":"hubspot event routed","crmEventId":"674","portalId":"248175909","objectId":"609146473202","subscriptionType":"object.creation","attemptNumber":2,"decision":"enqueue","reason":"contact created","queue":"triage","jobId":"a4ba82ba-7c03-5c61-883e-059bf319c4ed","jobCreated":true}
+{"msg":"approval notification","runId":"triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5","outcome":"created","approvalId":"25d65e45-15f2-445f-8107-93de0c1ddf52"}
+{"msg":"approval decision","approvalId":"25d65e45-15f2-445f-8107-93de0c1ddf52","result":"wrong_passcode"}
+{"msg":"approval decision","approvalId":"25d65e45-15f2-445f-8107-93de0c1ddf52","result":"decided"}
+{"msg":"approval decision","approvalId":"25d65e45-15f2-445f-8107-93de0c1ddf52","result":"already_decided"}
+{"msg":"approval decision","approvalId":"25d65e45-15f2-445f-8107-93de0c1ddf52","result":"already_decided"}
+{"msg":"hubspot event routed","crmEventId":"675","portalId":"248175909","objectId":"609146473202","subscriptionType":"contact.propertyChange","propertyName":"triage_disposition","attemptNumber":0,"decision":"log_only","reason":"contact.propertyChange (triage_disposition): stage or disposition change; nothing consumes the conversion queues before Phase 10; changed by an integration, possibly ours: never back to triage","wouldEnqueue":["conversion-google","conversion-meta"],"ownChange":true}
+{"msg":"hubspot event routed","crmEventId":"676","portalId":"248175909","objectId":"609146473202","subscriptionType":"contact.propertyChange","propertyName":"lifecyclestage","attemptNumber":0,"decision":"log_only","reason":"contact.propertyChange (lifecyclestage): stage or disposition change; nothing consumes the conversion queues before Phase 10; changed by an integration, possibly ours: never back to triage","wouldEnqueue":["conversion-google","conversion-meta"],"ownChange":true}
+{"msg":"hubspot event routed","crmEventId":"677","portalId":"248175909","objectId":"609146473202","subscriptionType":"contact.propertyChange","propertyName":"hs_lead_status","attemptNumber":0,"decision":"log_only","reason":"contact.propertyChange (hs_lead_status): stage or disposition change; nothing consumes the conversion queues before Phase 10; changed by an integration, possibly ours: never back to triage","wouldEnqueue":["conversion-google","conversion-meta"],"ownChange":true}
+
+== worker log
+{"at":"2026-11-28T20:50:01.332Z","msg":"worker ready","consuming":["triage"],"noHandlerYet":["conversion-google","conversion-meta","hubspot-upsert"],"created":[],"updated":[],"listening":true}
+{"msg":"hubspot token refreshed","portalId":"248175909","expiresInSeconds":1800,"refreshTokenRotated":false}
+{"at":"2026-11-28T20:50:51.617Z","msg":"triage lead upsert","jobId":"a4ba82ba-7c03-5c61-883e-059bf319c4ed","crmEventId":"674","portalId":"248175909","contactId":"609146473202","outcome":"created","leadId":"1dceb276-a3a9-4b8f-8927-4335d4d0cc8d","propose":"started","agentRunId":"00e9800c-537f-4ffc-96a9-579401dc8b86","runId":"triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5","ms":1347}
+{"at":"2026-11-28T20:51:16.989Z","msg":"approval resumed","approvalId":"25d65e45-15f2-445f-8107-93de0c1ddf52","runId":"triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5","resumeRunId":"0eb79852-297b-4d01-8bee-6984d36dfb3e","decision":"approved"}
+{"at":"2026-11-28T20:51:22.292Z","msg":"agent run finished","runId":"triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5","resumeRunId":"0eb79852-297b-4d01-8bee-6984d36dfb3e","status":"completed","outcome":"written"}
+
+== node contact-history.mjs 609146473202 (before the approval)
+200 read at 2026-11-28T20:51:05.361Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-11-28T20:50:40.154Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+
+== GET /console/approvals (page text, pending)
+ApprovalsApprovals
+Each proposal below paused a triage run. Nothing is written to the CRM unless a person approves it here. All data is synthetic.
+Pending (1)
+Contact 609146473202
+Run triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5 · workflow version 1 · waiting since 2026-11-28T20:50:54.032Z
+qualified · confidence 0.95 · route sales · owner sales_queue
+The lead represents a business buyer requesting a demo and quote with an approved budget and immediate timeline.
+Changes if approved
+Property | Now | Proposed | 
+triage_disposition | (empty) | qualified | 
+triage_confidence | (empty) | 0.95 | 
+hs_lead_status | (empty) | OPEN | 
+lifecyclestage | lead | marketingqualifiedlead | 
+Evidence
+Field | Value | Words from the lead | 
+job_title | Controller | Controller | 
+company_name | Indus Ledger Works | Indus Ledger Works | 
+intent | demo and quote | We would like a demo this week and a quote for 40 seats | 
+budget | over 10k | Budget is approved at over 10k | 
+timeline | this month | plan to start this month | 
+location | Karachi, Pakistan | Karachi | 
+Checks: schema_valid passed, confidence_above_threshold passed, no_protected_overwrite passed, not_opted_out passed, no_backward_lifecycle passed, no_health_words passed
+Your name
+Comment
+Admin passcode
+Approve
+Reject
+Decided
+Contact | Decision | By | Run result | Proposal run ID | Resume run ID | 
+Recent runs
+Started | Version | Status | Outcome | Disposition | Proposal run ID | 
+2026-11-28T20:50:51.452Z | 1 | paused | — | qualified | triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5 | 
+
+== node approve.mjs <approvalId>
+POST /api/console/approvals/25d65e45-15f2-445f-8107-93de0c1ddf52
+2026-11-28T20:51:12.511Z wrong passcode, approve -> 401 {"result":"wrong_passcode"}
+2026-11-28T20:51:12.533Z approve -> 200 {"result":"decided"}
+2026-11-28T20:51:12.543Z approve again -> 409 {"result":"already_decided"}
+2026-11-28T20:51:12.550Z reject afterwards -> 409 {"result":"already_decided"}
+
+== node contact-history.mjs 609146473202
+== after the write
+200 read at 2026-11-28T20:51:58.006Z
+triage_disposition = "qualified" history: [{"value":"qualified","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+triage_confidence = "0.95" history: [{"value":"0.95","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+hs_lead_status = "OPEN" history: [{"value":"OPEN","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+lifecyclestage = "marketingqualifiedlead" history: [{"value":"marketingqualifiedlead","at":"2026-11-28T20:51:18.231Z","sourceType":"INTEGRATION","sourceId":"64126410"},{"value":"lead","at":"2026-11-28T20:50:40.154Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+
+== database
+ id  |   subscription_type    |   property_name    |     property_value     | change_source | source_id | attempt_number | occurred_utc 
+-----+------------------------+--------------------+------------------------+---------------+-----------+----------------+--------------
+ 673 | contact.propertyChange | lifecyclestage     | lead                   | INTEGRATION   | 64126410  |              2 | 20:50:40.154
+ 674 | object.creation        |                    |                        | INTEGRATION   | 64126410  |              2 | 20:50:40.154
+ 675 | contact.propertyChange | triage_disposition | qualified              | INTEGRATION   | 64126410  |              0 | 20:51:18.231
+ 676 | contact.propertyChange | lifecyclestage     | marketingqualifiedlead | INTEGRATION   | 64126410  |              0 | 20:51:18.231
+ 677 | contact.propertyChange | hs_lead_status     | OPEN                   | INTEGRATION   | 64126410  |              0 | 20:51:18.231
+(5 rows)
+
+  name  |   state   | count |                                    runs                                     
+--------+-----------+-------+-----------------------------------------------------------------------------
+ triage | completed |     1 | ["triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5"]
+(1 row)
+
+                             proposal_run_id                             |            resume_run_id             | workflow_version |  mode   |  status   | outcome |                                                                written                                                                 | proposed_disposition | confidence | cost_usd | latency_ms 
+-------------------------------------------------------------------------+--------------------------------------+------------------+---------+-----------+---------+----------------------------------------------------------------------------------------------------------------------------------------+----------------------+------------+----------+------------
+ triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5 | 0eb79852-297b-4d01-8bee-6984d36dfb3e |                1 | propose | completed | written | {"hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead", "triage_confidence": "0.95", "triage_disposition": "qualified"} | qualified            |       0.95 | 0.005614 |       1600
+(1 row)
+
+ decision |                    approver                     |         decided_at         |        resumed_at         
+----------+-------------------------------------------------+----------------------------+---------------------------
+ approved | evidence script (a person normally clicks this) | 2026-11-28 20:51:12.517+00 | 2026-11-28 20:51:16.98+00
+(1 row)
+
+ hubspot_contact_id |     source     | triage_disposition |       disposition_at       
+--------------------+----------------+--------------------+----------------------------
+       609146473202 | hubspot_direct | qualified          | 2026-11-28 20:51:22.289+00
+(1 row)
+
+
+== GET /console/approvals (page text, decided)
+ApprovalsApprovals
+Each proposal below paused a triage run. Nothing is written to the CRM unless a person approves it here. All data is synthetic.
+Pending (0)
+Nothing is waiting.
+Decided
+Contact | Decision | By | Run result | Proposal run ID | Resume run ID | 
+609146473202 | approved 2026-11-28T20:51:12.517Z | evidence script (a person normally clicks this) | written | triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5 | 0eb79852-297b-4d01-8bee-6984d36dfb3e | 
+Recent runs
+Started | Version | Status | Outcome | Disposition | Proposal run ID | 
+2026-11-28T20:50:51.452Z | 1 | completed | written | qualified | triage_a39e90181b83de768196a767a0a649deb0d909c2b7543d4babe52921e09650f5 | 
