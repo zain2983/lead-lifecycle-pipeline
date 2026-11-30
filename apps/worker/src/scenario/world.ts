@@ -21,7 +21,9 @@ import {
   CONVERSION_META_QUEUE,
   CONVERSION_QUEUES,
   conversionJobKey,
+  crmEventJobId,
   ensureQueues,
+  failureOutput,
   HUBSPOT_UPSERT_QUEUE,
   type Job,
   type PgBoss,
@@ -227,8 +229,8 @@ export async function startWorld(options: WorldOptions) {
             const output = await handlers[queue]?.(job as Job<unknown>);
             await boss.complete(queue, job.id, output as object);
           } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            await boss.fail(queue, job.id, { message });
+            // The same record of a failure the real worker leaves (queue/settle.ts).
+            await boss.fail(queue, job.id, failureOutput(error));
           }
         }
       }
@@ -323,7 +325,10 @@ export async function startWorld(options: WorldOptions) {
           ...(input.objectType === "contact" ? { contactId: input.objectId } : {}),
           occurredAt: occurredAt.toISOString(),
         },
-        { singletonKey: conversionJobKey(portalId, input.objectType, input.objectId) },
+        {
+          id: crmEventJobId(queue, event.dedupeKey),
+          singletonKey: conversionJobKey(portalId, input.objectType, input.objectId),
+        },
       );
     }
   }

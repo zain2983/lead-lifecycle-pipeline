@@ -1,3 +1,5 @@
+import type { ErrorClass } from "@repo/core";
+
 /**
  * The counting rules of the reconciliation (PLAN Phase 13.1): the hops, the conversion lag behind the
  * "immature" flag, and every gap reason in plain English with what to do about it. A change to a counting
@@ -15,6 +17,18 @@ export const HOPS = [
   "platform_status",
 ] as const;
 export type Hop = (typeof HOPS)[number];
+
+/** Correction item statuses (the `correction_item_status_known` CHECK), in plain words. */
+export const CORRECTION_STATUS_PLAIN: Record<string, string> = {
+  prepared: "waiting for a person to approve or send",
+  submitted: "sent or uploaded, no final answer yet",
+  applied: "the platform processed it",
+  rejected: "the platform refused it",
+  unknown: "sent, no answer: it may or may not have been applied",
+  not_correctable: "this platform can't correct it",
+  cannot_adjust_original_not_recorded: "nothing to adjust: the original was never recorded",
+  quarantined_outside_window: "too old to correct",
+};
 
 export type Bucket = "passed" | "excluded_by_policy" | "lost_or_pending";
 
@@ -136,7 +150,21 @@ export const REASONS: Record<string, ReasonInfo> = {
     "The event is dated before the click.",
     "Check the clocks of the CRM and the site.",
   ),
+  // Excluded by policy: corrections (Phase 12).
+  lead_retracted: info(
+    "The lead is being retracted as spam or a test, so nothing more is sent for it.",
+    NOTHING,
+  ),
   // Lost or pending.
+  reopened: info("Reopened after a fix and waiting to be sent again.", "Watch the next run."),
+  unknown_retry_refused: info(
+    "A send got no answer, and a later retry was refused: the platform may or may not have the first one.",
+    "Fix the cause, then: pnpm ops redeliver --states unknown.",
+  ),
+  unknown_retry_withheld: info(
+    "A send got no answer, and a rule now forbids sending it again.",
+    "Check the event in the platform before doing anything.",
+  ),
   too_recent: info("Too new to have an outcome yet.", "Wait; the next run counts it again."),
   contact_upsert_pending: info(
     "The contact is still waiting to be written to HubSpot.",
@@ -221,15 +249,28 @@ export const REASONS: Record<string, ReasonInfo> = {
   ),
 };
 
-/** `rejected:bad_data` → the text for `rejected`, with the class kept visible. */
+/** What each error class (core/errors.ts) asks a person to do. */
+export const ERROR_CLASS_INFO: Record<ErrorClass, ReasonInfo> = {
+  bad_data: info("The data itself was refused.", "Fix the record, then redeliver."),
+  config: info("The account or setup is wrong.", "Fix the setting, then redeliver."),
+  auth: info("The credential was refused.", "Renew the credential, then redeliver."),
+  rate_limited: info("Too many requests.", "Wait: the queue retries."),
+  transient: info("A passing fault.", "Wait: the queue retries."),
+  retry_later: info("The platform asked to come back much later.", "Wait."),
+  duplicate: info("The platform already has it.", "Nothing."),
+  unclassified: info("No rule matches the answer.", "A person reads the platform's answer."),
+};
+
+/** `rejected:config` → the text for `rejected`, then what the class means and asks for. */
 export function reasonInfo(code: string): ReasonInfo {
-  const [base = code] = code.split(":");
-  return (
+  const [base = code, detail = ""] = code.split(":");
+  const found =
     REASONS[code] ??
     REASONS[base] ??
     info(
       "A reason recorded by the pipeline that this report has no description for.",
       "Add it to the reason list.",
-    )
-  );
+    );
+  const errorClass = ERROR_CLASS_INFO[detail as ErrorClass];
+  return errorClass ? info(`${found.plain} ${errorClass.plain}`, errorClass.todo) : found;
 }

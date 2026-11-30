@@ -125,6 +125,28 @@ describe("where a delivery stops", () => {
       "sent lost_or_pending retrying:rate_limited",
     ],
     [
+      "a refused token, with nothing sent",
+      one({ state: "rejected", reason: "auth: invalid_grant" }),
+      "sent lost_or_pending rejected:auth",
+    ],
+    [
+      "an unanswered send whose retry was refused",
+      one({ state: "unknown", reason: "unknown; retry refused: config: x" }, [
+        { status: "unknown" },
+      ]),
+      "sent lost_or_pending unknown_retry_refused",
+    ],
+    [
+      "a reopened row",
+      one({ state: "pending", reason: "reopened: nope" }, [], { state: "created" }),
+      "conversion_events lost_or_pending reopened",
+    ],
+    [
+      "a lead being retracted",
+      one({ state: "not_sent_policy", reason: "lead_retracted", ruleVersion: "disposition-1" }),
+      "conversion_events excluded_by_policy lead_retracted",
+    ],
+    [
       "a state a later phase adds",
       one({ state: "held_for_review", reason: "x" }),
       "sent lost_or_pending unrecognised_state:held_for_review",

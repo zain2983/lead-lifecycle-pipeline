@@ -15,6 +15,8 @@ export { formatReport, type GapTotal, gapTotals, type HopTotal, hopTotals } from
 export {
   type Bucket,
   CONVERSION_LAG_DAYS,
+  CORRECTION_STATUS_PLAIN,
+  ERROR_CLASS_INFO,
   HOP_QUESTIONS,
   HOPS,
   type Hop,

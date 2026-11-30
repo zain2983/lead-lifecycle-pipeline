@@ -1,4 +1,4 @@
-import { AD_DESTINATIONS, type AdDestinationName, SIGNAL_VERSION } from "@repo/core";
+import { AD_DESTINATIONS, type AdDestinationName, ERROR_CLASSES, SIGNAL_VERSION } from "@repo/core";
 import { CLOSED_WON_STAGE } from "@repo/crm-hubspot";
 import { CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE } from "@repo/queue";
 import { dateInZone } from "./dates.ts";
@@ -72,6 +72,20 @@ const code = (reason: string) =>
     .replaceAll(/[^a-z]+/g, "_")
     .replaceAll(/^_|_$/g, "")
     .slice(0, 40) || "unnamed";
+
+/** The error class a ledger reason starts with (`config: …`), if it is one. */
+function errorClassIn(reason: string): string | null {
+  const [first = ""] = reason.split(":");
+  return (ERROR_CLASSES as readonly string[]).includes(first) ? first : null;
+}
+
+/** The class a failed job left in its output (Phase 11), added to the reason when there is one. */
+function withClass(reason: string, jobs: readonly JobFact[]): string {
+  const found = jobs
+    .map((j) => text(j.output?.errorClass))
+    .find((c) => c && (ERROR_CLASSES as readonly string[]).includes(c));
+  return found ? `${reason}:${found}` : reason;
+}
 
 type Stage = "mql" | "sql" | "showed" | "won";
 const STAGE_ACTIONS: Record<"rehab" | "default", Record<Stage, string>> = {
@@ -200,7 +214,7 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
     else if (lead.repeatSubmission || answered?.outcome === "contact_held_by_other_lead")
       excluded(base, "repeat_submission");
     else if (jobs.some(isLive)) lost(base, "contact_upsert_pending");
-    else if (jobs.some(isDead)) lost(base, "contact_upsert_dead_lettered");
+    else if (jobs.some(isDead)) lost(base, withClass("contact_upsert_dead_lettered", jobs));
     else if (recent(lead.submittedAt)) lost(base, "too_recent");
     else noCause(base, "a lead with no HubSpot contact, no upsert job and no recorded reason");
   }
@@ -242,7 +256,7 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       else lost(base, mapped.reason);
     } else if (other) excluded(base, "already_counted");
     else if (jobs.some(isLive)) lost(base, "recording_pending");
-    else if (jobs.some(isDead)) lost(base, "recording_dead_lettered");
+    else if (jobs.some(isDead)) lost(base, withClass("recording_dead_lettered", jobs));
     else if (!stage) excluded(base, "no_rule_for_change", SIGNAL_VERSION);
     else if (recent(change.occurredAt)) lost(base, "too_recent");
     else
@@ -318,7 +332,7 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
 
     if (!status) {
       if (lead?.purged) excluded(at("conversion_events"), "privacy_deleted");
-      else if (dead) lost(at("conversion_events"), "dead_lettered");
+      else if (dead) lost(at("conversion_events"), withClass("dead_lettered", jobs));
       else if (live) lost(at("conversion_events"), "not_yet_processed");
       else if (recent(event.eventTime)) lost(at("conversion_events"), "too_recent");
       else noCause(at("conversion_events"), "no delivery status and no queued job");
@@ -359,16 +373,23 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
         if (checks.some((c) => c.state === "rejected"))
           return void lost(reach("platform_status"), "rejected_in_processing");
         const last = attempts.at(-1);
-        if (!last) return claims("rejected");
-        lost(reach("sent"), `rejected:${last.errorClass ?? "unclassified"}`);
+        // No attempt row: the send never left (no access token), and the reason starts with its class.
+        const errorClass = last?.errorClass ?? errorClassIn(reason);
+        if (!last && !errorClass) return claims("rejected");
+        lost(reach("sent"), `rejected:${errorClass ?? "unclassified"}`);
         return;
       }
-      case "unknown":
+      case "unknown": {
         if (reason.startsWith("no final status"))
           return void lost(reach("platform_status"), "no_final_status");
         if (reason === "sending" && live) return void lost(reach("sent"), "send_in_flight");
-        lost(reach("sent"), dead ? "dead_lettered" : "timeout_unknown");
+        // Phase 11: an unanswered send stays unknown while it waits, or when a retry is refused.
+        const stopped = /^unknown; retry (refused|withheld)/.exec(reason)?.[1];
+        if (dead) lost(reach("sent"), withClass("dead_lettered", jobs));
+        else if (stopped) lost(reach("sent"), `unknown_retry_${stopped}`);
+        else lost(reach("sent"), "timeout_unknown");
         return;
+      }
       case "pending": {
         const hop =
           reason === "processing" || reason === "too_recent_click"
@@ -376,7 +397,7 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
             : reason === "sending" || attempts.length > 0
               ? "sent"
               : "conversion_events";
-        if (dead) return void lost(reach(hop), "dead_lettered");
+        if (dead) return void lost(reach(hop), withClass("dead_lettered", jobs));
         if (!live && !recent(status.updatedAt)) {
           noCause(reach(hop), `pending (${code(reason)}), but no queued job will move it`);
           return;
@@ -391,9 +412,10 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
           sending: "send_in_flight",
         };
         const named = waiting[reason];
+        const errorClass = attempts.at(-1)?.errorClass ?? errorClassIn(reason);
         if (named) lost(reach(hop), named);
-        else if (attempts.length > 0)
-          lost(reach(hop), `retrying:${attempts.at(-1)?.errorClass ?? "unclassified"}`);
+        else if (reason.startsWith("reopened:")) lost(reach(hop), "reopened");
+        else if (errorClass) lost(reach(hop), `retrying:${errorClass}`);
         else lost(reach(hop), `pending:${code(reason)}`);
         return;
       }

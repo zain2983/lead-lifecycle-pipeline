@@ -1,4 +1,11 @@
-import { type Bucket, HOP_QUESTIONS, HOPS, type Hop, reasonInfo } from "./rules.ts";
+import {
+  type Bucket,
+  CORRECTION_STATUS_PLAIN,
+  HOP_QUESTIONS,
+  HOPS,
+  type Hop,
+  reasonInfo,
+} from "./rules.ts";
 import type { Report, ReportRow } from "./run.ts";
 
 /** The report as Markdown, in plain English. Counts and record IDs only: no personal data. */
@@ -242,7 +249,14 @@ export function formatReport(report: Report, options: { byDate?: boolean } = {})
     "",
     report.corrections.length === 0
       ? "Corrections: none recorded for these conversions."
-      : `Corrections by status: ${report.corrections.map((c) => `${c.status} ${c.count}`).join(", ")}.`,
+      : table(
+          ["Correction status", "Count", "In plain words"],
+          report.corrections.map((c) => [
+            c.status,
+            c.count,
+            CORRECTION_STATUS_PLAIN[c.status] ?? "a status this report has no description for",
+          ]),
+        ),
   ];
   if (options.byDate) {
     lines.push(
