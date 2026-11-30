@@ -1,110 +1,119 @@
+import { CONVERSION_ACTIONS } from "@repo/core";
 import { describe, expect, it } from "vitest";
-import {
-  CONVERSION_MAPPING,
-  CONVERSION_MAPPING_STATUS,
-  mapCrmChange,
-  PERSON_CHANGE_SOURCES,
-} from "../src/conversion-mapping.ts";
-import { TRIAGE_DISPOSITION_VALUES } from "../src/properties.ts";
+import { type CrmChange, type MappingContext, mapCrmChange } from "../src/conversion-mapping.ts";
 
-/** Every changeSource we can think of, including ones a person uses, plus none at all. */
-const CHANGE_SOURCES = [
-  ...PERSON_CHANGE_SOURCES,
-  "INTEGRATION",
-  "API",
-  "WORKFLOWS",
-  "IMPORT",
-  "AUTOMATION_PLATFORM",
-  "SALES",
-  "",
-  undefined,
-];
+const context: MappingContext = {
+  vertical: "b2b_saas",
+  salesSimulatorSourceIds: ["5000001"],
+  showedStageId: "900123",
+};
 
-describe("conversion mapping (draft until Phase 8.2)", () => {
-  it("says it is a draft", () => {
-    expect(CONVERSION_MAPPING_STATUS).toBe("draft");
+const lifecycle = (value: string, changeSource?: string, sourceId?: string): CrmChange => ({
+  objectType: "contact",
+  propertyName: "lifecyclestage",
+  propertyValue: value,
+  changeSource,
+  sourceId,
+});
+const disposition = (value: string, changeSource = "INTEGRATION"): CrmChange => ({
+  objectType: "contact",
+  propertyName: "triage_disposition",
+  propertyValue: value,
+  changeSource,
+});
+const deal = (value: string, changeSource = "CRM_UI"): CrmChange => ({
+  objectType: "deal",
+  propertyName: "dealstage",
+  propertyValue: value,
+  changeSource,
+});
+
+describe("mapCrmChange (docs/signal-design.md)", () => {
+  it("maps a person's stage changes, by vertical", () => {
+    expect(mapCrmChange(lifecycle("salesqualifiedlead", "CRM_UI"), context)).toEqual({
+      type: "conversion",
+      action: "sql_accepted",
+      tier: "primary",
+      recordedBy: "person",
+    });
+    const rehab = { ...context, vertical: "rehab" as const };
+    for (const [change, action] of [
+      [lifecycle("marketingqualifiedlead", "CRM_UI"), "qualified_call"],
+      [lifecycle("salesqualifiedlead", "CRM_UI"), "verified"],
+      [deal("900123"), "showed"],
+      [deal("closedwon"), "admit"],
+    ] as const) {
+      expect(mapCrmChange(change, rehab)).toMatchObject({ action });
+    }
+    expect(mapCrmChange(deal("closedwon"), context)).toMatchObject({ action: "closed_won" });
   });
 
-  it("never maps the agent's disposition to a primary action, whoever HubSpot says changed it", () => {
-    for (const value of TRIAGE_DISPOSITION_VALUES) {
-      for (const changeSource of CHANGE_SOURCES) {
-        const outcome = mapCrmChange({
-          objectType: "contact",
-          propertyName: "triage_disposition",
-          propertyValue: value,
-          changeSource,
-        });
-        expect(
-          outcome.type === "conversion" && outcome.tier === "primary",
-          `${value} via ${changeSource}`,
-        ).toBe(false);
-      }
-    }
-    // And in the table itself: no agent rule is primary.
-    for (const rule of CONVERSION_MAPPING.filter((r) => r.setBy === "agent")) {
-      expect(rule.outcome.type === "conversion" && rule.outcome.tier, rule.value).not.toBe(
-        "primary",
-      );
-    }
-    expect(CONVERSION_MAPPING.filter((r) => r.propertyName === "triage_disposition")).toHaveLength(
-      TRIAGE_DISPOSITION_VALUES.length,
-    );
+  it("counts the sales simulator only with its listed sourceId, and says so", () => {
     expect(
-      CONVERSION_MAPPING.filter((r) => r.propertyName === "triage_disposition").every(
-        (r) => r.setBy === "agent",
-      ),
-    ).toBe(true);
+      mapCrmChange(lifecycle("salesqualifiedlead", "INTEGRATION", "5000001"), context),
+    ).toMatchObject({ tier: "primary", recordedBy: "simulated_sales" });
+    for (const change of [
+      lifecycle("salesqualifiedlead", "INTEGRATION", "999"),
+      lifecycle("salesqualifiedlead", "INTEGRATION"),
+      lifecycle("salesqualifiedlead", "IMPORT", "5000001"),
+      lifecycle("salesqualifiedlead"),
+    ]) {
+      expect(mapCrmChange(change, context).type).toBe("none");
+    }
+    expect(
+      mapCrmChange(lifecycle("salesqualifiedlead", "INTEGRATION", "5000001"), {
+        ...context,
+        salesSimulatorSourceIds: [],
+      }).type,
+    ).toBe("none");
   });
 
-  it("maps an approved 'qualified' to a secondary MQL, and spam or duplicate to correction candidates", () => {
-    const disposition = (propertyValue: string) =>
-      mapCrmChange({
-        objectType: "contact",
-        propertyName: "triage_disposition",
-        propertyValue,
-        changeSource: "INTEGRATION",
-      });
-    expect(disposition("qualified")).toEqual({
+  it("never lets a disposition be primary, and needs an approval or a mark for an API write", () => {
+    expect(mapCrmChange(disposition("qualified"), context).type).toBe("none");
+    expect(mapCrmChange(disposition("qualified"), { ...context, approvalRecorded: true })).toEqual({
       type: "conversion",
       action: "mql",
       tier: "secondary",
+      recordedBy: "agent_approved",
     });
-    expect(disposition("spam")).toEqual({ type: "correction_candidate", reason: "spam" });
-    expect(disposition("duplicate")).toEqual({ type: "correction_candidate", reason: "duplicate" });
-    expect(disposition("nurture").type).toBe("none");
+    expect(
+      mapCrmChange(disposition("qualified"), { ...context, simulatedTriage: true }),
+    ).toMatchObject({ tier: "secondary", recordedBy: "simulated_triage" });
+    expect(mapCrmChange(disposition("qualified", "CRM_UI"), context)).toMatchObject({
+      recordedBy: "person",
+      tier: "secondary",
+    });
   });
 
-  it("gives a primary action only for a person's change, and fails closed otherwise", () => {
-    const sql = (changeSource?: string) =>
-      mapCrmChange({
-        objectType: "contact",
-        propertyName: "lifecyclestage",
-        propertyValue: "salesqualifiedlead",
-        changeSource,
-      });
-    expect(sql("CRM_UI")).toEqual({ type: "conversion", action: "sql_accepted", tier: "primary" });
-    // Our integration (an agent-approved lifecycle move), an API key, a workflow, or nothing at all.
-    for (const source of ["INTEGRATION", "API", "WORKFLOWS", undefined]) {
-      expect(sql(source).type, String(source)).toBe("none");
+  it("names spam and duplicates as correction candidates, and everything else as nothing", () => {
+    expect(mapCrmChange(disposition("spam"), context)).toEqual({
+      type: "correction_candidate",
+      reason: "spam",
+    });
+    for (const change of [
+      disposition("nurture"),
+      disposition("needs_review"),
+      lifecycle("lead", "CRM_UI"),
+      deal("appointmentscheduled"),
+      { ...deal("closedwon"), objectType: "contact" as const },
+    ]) {
+      expect(mapCrmChange(change, context).type).toBe("none");
     }
-    expect(
-      mapCrmChange({
-        objectType: "deal",
-        propertyName: "dealstage",
-        propertyValue: "closedwon",
-        changeSource: "CRM_UI",
-      }),
-    ).toEqual({ type: "conversion", action: "closed_won", tier: "primary" });
+    expect(mapCrmChange(deal("900123"), { ...context, showedStageId: null }).type).toBe("none");
   });
 
-  it("maps nothing it has no rule for", () => {
-    expect(
-      mapCrmChange({
-        objectType: "contact",
-        propertyName: "hs_lead_status",
-        propertyValue: "IN_PROGRESS",
-        changeSource: "CRM_UI",
-      }),
-    ).toEqual({ type: "none", reason: "no rule for this change" });
+  it("only marks as primary what the action catalog allows", () => {
+    for (const vertical of ["b2b_saas", "rehab", "clinic", "local_services"] as const) {
+      for (const change of [
+        lifecycle("marketingqualifiedlead", "CRM_UI"),
+        lifecycle("salesqualifiedlead", "CRM_UI"),
+        deal("900123"),
+        deal("closedwon"),
+      ]) {
+        const outcome = mapCrmChange(change, { ...context, vertical });
+        if (outcome.type !== "conversion") throw new Error("expected a conversion");
+        expect(outcome.tier === "primary").toBe(CONVERSION_ACTIONS[outcome.action].primaryEligible);
+      }
+    }
   });
 });

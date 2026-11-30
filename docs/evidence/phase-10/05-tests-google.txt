@@ -1,0 +1,20 @@
+ RUN  v5.1.2 <repo>/packages/destinations/google-datamanager
+ ✓ test/payload.test.ts > events:ingest > golden request: accounts, one click ID, event-level consent, no userData 2ms
+ ✓ test/payload.test.ts > events:ingest > falls back to gbraid then wbraid, and leaves out a missing value 2ms
+ ✓ test/payload.test.ts > events:ingest > fails the whole batch for one bad event, and lists every problem 1ms
+ ✓ test/payload.test.ts > events:ingest > enforces the ingest rule: labelled synthetic gclids only, no userData 1ms
+ ✓ test/payload.test.ts > events:ingest > masks IDs an answer echoes, without eating unrelated text 1ms
+ ✓ test/payload.test.ts > events:ingest > masks account and click IDs for the ledger 0ms
+ ✓ test/client.test.ts > Data Manager client > validates without ingesting, then ingests and gets a requestId 233ms
+ ✓ test/client.test.ts > Data Manager client > sends nothing when local validation or the ingest rule refuses 2ms
+ ✓ test/client.test.ts > Data Manager client > reads SUCCESS 597ms
+ ✓ test/client.test.ts > Data Manager client > reads PARTIAL_SUCCESS 14ms
+ ✓ test/client.test.ts > Data Manager client > reads FAILED 15ms
+ ✓ test/client.test.ts > Data Manager client > reads TOO_RECENT_CLICK 20ms
+ ✓ test/client.test.ts > Data Manager client > reads PROCESSING 24ms
+ ✓ test/client.test.ts > Data Manager client > calls a timeout or a 5xx unknown, and a 400 rejected with Google's error 143ms
+ ✓ test/client.test.ts > Data Manager client > says why a token refresh was refused, without the credential 14ms
+ ✓ test/client.test.ts > request status > polls from 30 minutes, 1.3 times longer each time, at most hourly, for 24 hours 1ms
+ ✓ test/client.test.ts > request status > attributes a partial batch row by row where Google gives indices 1ms
+ Test Files  2 passed (2)
+      Tests  17 passed (17)

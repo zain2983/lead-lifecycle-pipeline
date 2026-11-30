@@ -35,6 +35,13 @@ export {
 } from "./leads.ts";
 export { createRng, type Rng } from "./random.ts";
 export {
+  LIFECYCLE_ORDER,
+  planSales,
+  type SalesCandidate,
+  type SalesPlan,
+  type SalesStep,
+} from "./sales.ts";
+export {
   AUTO_DQ_THRESHOLD,
   CORRECTIONS,
   type Correction,

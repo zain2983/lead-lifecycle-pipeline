@@ -7,16 +7,20 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "node --import tsx src/index.ts",
+    "start:conversions": "node --import tsx src/conversions-worker.ts",
     "ops": "tsx src/cli/ops.ts",
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "scenario": "tsx src/cli/scenario.ts"
   },
   "dependencies": {
     "@repo/agent-runtime": "workspace:*",
     "@repo/core": "workspace:*",
     "@repo/crm-hubspot": "workspace:*",
     "@repo/db": "workspace:*",
-    "@repo/queue": "workspace:*"
+    "@repo/delivery": "workspace:*",
+    "@repo/queue": "workspace:*",
+    "@repo/synthetic": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

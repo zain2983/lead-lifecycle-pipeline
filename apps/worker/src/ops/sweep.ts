@@ -10,6 +10,7 @@ import {
   startBossWithRetry,
   sweepOnce,
 } from "@repo/queue";
+import { conversionHandlersFromEnv } from "../conversions.ts";
 import { sweeperHandlers } from "../handlers.ts";
 
 export const USAGE = `usage: pnpm ops sweep --once [--budget <seconds>]
@@ -70,7 +71,14 @@ export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
       createBoss({ mode: "sweeper", connectionString: DIRECT_URL }),
     );
     await ensureQueues(boss);
-    summary = await sweepOnce(boss, sweeperHandlers, { budgetSeconds });
+    const started = boss;
+    const conversions = conversionHandlersFromEnv({
+      prisma,
+      boss: () => started,
+      transaction: { timeout: 20_000, maxWait: 10_000 },
+      log: (event) => console.log(JSON.stringify(event)),
+    });
+    summary = await sweepOnce(boss, sweeperHandlers(conversions), { budgetSeconds });
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   }

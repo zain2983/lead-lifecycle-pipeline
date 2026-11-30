@@ -1,5 +1,5 @@
 // HubSpot OAuth (install and refresh), webhook verification, token crypto, signed replay, the REST
-// client (service key or OAuth), property setup, contact upsert and read, and the draft conversion map.
+// client (service key or OAuth), property setup, contact upsert and read, and the conversion map with the reads behind it.
 export {
   type ClientStats,
   DEFAULT_RATE_LIMIT,
@@ -31,17 +31,25 @@ export {
   upsertContactsByEmail,
 } from "./contacts.ts";
 export {
-  CONVERSION_MAPPING,
-  CONVERSION_MAPPING_STATUS,
-  type ConversionAction,
-  type ConversionTier,
+  CLOSED_WON_STAGE,
+  type ConversionRecorderName,
   type CrmChange,
-  isPersonChange,
+  type MappingContext,
   type MappingOutcome,
-  type MappingRule,
   mapCrmChange,
   PERSON_CHANGE_SOURCES,
+  SIMULATED_TRIAGE,
+  salesRecorder,
+  TRIAGE_SOURCE_PROPERTY,
 } from "./conversion-mapping.ts";
+export {
+  CONVERSION_CONTACT_PROPERTIES,
+  type ConversionContact,
+  type ConversionContactProperty,
+  type ConversionDeal,
+  getConversionContact,
+  getConversionDeal,
+} from "./conversion-read.ts";
 export { crmEventDedupeKey } from "./crm-event-key.ts";
 export {
   type LeadUpsertDeps,

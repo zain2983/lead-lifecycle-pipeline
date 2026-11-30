@@ -159,8 +159,13 @@ afterwards.
 - A dead-letter queue is `standard`, has no dead-letter queue of its own, and keeps jobs 90 days.
 - No app queue is drained by `after()`: each calls Sim or an outside API. The webhook route has the hook
   (`apps/web/lib/after-drain.ts`) and schedules nothing until a definition says `drainableAfterResponse`.
-- In Part B no handler exists for `conversion-*` or `hubspot-upsert`, and nothing sends to them. The router logs the
-  conversion queues a stage change would use.
+- Until Phase 10 no handler existed for `conversion-*`, and the router only logged the queues a stage change would
+  use. `hubspot-upsert` has no handler yet.
+
+Phase 10 feeds the conversion queues. A webhook batch inserts its conversion jobs with one `insert` per queue (200
+single sends didn't fit HubSpot's 5 s). A deal event is keyed `portal:deal:<id>`, since it names no contact; the
+worker resolves the contact. Follow-ups (a status poll, a send that must wait) are delayed jobs with a key of their
+own (`poll:<requestId>`, `wait:<eventId>`), so they hold no contact's later jobs.
 
 ### `key_strict_fifo` after a dead-lettered event: decided per queue
 

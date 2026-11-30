@@ -83,12 +83,15 @@ async function storedEvents() {
 }
 
 async function cleanup() {
-  const jobs = await triageJobs();
-  if (jobs.length > 0)
-    await boss.deleteJob(
-      TRIAGE_QUEUE,
-      jobs.map((job) => job.id),
-    );
+  for (const queue of [TRIAGE_QUEUE, ...CONVERSION_QUEUES]) {
+    const jobs = await boss.findJobs(queue, { data: { portalId: String(portalId) } });
+    if (jobs.length > 0) {
+      await boss.deleteJob(
+        queue,
+        jobs.map((job) => job.id),
+      );
+    }
+  }
   await prisma.crmEvent.deleteMany({ where: { portalId: BigInt(portalId) } });
   await prisma.lead.deleteMany({ where: { hubspotPortalId: BigInt(portalId) } });
 }
@@ -151,30 +154,31 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const first = await deliver(batch);
     expect(first).toEqual({
       status: 200,
-      body: { ok: true, received: 7, stored: 5, duplicates: 2, enqueued: 1, purged: 0 },
+      body: { ok: true, received: 7, stored: 5, duplicates: 2, enqueued: 7, purged: 0 },
     });
     const again = await deliver(batch.map((e) => ({ ...e, attemptNumber: e.attemptNumber + 1 })));
     expect(again.body).toMatchObject({ received: 7, stored: 0, duplicates: 7, enqueued: 0 });
 
     expect(await storedEvents()).toHaveLength(5);
     expect(await triageJobs()).toHaveLength(1);
-    // Stage changes name the conversion queues they would use, and nothing is sent there.
-    const toConversions = logged.filter((l) => l.wouldEnqueue);
+    // Each stage change is one job on each conversion queue, however often HubSpot sends it.
+    const toConversions = logged.filter((l) => l.queues);
     expect(toConversions.map((l) => l.propertyName)).toEqual([
       "lifecyclestage",
       "hs_lead_status",
       "dealstage",
     ]);
     for (const queue of CONVERSION_QUEUES) {
-      expect(await boss.findJobs(queue, { data: { portalId: String(portalId) } })).toEqual([]);
+      const jobs = await boss.findJobs(queue, { data: { portalId: String(portalId) } });
+      expect(jobs).toHaveLength(3);
     }
     // Everything that isn't a contact creation is logged with its decision, and gets no job.
     const decisions = logged.map((l) => [l.subscriptionType, l.propertyName ?? null, l.decision]);
     expect(decisions).toEqual([
       ["object.creation", null, "enqueue"],
-      ["contact.propertyChange", "lifecyclestage", "log_only"],
-      ["contact.propertyChange", "hs_lead_status", "log_only"],
-      ["deal.propertyChange", "dealstage", "log_only"],
+      ["contact.propertyChange", "lifecyclestage", "enqueue_conversion"],
+      ["contact.propertyChange", "hs_lead_status", "enqueue_conversion"],
+      ["deal.propertyChange", "dealstage", "enqueue_conversion"],
       ["contact.privacyDeletion", null, "log_only"],
     ]);
   });
@@ -204,7 +208,7 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const retried = await deliver(
       [lifecycle(), creation()].map((e) => ({ ...e, attemptNumber: 1 })),
     );
-    expect(retried.body).toMatchObject({ stored: 2, enqueued: 1 });
+    expect(retried.body).toMatchObject({ stored: 2, enqueued: 3 });
   });
 
   it("answers a 100-event batch well under 5 s", async () => {

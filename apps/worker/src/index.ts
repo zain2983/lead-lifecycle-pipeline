@@ -7,6 +7,7 @@ import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPgPool, createPrismaClient } from "@repo/db";
 import { createBoss } from "@repo/queue";
 import { startAgentRunSync } from "./approvals.ts";
+import { conversionHandlersFromEnv } from "./conversions.ts";
 import { localWorkerHandlers } from "./handlers.ts";
 import { triageDepsFromEnv } from "./triage.ts";
 import { startWorker, type Worker } from "./worker.ts";
@@ -80,7 +81,18 @@ try {
             error: error instanceof Error ? error.message : String(error),
           }),
       }),
-    handlers: localWorkerHandlers(deps),
+    handlers: localWorkerHandlers(
+      deps,
+      conversionHandlersFromEnv({
+        prisma,
+        boss: () => {
+          if (!worker) throw new Error("the worker is not started yet");
+          return worker.boss();
+        },
+        transaction: deps.transaction,
+        log,
+      }),
+    ),
     log,
   });
   // Resumes approved or rejected proposals and follows runs to their end. A Sim that is down only logs.

@@ -1,0 +1,47 @@
+$ LLP_ENV_FILE=<placeholder credentials> POSTGRES_PORT=5443 WEB_PORT=3110 \
+    docker compose -p llp-p10 -f infra/docker-compose.yml --profile conversions up --build -d
+
+$ docker compose ... ps -a
+conversions-worker running exit=0
+migrate exited exit=0
+postgres running exit=0
+web running exit=0
+
+$ docker compose ... logs migrate
+migrate-1  |   └─ 20261127222532_token_refresh_and_purge_check/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261128161500_enable_rls_public/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261128164913_fk_indexes/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261128204000_tnt_model/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261130090000_delivery_checks/
+migrate-1  |     └─ migration.sql
+migrate-1  | 
+migrate-1  | All migrations have been successfully applied.
+migrate-1  | $ pnpm --filter @repo/db run generate && tsx src/cli/pgboss.ts migrate
+migrate-1  | $ prisma generate
+migrate-1  | Loaded Prisma config from prisma.config.ts.
+migrate-1  | 
+migrate-1  | Prisma schema loaded from prisma/schema.prisma.
+migrate-1  | 
+migrate-1  | ✔ Generated Prisma Client (7.10.1) to ./src/generated/prisma in 236ms
+migrate-1  | 
+migrate-1  | pg-boss is not installed. Creating schema "pgboss"...
+migrate-1  | Successfully created pg-boss schema "pgboss" at version 48
+
+$ docker compose ... logs conversions-worker
+conversions-worker-1  | $ node --import tsx src/conversions-worker.ts
+conversions-worker-1  | {"at":"2026-11-30T09:35:07.862Z","msg":"conversion delivery","google":"waiting for credentials","meta":"waiting for credentials"}
+conversions-worker-1  | {"at":"2026-11-30T09:35:08.010Z","msg":"worker ready","consuming":["conversion-google","conversion-meta"],"noHandlerYet":["triage","hubspot-upsert"],"created":["triage-dlq","conversion-google-dlq","conversion-meta-dlq","hubspot-upsert-dlq","triage","conversion-google","conversion-meta","hubspot-upsert"],"updated":[],"listening":true}
+
+$ curl http://localhost:3110/
+200
+$ curl -X POST http://localhost:3110/api/webhooks/hubspot (unsigned)
+{"ok":false,"error":"invalid_signature","reason":"missing_signature"}
+401
+
+$ env files in the image
+./infra/sim/.env.example
+./.env.example
