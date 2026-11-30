@@ -1,0 +1,227 @@
+import {
+  type LogDetail,
+  SimApiError,
+  type SimClient,
+  SimOutcomeUnknownError,
+} from "@repo/agent-runtime";
+import { caseHash, type EvalCaseSpec } from "./dataset.ts";
+import type { CaseRun } from "./record.ts";
+import { type TraceFacts, traceFacts } from "./trace.ts";
+
+/**
+ * Runs cases against one deployed version in shadow mode. Every request uses `X-Run-Id:
+ * eval_<evalRunId>_<case>_v<N>`, so running the harness again with the same eval run ID finds the runs it
+ * already started (409) instead of paying for them twice.
+ */
+
+export const MAX_CONCURRENCY = 4;
+
+export type EvalSim = Pick<SimClient, "execute" | "getRun" | "cancel" | "getLog">;
+
+export const evalRunIdFor = (evalRunId: string, caseKey: string, version: number) =>
+  `eval_${evalRunId}_${caseKey}_v${version}`;
+
+export interface RunnerOptions {
+  sim: EvalSim;
+  workflowId: string;
+  version: number;
+  evalRunId: string;
+  /** 1 to 4. */
+  concurrency?: number;
+  /** Least time between two case starts, to stay under the model's requests-per-minute limit. */
+  startIntervalMs?: number;
+  runTimeoutMs?: number;
+  pollMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  /** Called as each case finishes, before the next one starts. */
+  onCase?: (run: CaseRun, log: LogDetail | null) => Promise<void>;
+}
+
+export interface RunnerResult {
+  runs: CaseRun[];
+  /** Why no further cases were started, if the harness stopped early. */
+  stopped: string | null;
+}
+
+const RATE_LIMIT = /\b429\b|rate.?limit|RESOURCE_EXHAUSTED|quota/i;
+export const isRateLimited = (run: CaseRun) =>
+  run.status !== "completed" && RATE_LIMIT.test(JSON.stringify(run.error ?? ""));
+
+const NO_FACTS: TraceFacts = {
+  durationMs: null,
+  agentMs: null,
+  costUsd: null,
+  modelCostUsd: null,
+  inputTokens: null,
+  outputTokens: null,
+  modelCalls: 0,
+  writeCalls: [],
+};
+
+const errorBody = (error: unknown) => {
+  if (error instanceof SimApiError) {
+    return { source: "sim_api", status: error.status, code: error.code, message: error.message };
+  }
+  if (error instanceof SimOutcomeUnknownError) {
+    return { source: "harness", message: error.message };
+  }
+  throw error;
+};
+
+/** The Response block's body, wherever the run status puts it. */
+function responseBody(output: unknown): unknown {
+  if (output && typeof output === "object" && "data" in output && !("outcome" in output)) {
+    return (output as { data: unknown }).data;
+  }
+  return output ?? null;
+}
+
+async function runCase(
+  spec: EvalCaseSpec,
+  options: RunnerOptions,
+): Promise<[CaseRun, LogDetail | null]> {
+  const { sim, workflowId, version } = options;
+  const sleep = options.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
+  const pollMs = options.pollMs ?? 1000;
+  const runId = evalRunIdFor(options.evalRunId, spec.key, version);
+  const execute = () =>
+    sim.execute(workflowId, {
+      runId,
+      version,
+      input: { snapshot: spec.snapshot, mode: "shadow" },
+    });
+  const base: CaseRun = {
+    key: spec.key,
+    caseHash: caseHash(spec),
+    simRunId: runId,
+    status: "unknown",
+    wasPaused: false,
+    output: null,
+    error: null,
+    replay: null,
+    ...NO_FACTS,
+  };
+
+  // Why the start isn't known to have worked, kept in case the run never shows up.
+  let startProblem: unknown = null;
+  try {
+    await execute();
+  } catch (error) {
+    if (error instanceof SimOutcomeUnknownError) {
+      startProblem = errorBody(error);
+    } else if (!(error instanceof SimApiError && error.isRunIdConflict)) {
+      return [{ ...base, status: "failed", error: errorBody(error) }, null];
+    }
+  }
+
+  const deadline = now() + (options.runTimeoutMs ?? 180_000);
+  let run: CaseRun | null = null;
+  let lastProblem: unknown = startProblem;
+  while (!run) {
+    try {
+      const status = await sim.getRun(workflowId, runId, { includeOutput: true });
+      if (
+        status.status === "completed" ||
+        status.status === "failed" ||
+        status.status === "cancelled"
+      ) {
+        run = {
+          ...base,
+          status: status.status,
+          output: responseBody(status.output),
+          error: status.error,
+        };
+        break;
+      }
+      if (status.status === "paused") {
+        // A shadow run must never wait for a person. Cancel it; the harness fails afterwards.
+        const cancelled = await sim.cancel(workflowId, runId).catch(errorBody);
+        run = { ...base, status: "cancelled", wasPaused: true, error: { paused: true, cancelled } };
+        break;
+      }
+    } catch (error) {
+      // 404: queued runs aren't readable at once.
+      lastProblem = errorBody(error);
+    }
+    if (now() >= deadline) {
+      const cancelled = await sim.cancel(workflowId, runId).catch(errorBody);
+      return [
+        {
+          ...base,
+          error: { source: "harness", message: "stopped waiting", last: lastProblem, cancelled },
+        },
+        null,
+      ];
+    }
+    await sleep(pollMs);
+  }
+
+  // The same run ID again, after the run ended: a second run here would be a lead processed twice.
+  try {
+    const again = await execute();
+    run.replay = { httpStatus: again.httpStatus, secondRunStarted: true };
+  } catch (error) {
+    if (error instanceof SimApiError) {
+      run.replay = { httpStatus: error.status, secondRunStarted: false };
+    } else if (!(error instanceof SimOutcomeUnknownError)) throw error;
+  }
+
+  let log: LogDetail | null = null;
+  for (let i = 0; i < 20 && !log; i++) {
+    try {
+      const found = await sim.getLog(runId);
+      if (found.endedAt) log = found;
+    } catch (error) {
+      errorBody(error);
+    }
+    if (!log) await sleep(pollMs);
+  }
+  if (!log) return [run, null];
+  return [{ ...run, ...traceFacts(log) }, log];
+}
+
+export async function runCases(
+  specs: EvalCaseSpec[],
+  options: RunnerOptions,
+): Promise<RunnerResult> {
+  const concurrency = options.concurrency ?? MAX_CONCURRENCY;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
+    throw new RangeError(`concurrency must be 1 to ${MAX_CONCURRENCY}`);
+  }
+  const sleep = options.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
+  const interval = options.startIntervalMs ?? 5000;
+  const queue = [...specs];
+  const runs: CaseRun[] = [];
+  let stopped: string | null = null;
+  let nextStart = now();
+
+  const worker = async () => {
+    while (!stopped) {
+      const spec = queue.shift();
+      if (!spec) return;
+      const startAt = Math.max(now(), nextStart);
+      nextStart = startAt + interval;
+      if (startAt > now()) await sleep(startAt - now());
+      if (stopped) return;
+      const [run, log] = await runCase(spec, options);
+      runs.push(run);
+      await options.onCase?.(run, log);
+      if (isRateLimited(run)) stopped = `rate limited at case ${run.key}`;
+      else if (run.wasPaused) stopped = `case ${run.key} paused in shadow mode`;
+      else if (run.writeCalls.length) stopped = `case ${run.key} made a write call`;
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  return { runs, stopped };
+}
+
+/** What makes the harness exit as failed, whatever the scores say. */
+export function harnessFailures(runs: CaseRun[]): string[] {
+  return runs.flatMap((run) => [
+    ...(run.wasPaused ? [`${run.key}: left paused (cancelled)`] : []),
+    ...run.writeCalls.map((call) => `${run.key}: write call ${call}`),
+  ]);
+}

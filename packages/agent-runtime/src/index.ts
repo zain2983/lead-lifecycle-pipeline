@@ -23,6 +23,7 @@ export type {
   RunStatus,
   RunStatusValue,
   SyncRun,
+  VersionDetail,
 } from "./schemas.ts";
 export {
   type ApprovalDiff,

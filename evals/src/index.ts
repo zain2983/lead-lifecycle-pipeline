@@ -2,3 +2,8 @@ export * from "../scorers/case.ts";
 export * from "../scorers/metrics.ts";
 export * from "./dataset.ts";
 export * from "./record.ts";
+export * from "./recordings.ts";
+export * from "./report.ts";
+export * from "./runner.ts";
+export * from "./source.ts";
+export * from "./trace.ts";
