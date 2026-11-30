@@ -8,6 +8,7 @@ export {
   releaseDeadLettered,
   type SchemaOption,
 } from "./dead-letter.ts";
+export { type DeadLetterRow, listDeadLettered } from "./dead-letter-list.ts";
 export {
   assertDrainableAfterResponse,
   type DrainSummary,
@@ -61,6 +62,7 @@ export {
   CONVERSION_TRIGGERS,
   type ConversionCrmJobData,
   conversionJobKey,
+  crmEventJobId,
   type HubSpotUpsertJobData,
   OWN_CHANGE_SOURCES,
   type RoutableCrmEvent,
@@ -68,6 +70,7 @@ export {
   routeCrmEvent,
   type TriageJobData,
 } from "./routing.ts";
+export { failureOutput, PermanentJobError, workQueue } from "./settle.ts";
 export { SPIKE_ECHO_QUEUE, SPIKE_KILL_QUEUE, SPIKE_QUEUES, spikeEchoHandler } from "./spike.ts";
 export { type StartOptions, startBossWithRetry } from "./start.ts";
 export { type SweepSummary, sweepOnce } from "./sweep.ts";

@@ -61,7 +61,15 @@ async function openRequest(tx: Tx, row: Row) {
 
 export type Standing =
   /** Nothing final and nothing in flight: it may be sent (or withheld, or made to wait). */
-  | { kind: "open"; attempts: number }
+  | {
+      kind: "open";
+      attempts: number;
+      /**
+       * An earlier send got no answer, or its process died: the platform may have it. Until a platform
+       * answers for this event, the row stays `unknown` rather than unsent or refused.
+       */
+      unanswered: boolean;
+    }
   | { kind: "final"; state: DeliveryStateName; reason: string | null }
   /** Accepted for processing: only its status is asked. */
   | { kind: "processing"; requestId: string; sentAt: Date }
@@ -76,7 +84,7 @@ async function standingOf(tx: Tx, row: Row, now: Date): Promise<Standing> {
   // A request whose answer said "rejected" is over; the row is only still open if it may be sent again
   // (a click that was too recent).
   const closed =
-    status.state === "pending" &&
+    (status.state === "pending" || status.state === "unknown") &&
     request?.platformRequestId &&
     (await tx.deliveryCheck.count({
       where: { ...row, platformRequestId: request.platformRequestId, state: "rejected" },
@@ -90,7 +98,54 @@ async function standingOf(tx: Tx, row: Row, now: Date): Promise<Standing> {
     return { kind: "busy" };
   }
   const attempts = await tx.deliveryAttempt.count({ where: row });
-  return { kind: "open", attempts };
+  const unanswered =
+    // A claim a dead process left behind, or a send with no answer.
+    status.reason === SENDING ||
+    status.state === "unknown" ||
+    (await tx.deliveryAttempt.count({
+      where: { ...row, status: "unknown", mode: { not: "validate_only" } },
+    })) > 0;
+  return { kind: "open", attempts, unanswered };
+}
+
+export type ReopenOutcome =
+  | { reopened: true; was: DeliveryStateName; reason: string | null }
+  | { reopened: false; why: string };
+
+/**
+ * The "replay after the fix" path (PLAN Phase 11): open a `rejected` row (or, when asked, an `unknown` one
+ * that no platform request is waiting on) so it can be sent again under the same event ID. Runs in the
+ * caller's transaction, together with the job that sends it, under the row lock: a second call finds the
+ * row `pending` and does nothing.
+ */
+export async function reopenRow(
+  tx: Tx,
+  row: Row,
+  from: readonly ("rejected" | "unknown")[],
+  now: Date,
+): Promise<ReopenOutcome> {
+  const status = await lockRow(tx, row);
+  const { state, reason } = status;
+  if (!(from as readonly string[]).includes(state)) {
+    return { reopened: false, why: `the row is ${state}` };
+  }
+  const request = await openRequest(tx, row);
+  if (request?.platformRequestId) {
+    const refused = await tx.deliveryCheck.count({
+      where: { ...row, platformRequestId: request.platformRequestId, state: "rejected" },
+    });
+    // Accepted for processing and never answered "rejected": it may be recorded there.
+    if (refused === 0) {
+      return { reopened: false, why: "the platform accepted a request and never refused it" };
+    }
+  }
+  // An unanswered send stays visible: `unknown` is open, and a policy can't call it unsent.
+  const next = state === "unknown" ? "unknown" : "pending";
+  await tx.deliveryStatus.update({
+    where: key(row),
+    data: { state: next, reason: `reopened: ${reason}`, ruleVersion: null, updatedAt: now },
+  });
+  return { reopened: true, was: state, reason };
 }
 
 export function createLedger(
@@ -120,7 +175,9 @@ export function createLedger(
     claim: (row: Row, now: Date) =>
       run(async (tx) => {
         const standing = await standingOf(tx, row, now);
-        if (standing.kind === "open") await setStatus(tx, row, "pending", SENDING, now);
+        if (standing.kind === "open") {
+          await setStatus(tx, row, standing.unanswered ? "unknown" : "pending", SENDING, now);
+        }
         return standing;
       }),
 
@@ -128,17 +185,14 @@ export function createLedger(
      * Withheld by policy. A row with a send that got no answer stays `unknown` (it may have arrived); only
      * the reason says why it wasn't tried again.
      */
-    withhold: (row: Row, reason: string, now: Date) =>
+    withhold: (row: Row, reason: string, now: Date, ruleVersion = ROUTING_RULE_VERSION) =>
       run(async (tx) => {
         const standing = await standingOf(tx, row, now);
         if (standing.kind !== "open") return standing;
-        const unanswered = await tx.deliveryAttempt.count({
-          where: { ...row, status: "unknown" },
-        });
-        if (unanswered > 0) {
+        if (standing.unanswered) {
           await setStatus(tx, row, "unknown", `unknown; retry withheld: ${reason}`, now);
         } else {
-          await setStatus(tx, row, "not_sent_policy", reason, now, ROUTING_RULE_VERSION);
+          await setStatus(tx, row, "not_sent_policy", reason, now, ruleVersion);
         }
         return standing;
       }),
@@ -147,7 +201,11 @@ export function createLedger(
     hold: (row: Row, reason: string, now: Date) =>
       run(async (tx) => {
         const standing = await standingOf(tx, row, now);
-        if (standing.kind === "open") await setStatus(tx, row, "pending", reason, now);
+        if (standing.kind !== "open") return standing;
+        // An unanswered send stays unknown while the row waits, so nothing later calls it unsent.
+        if (standing.unanswered) {
+          await setStatus(tx, row, "unknown", `unknown; waiting: ${reason}`, now);
+        } else await setStatus(tx, row, "pending", reason, now);
         return standing;
       }),
 
@@ -159,6 +217,24 @@ export function createLedger(
       run(async (tx) => {
         await lockRow(tx, row);
         await setStatus(tx, row, state, reason, now);
+      }),
+
+    /**
+     * End a claim whose send never left (no access token). `unanswered` is what the claim said: a row an
+     * earlier send may have delivered stays `unknown`.
+     */
+    release: (
+      row: Row,
+      next: "pending" | "rejected",
+      reason: string,
+      unanswered: boolean,
+      now: Date,
+    ) =>
+      run(async (tx) => {
+        await lockRow(tx, row);
+        const state = unanswered ? "unknown" : next;
+        await setStatus(tx, row, state, reason, now);
+        return state;
       }),
 
     /** One send, and the state it leaves the row in, together. */

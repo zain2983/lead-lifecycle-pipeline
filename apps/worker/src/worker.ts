@@ -7,6 +7,7 @@ import {
   queueDefinitions,
   releaseDeadLettered,
   startBossWithRetry,
+  workQueue,
 } from "@repo/queue";
 
 /**
@@ -97,23 +98,20 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
         const definition = queues.find((queue) => queue.name === name);
         if (!definition) throw new Error(`worker: no queue definition for handler "${name}"`);
         const instance = boss;
-        const workerId: string = await instance.work<unknown>(
+        const workerId: string = await workQueue(
+          instance,
           name,
+          handler,
           {
-            batchSize: 1,
             pollingIntervalSeconds: options.pollSeconds ?? POLL_SECONDS,
             notifyPollingIntervalSeconds: options.pollSeconds ?? NOTIFY_POLL_SECONDS,
             ...(definition.options.heartbeatSeconds
               ? { heartbeatRefreshSeconds: HEARTBEAT_REFRESH_SECONDS }
               : {}),
           },
-          async ([job]) => {
-            if (!job) return undefined;
-            // Look again as soon as this job is settled. Otherwise pg-boss sleeps a whole poll after
-            // every job, and the backlog from a Mac that was off drains one job per poll.
-            instance.notifyWorker(workerId);
-            return handler(job);
-          },
+          // Look again as soon as this job is settled. Otherwise pg-boss sleeps a whole poll after
+          // every job, and the backlog from a Mac that was off drains one job per poll.
+          () => instance.notifyWorker(workerId),
         );
         consumed.push(name);
       }

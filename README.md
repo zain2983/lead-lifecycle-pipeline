@@ -26,8 +26,8 @@ docs/           ADRs, evidence from real platforms, QA write-ups
 
 Postgres through Prisma 7 ([`packages/db/prisma/schema.prisma`](packages/db/prisma/schema.prisma)). It holds the
 leads and triage runs, and the conversion side: attribution sessions, consent, identifiers, conversion events,
-deliveries, corrections and reconciliation (the tables exist; delivery, corrections and reconciliation aren't built
-yet). pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few rules live in the migrations as
+deliveries, corrections and reconciliation (delivery and corrections are built against fakes only; reconciliation
+isn't built yet). pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few rules live in the migrations as
 CHECK constraints and triggers: reserved-domain emails only; a timed-out run or send is `unknown`; a decision always
 has an approver and a time; an agent-approved event is never primary; consent records and delivery attempts are
 append-only; and purging a lead deletes its hashed identifiers.

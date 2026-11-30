@@ -80,6 +80,9 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@repo/corrections':
+        specifier: workspace:*
+        version: link:../../packages/corrections
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../packages/crm-hubspot
@@ -147,6 +150,9 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@repo/corrections':
+        specifier: workspace:*
+        version: link:../../packages/corrections
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../packages/crm-hubspot
@@ -269,10 +275,34 @@ importers:
 
   packages/corrections:
     dependencies:
+      '@repo/agent-runtime':
+        specifier: workspace:*
+        version: link:../agent-runtime
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+      '@repo/crm-hubspot':
+        specifier: workspace:*
+        version: link:../crm-hubspot
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@repo/delivery':
+        specifier: workspace:*
+        version: link:../destinations/delivery
+      '@repo/dest-google-datamanager':
+        specifier: workspace:*
+        version: link:../destinations/google-datamanager
     devDependencies:
+      '@repo/dest-meta-capi':
+        specifier: workspace:*
+        version: link:../destinations/meta-capi
+      '@repo/queue':
+        specifier: workspace:*
+        version: link:../queue
+      '@repo/synthetic':
+        specifier: workspace:*
+        version: link:../synthetic
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
@@ -375,6 +405,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

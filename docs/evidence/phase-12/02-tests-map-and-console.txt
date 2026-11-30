@@ -1,0 +1,24 @@
+
+ RUN  v5.1.2 <repo>/packages/core
+
+ ✓ test/dispositions.test.ts > the disposition map (disposition-1) > is PLAN 12.1, fully confirmed by a person 3ms
+ ✓ test/dispositions.test.ts > the disposition map (disposition-1) > counts an approved agent proposal only for spam or test with evidence 0ms
+ ✓ test/dispositions.test.ts > the disposition map (disposition-1) > holds a label it doesn't know, and stamps the version 0ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  23:55:30
+   Duration  273ms (transform 63%, import 30%, tests 3%, worker 3%)
+
+
+ RUN  v5.1.2 <repo>/apps/web
+
+pg-boss schema "pgboss" is already at version 48 (latest: 48)
+ ✓ test/corrections-console.test.ts > the corrections console > shows the batch with its file and statuses, ready for a decision 24ms
+ ✓ test/corrections-console.test.ts > the corrections console > needs the passcode, a name and the batch as shown; the first decision wins 80ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:55:32
+   Duration  1.59s (transform 46%, tests 36%, import 18%)
+

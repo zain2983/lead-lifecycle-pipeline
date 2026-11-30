@@ -15,6 +15,7 @@
     "@repo/agent-runtime": "workspace:*",
     "@repo/capture": "workspace:*",
     "@repo/core": "workspace:*",
+    "@repo/corrections": "workspace:*",
     "@repo/crm-hubspot": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/delivery": "workspace:*",

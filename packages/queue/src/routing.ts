@@ -1,3 +1,4 @@
+import { deterministicJobId } from "@repo/core";
 import { CONVERSION_QUEUES, contactKey, TRIAGE_QUEUE } from "./queues.ts";
 
 /**
@@ -131,6 +132,14 @@ export function routeCrmEvent(event: RoutableCrmEvent): RoutingDecision {
     reason: `${what}: not a stage or disposition change${guard}`,
     ...ownChange,
   };
+}
+
+/**
+ * The job ID for a stored CRM event's job on `queue`: deterministic from its dedupe key, so the intake and
+ * `ops backfill` can't make two jobs for one change.
+ */
+export function crmEventJobId(queue: string, dedupeKey: string): string {
+  return deterministicJobId(`${queue}:${dedupeKey}`);
 }
 
 /** The FIFO key of a conversion job: per contact, or per deal where the event names only the deal. */

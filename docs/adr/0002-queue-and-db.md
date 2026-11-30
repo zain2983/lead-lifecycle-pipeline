@@ -1,12 +1,13 @@
 # 0002. Queue and database: pg-boss in the app's Postgres
 
-- **Status:** accepted (queue core built in Phase 4, verified locally; the hosted re-runs are listed under "Not
-  yet verified")
-- **Date:** 2026-11-27, updated 2026-11-29 (Phase 4)
+- **Status:** accepted (queue core built in Phase 4, reliability in Phase 11, verified locally; the hosted re-runs
+  are listed under "Not yet verified")
+- **Date:** 2026-11-27, updated 2026-11-29 (Phase 4) and 2026-11-30 (Phase 11)
 - **Versions:** pg-boss 12.40.0 (schema 48), Prisma 7.10.1 with `@prisma/adapter-pg`, pg 8.23.1,
   `@vercel/functions` 3.11.4, Next.js 16.4.6, PostgreSQL 17, PgBouncer 1.26.1
 - **Evidence:** [`docs/evidence/spike-a/`](../evidence/spike-a/README.md),
-  [`docs/evidence/phase-4/`](../evidence/phase-4/README.md)
+  [`docs/evidence/phase-4/`](../evidence/phase-4/README.md),
+  [`docs/evidence/phase-11/`](../evidence/phase-11/README.md)
 
 ## Context
 
@@ -223,6 +224,58 @@ A round trip from the Mac to the hosted database is about 0.4 s (opening a conne
   (`pools.ts`). `migrate.yml` uses the rest; the pg-boss and Prisma CLIs have no connect retry, so it may need a
   re-run.
 
+## Phase 11: what the chaos suite showed (2026-11-30)
+
+Real Postgres and pg-boss, the app's queue definitions (with immediate retries and a 4 s time limit), the real
+handlers and ledger, and **fake** destinations. [Evidence](../evidence/phase-11/README.md).
+
+### Error classes decide what is retried
+
+Each failed call gets one class from its destination's classifier. Only the class decides:
+
+| Class                                        | What happens to a send                                               | What happens to a HubSpot read in a conversion job |
+| -------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
+| `rate_limited`, `transient`                  | the queue retries (about 2 to 3 hours), then the dead letter         | the same                                           |
+| `retry_later`                                | a delayed job 6 hours on, at most 8 times, then `rejected`           | the queue's retries                                |
+| `duplicate`                                  | the row is `duplicate`                                               | dead letter at once                                |
+| `bad_data`, `config`, `auth`, `unclassified` | the row is `rejected` (or stays `unknown`, below); the job completes | dead letter at once, no retries spent              |
+
+- This changes Phase 10: `auth` and `config` were retried with the rest. They now end the row, and
+  `pnpm ops redeliver` sends it again after the fix.
+- A dead letter without retries uses pg-boss's per-job settlement (`perJobResults`, status `deadletter`). Every
+  consumer registers through `workQueue`, so the worker and the sweeper behave alike. On a `hold` queue the contact
+  waits for `ops replay`, as after the last retry.
+- HubSpot reads have no `delivery_attempt` row: their class is in the job's output, which the dead-letter copy
+  keeps as `source_output`.
+- The triage job doesn't use the classes: its retries are unchanged.
+
+### Findings
+
+| Case                                              | What the tests showed                                                                                                                                                                                                                                                             |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sweeper under load                                | 900 jobs on three queues, 9 of them left `active` by a dead process: one pass expired and completed all of them in about 29 s with HubSpot's client limit lifted                                                                                                                  |
+| Throughput on the real limit                      | A conversion job made about 2.6 HubSpot requests. At the client's 50 per 10 s that is about 2 conversion jobs a second, so a 240 s sweep clears **roughly 470** (computed, not measured). More waits for the next pass                                                            |
+| Worker SIGKILLed mid-send                         | The job expires, is retried and resends the same event ID. The platform can receive it twice (Meta keeps the first copy; Google reads the repeat as an adjustment). The ledger holds **no attempt** for the killed send                                                           |
+| Killed send, then a policy forbids resending      | **A bug found and fixed:** the row could become `not_sent_policy` although the platform might have it. A claim left by a dead process, like an unanswered send, now keeps the row `unknown` until a platform answers                                                              |
+| Retry refused after an unanswered send            | Stays `unknown` (`unknown; retry refused: auth: …`). Only a refusal of the data itself (`bad_data`) ends it as `rejected`                                                                                                                                                         |
+| Claim lifetime (150 s) against the queue          | A retry while a dead process's claim is fresh is refused as busy and spends a retry. With the real 120 s limit and 30 to 60 s first backoff at most the first retry should meet it (reasoned, not measured)                                                                       |
+| Google token refused or unreachable               | **A bug found and fixed:** the error left the row `pending: sending` with no reason. The claim is now released: `rejected` (`auth`) or retried (`transient`)                                                                                                                      |
+| Timeout                                           | `unknown` on every attempt and after the dead letter; never `rejected`                                                                                                                                                                                                            |
+| 500, then success                                 | Two attempts (`unknown`/`transient`, `accepted`), no dead letter                                                                                                                                                                                                                  |
+| Dead letters replayed by two operators, and again | Each event accepted once; the second replay lists nothing. A row already accepted for processing is only polled                                                                                                                                                                   |
+| Changes arriving out of order                     | Each action is recorded once with the time it happened, and a redelivered webhook adds nothing. **Limit:** if two changes to the _same_ once-per-lead action arrive reversed, the first processed wins, so the event can carry the later time. A recorded time is never rewritten |
+
+### Replay, redeliver and backfill
+
+| Command              | For                                                             | Twice is safe because                                                       |
+| -------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pnpm ops replay`    | a job in a dead-letter queue                                    | the copy is deleted in the replay's transaction; the ledger blocks resends  |
+| `pnpm ops redeliver` | a `rejected` (or unwaited `unknown`) row whose job completed    | the row is reopened and its job sent in one transaction, under the row lock |
+| `pnpm ops backfill`  | a stored change or recorded event with no job and no ledger row | job IDs are deterministic; the ledger blocks resends                        |
+
+`redeliver` and `backfill` are dry runs unless `--apply`. The console's `/console/dlq` and
+`/console/deliveries/<id>` are read only, behind `ADMIN_PASSCODE` (HTTP Basic).
+
 ## Consequences
 
 - Every queue's `expireInSeconds` must be longer than its slowest handler: an expired job is retried while the
@@ -235,6 +288,7 @@ A round trip from the Mac to the hosted database is about 0.4 s (opening a conne
 
 ## Not yet verified
 
+- Which error codes the platforms actually return. The classifiers follow the documented shapes only.
 - The sweeper on Actions against the session pooler, and the local worker against the hosted database
   ([Phase 4 evidence](../evidence/phase-4/README.md), "Blocked on Zain").
 - `after()` and `attachDatabasePool` on real Vercel. Locally `attachDatabasePool` is a no-op

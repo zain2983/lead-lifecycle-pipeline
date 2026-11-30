@@ -1,0 +1,14 @@
+
+ RUN  v5.1.2 <repo>/packages/destinations/delivery
+
+stdout | test/sweep-load.test.ts > the sweeper under conversion load > expires the jobs a dead process held, and drains every queue
+{"msg":"sweep under load","jobs":900,"stuck":9,"processed":900,"failed":0,"supervisedMs":79,"seconds":28.734,"jobsPerSecond":31,"hubspotRequests":1541}
+
+ ✓ test/sweep-load.test.ts > the sweeper under conversion load > expires the jobs a dead process held, and drains every queue 38795ms
+ ✓ test/sweep-load.test.ts > the sweeper under conversion load > stops at its budget and leaves the rest for the next pass 4599ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  23:45:31
+   Duration  44.25s (tests 99%, import 1%)
+

@@ -1,0 +1,23 @@
+
+ RUN  v5.1.2 <repo>/packages/corrections
+
+(node:22480) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ test/corrections.test.ts > a confirmed-spam lead (Phase 12's done-when) > ends as an approved, versioned retraction file and cannot_adjust_original_not_recorded 1148ms
+ ✓ test/corrections.test.ts > retractions > marks a recorded original prepared, then submitted when a person records the upload 653ms
+ ✓ test/corrections.test.ts > retractions > quarantines anything past 54 days, and a row that ran out before its upload 702ms
+ ✓ test/corrections.test.ts > retractions > writes no row for an original that never left, and withholds it from then on 268ms
+ ✓ test/corrections.test.ts > retractions > does nothing without evidence, for a duplicate, or once the label is changed again 860ms
+ ✓ test/corrections.test.ts > retractions > takes an operator's confirmation with evidence, and a privacy deletion clears the note 453ms
+ ✓ test/corrections.test.ts > retractions > approves only what was shown 351ms
+ ✓ test/corrections.test.ts > restatements > restates the total under the original ID, time and destination, only once accepted 428ms
+ ✓ test/corrections.test.ts > restatements > never restates an original Google refused: it would create a conversion 321ms
+ ✓ test/corrections.test.ts > restatements > calls an unanswered restatement unknown, and sends the same one again 716ms
+ ✓ test/corrections.test.ts > restatements > refuses a total that isn't a partial refund 305ms
+ ✓ test/corrections.test.ts > the upload file > writes each instant with its offset, and the same rows as the same bytes 3ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  23:55:22
+   Duration  7.26s (tests 87%, transform 10%, import 3%)
+
