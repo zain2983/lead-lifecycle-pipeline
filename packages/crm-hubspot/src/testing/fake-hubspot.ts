@@ -176,6 +176,7 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
     defaultProperties(start).map((p) => [p.name, p]),
   );
   const contacts = new Map<string, FakeContact>();
+  const deals = new Map<string, { properties: Record<string, string>; contactIds: string[] }>();
   let nextId = 1001;
   const requests: FakeRequest[] = [];
   const faults: Fault[] = [];
@@ -258,6 +259,37 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
         if (value !== undefined) props[name] = value;
       }
       return { status: 200, body: { ...view, properties: props } };
+    }
+
+    // --- One deal, with its associated contacts ---
+    const dealMatch = new RegExp(`^/crm/objects/${API}/0-3/(\\d+)$`).exec(path);
+    if (dealMatch && method === "GET") {
+      const id = dealMatch[1] ?? "";
+      const deal = deals.get(id);
+      if (!deal) return error(404, "OBJECT_NOT_FOUND", "resource not found");
+      const at = start;
+      return {
+        status: 200,
+        body: {
+          id,
+          properties: deal.properties,
+          createdAt: at,
+          updatedAt: at,
+          archived: false,
+          ...(query.get("associations") === "contacts" && deal.contactIds.length > 0
+            ? {
+                associations: {
+                  contacts: {
+                    results: deal.contactIds.map((contact) => ({
+                      id: contact,
+                      type: "deal_to_contact",
+                    })),
+                  },
+                },
+              }
+            : {}),
+        },
+      };
     }
 
     // --- Property groups ---
@@ -540,6 +572,12 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
         };
         contacts.set(contact.id, contact);
         return contact.id;
+      },
+      /** A deal made in HubSpot, associated with contacts. */
+      addDeal(values: Record<string, string>, contactIds: string[]): string {
+        const id = String(nextId++);
+        deals.set(id, { properties: { ...values }, contactIds: [...contactIds] });
+        return id;
       },
       /** A contact deleted in HubSpot (a privacy deletion, or a merge). */
       deleteContact(id: string) {
