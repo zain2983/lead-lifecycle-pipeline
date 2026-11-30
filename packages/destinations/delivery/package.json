@@ -1,0 +1,29 @@
+{
+  "name": "@repo/delivery",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Conversion events, routing against the lead's facts, the delivery ledger and the conversion queue handlers",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@repo/core": "workspace:*",
+    "@repo/crm-hubspot": "workspace:*",
+    "@repo/db": "workspace:*",
+    "@repo/dest-google-datamanager": "workspace:*",
+    "@repo/dest-meta-capi": "workspace:*",
+    "@repo/identity": "workspace:*",
+    "@repo/queue": "workspace:*",
+    "@repo/synthetic": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
