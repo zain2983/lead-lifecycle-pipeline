@@ -52,6 +52,12 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           SENTRY_CRON_URL: ${{ secrets.SENTRY_CRON_URL }}
         run: pnpm ops reconcile --date "$CLICK_DATE" --alert --out reconciliation.md
+      # Counts what is past retention. It deletes only once the repository variable RETENTION_APPLY is true.
+      - name: Retention
+        if: ${{ !cancelled() && !inputs.date }}
+        env:
+          APPLY: ${{ vars.RETENTION_APPLY == 'true' && '--apply' || '' }}
+        run: pnpm ops retention $APPLY
       - name: Keep the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

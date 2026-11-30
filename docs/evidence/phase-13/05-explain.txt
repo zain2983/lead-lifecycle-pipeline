@@ -1,0 +1,331 @@
+NOTICE:  index "lead_submitted_at_idx" does not exist, skipping
+NOTICE:  index "crm_event_occurred_at_idx" does not exist, skipping
+NOTICE:  index "conversion_event_event_time_idx" does not exist, skipping
+NOTICE:  index "delivery_attempt_started_at_idx" does not exist, skipping
+NOTICE:  index "consent_record_recorded_at_idx" does not exist, skipping
+
+=== before: 01-leads-without-contact.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Sort (actual rows=100 loops=1)
+        Sort Key: submitted_at DESC
+        Sort Method: top-N heapsort  Memory: 37kB
+        ->  Bitmap Heap Scan on lead l (actual rows=513 loops=1)
+              Recheck Cond: ((submitted_at >= (now() - '7 days'::interval)) AND (submitted_at < (now() - '00:15:00'::interval)) AND (hubspot_contact_id IS NULL))
+              Filter: ((hubspot_target_portal_id IS NOT NULL) AND (pii_purged_at IS NULL) AND (source = 'web_form'::lead_source))
+              Rows Removed by Filter: 16
+              Heap Blocks: exact=502
+              ->  BitmapAnd (actual rows=0 loops=1)
+                    ->  Bitmap Index Scan on lead_site_id_submitted_at_idx (actual rows=3991 loops=1)
+                          Index Cond: ((submitted_at >= (now() - '7 days'::interval)) AND (submitted_at < (now() - '00:15:00'::interval)))
+                    ->  Bitmap Index Scan on lead_hubspot_portal_id_hubspot_contact_id_key (actual rows=4488 loops=1)
+                          Index Cond: (hubspot_contact_id IS NULL)
+Planning Time: 0.533 ms
+Execution Time: 13.876 ms
+
+=== before: 02-stage-changes-without-conversion.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Nested Loop Anti Join (actual rows=100 loops=1)
+        ->  Gather Merge (actual rows=101 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              ->  Sort (actual rows=407 loops=3)
+                    Sort Key: c.occurred_at DESC
+                    Sort Method: quicksort  Memory: 242kB
+                    Worker 0:  Sort Method: quicksort  Memory: 166kB
+                    Worker 1:  Sort Method: quicksort  Memory: 100kB
+                    ->  Parallel Seq Scan on crm_event c (actual rows=1263 loops=3)
+                          Filter: ((property_name = ANY ('{lifecyclestage,dealstage}'::text[])) AND (property_value = ANY ('{marketingqualifiedlead,salesqualifiedlead,closedwon}'::text[])) AND (occurred_at >= (now() - '7 days'::interval)))
+                          Rows Removed by Filter: 266003
+        ->  Index Only Scan using conversion_event_crm_event_id_idx on conversion_event e (actual rows=0 loops=101)
+              Index Cond: (crm_event_id = c.id)
+              Heap Fetches: 1
+Planning Time: 0.959 ms
+Execution Time: 74.646 ms
+
+=== before: 03-conversions-without-ledger-row.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Sort (actual rows=100 loops=1)
+        Sort Key: e.event_time DESC
+        Sort Method: quicksort  Memory: 32kB
+        ->  Gather (actual rows=107 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              ->  Parallel Hash Right Anti Join (actual rows=36 loops=3)
+                    Hash Cond: ((s.conversion_event_id = e.id) AND (s.destination = "*VALUES*".column1))
+                    ->  Parallel Seq Scan on delivery_status s (actual rows=128520 loops=3)
+                    ->  Parallel Hash (actual rows=2483 loops=3)
+                          Buckets: 8192  Batches: 1  Memory Usage: 640kB
+                          ->  Nested Loop (actual rows=2483 loops=3)
+                                ->  Parallel Seq Scan on conversion_event e (actual rows=1241 loops=3)
+                                      Filter: ((event_time >= (now() - '7 days'::interval)) AND (event_time < (now() - '00:15:00'::interval)))
+                                      Rows Removed by Filter: 63099
+                                ->  Values Scan on "*VALUES*" (actual rows=2 loops=3724)
+Planning Time: 0.581 ms
+Execution Time: 65.885 ms
+
+=== before: 04-stuck-deliveries.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Sort (actual rows=100 loops=1)
+        Sort Key: updated_at
+        Sort Method: top-N heapsort  Memory: 32kB
+        ->  Bitmap Heap Scan on delivery_status s (actual rows=893 loops=1)
+              Recheck Cond: (state = ANY ('{pending,unknown}'::delivery_state[]))
+              Filter: (updated_at < (now() - '1 day'::interval))
+              Rows Removed by Filter: 83
+              Heap Blocks: exact=840
+              ->  Bitmap Index Scan on delivery_status_state_destination_idx (actual rows=2097 loops=1)
+                    Index Cond: (state = ANY ('{pending,unknown}'::delivery_state[]))
+Planning Time: 0.097 ms
+Execution Time: 1.169 ms
+
+=== before: 05-send-errors-by-day.sql ===
+Incremental Sort (actual rows=20 loops=1)
+  Sort Key: (date_trunc('day'::text, started_at, 'UTC'::text)) DESC, (count(*)) DESC
+  Presorted Key: (date_trunc('day'::text, started_at, 'UTC'::text))
+  Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB
+  ->  Finalize GroupAggregate (actual rows=20 loops=1)
+        Group Key: (date_trunc('day'::text, started_at, 'UTC'::text)), destination, status, (COALESCE(error_class, '-'::text)), http_status
+        ->  Gather Merge (actual rows=23 loops=1)
+              Workers Planned: 1
+              Workers Launched: 1
+              ->  Partial GroupAggregate (actual rows=12 loops=2)
+                    Group Key: (date_trunc('day'::text, started_at, 'UTC'::text)), destination, status, (COALESCE(error_class, '-'::text)), http_status
+                    ->  Sort (actual rows=42 loops=2)
+                          Sort Key: (date_trunc('day'::text, started_at, 'UTC'::text)) DESC, destination, status, (COALESCE(error_class, '-'::text)), http_status
+                          Sort Method: quicksort  Memory: 28kB
+                          Worker 0:  Sort Method: quicksort  Memory: 25kB
+                          ->  Parallel Seq Scan on delivery_attempt a (actual rows=42 loops=2)
+                                Filter: ((status = ANY ('{rejected,unknown,partial}'::delivery_state[])) AND (started_at >= (now() - '7 days'::interval)))
+                                Rows Removed by Filter: 96703
+Planning Time: 0.323 ms
+Execution Time: 14.185 ms
+
+=== before: 06-click-capture-by-day.sql ===
+GroupAggregate (actual rows=250 loops=1)
+  Group Key: (date_trunc('day'::text, l.submitted_at, 'UTC'::text)), s.key
+  ->  Sort (actual rows=7699 loops=1)
+        Sort Key: (date_trunc('day'::text, l.submitted_at, 'UTC'::text)) DESC, s.key
+        Sort Method: quicksort  Memory: 950kB
+        ->  Hash Left Join (actual rows=7699 loops=1)
+              Hash Cond: (l.session_id = v.id)
+              ->  Hash Join (actual rows=7699 loops=1)
+                    Hash Cond: (l.site_id = s.id)
+                    ->  Bitmap Heap Scan on lead l (actual rows=7719 loops=1)
+                          Recheck Cond: (submitted_at >= (now() - '14 days'::interval))
+                          Filter: (source = 'web_form'::lead_source)
+                          Rows Removed by Filter: 143
+                          Heap Blocks: exact=751
+                          ->  Bitmap Index Scan on lead_site_id_submitted_at_idx (actual rows=7962 loops=1)
+                                Index Cond: (submitted_at >= (now() - '14 days'::interval))
+                    ->  Hash (actual rows=27 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          ->  Seq Scan on site s (actual rows=27 loops=1)
+              ->  Hash (actual rows=1999 loops=1)
+                    Buckets: 2048  Batches: 1  Memory Usage: 202kB
+                    ->  Seq Scan on attribution_session v (actual rows=1999 loops=1)
+Planning Time: 0.852 ms
+Execution Time: 10.555 ms
+
+=== before: 07-consent-by-day.sql ===
+Sort (actual rows=30 loops=1)
+  Sort Key: (date_trunc('day'::text, recorded_at, 'UTC'::text)) DESC, ad_user_data
+  Sort Method: quicksort  Memory: 26kB
+  ->  HashAggregate (actual rows=30 loops=1)
+        Group Key: date_trunc('day'::text, recorded_at, 'UTC'::text), ad_user_data
+        Batches: 1  Memory Usage: 217kB
+        ->  Bitmap Heap Scan on consent_record c (actual rows=7871 loops=1)
+              Recheck Cond: (recorded_at >= (now() - '14 days'::interval))
+              Heap Blocks: exact=604
+              ->  Bitmap Index Scan on consent_record_session_id_recorded_at_idx (actual rows=7871 loops=1)
+                    Index Cond: (recorded_at >= (now() - '14 days'::interval))
+Planning Time: 0.605 ms
+Execution Time: 16.771 ms
+
+=== before: 08-one-person-counted-twice.sql ===
+Limit (actual rows=50 loops=1)
+  ->  Sort (actual rows=50 loops=1)
+        Sort Key: (count(*)) DESC
+        Sort Method: top-N heapsort  Memory: 33kB
+        ->  GroupAggregate (actual rows=178 loops=1)
+              Group Key: l.site_id, l.email, e.action
+              Filter: (count(DISTINCT l.id) > 1)
+              Rows Removed by Filter: 3133
+              ->  Gather Merge (actual rows=3556 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    ->  Sort (actual rows=1185 loops=3)
+                          Sort Key: l.site_id, l.email, e.action, l.submitted_at
+                          Sort Method: quicksort  Memory: 154kB
+                          Worker 0:  Sort Method: quicksort  Memory: 183kB
+                          Worker 1:  Sort Method: quicksort  Memory: 96kB
+                          ->  Parallel Hash Join (actual rows=1185 loops=3)
+                                Hash Cond: (e.lead_id = l.id)
+                                ->  Parallel Seq Scan on conversion_event e (actual rows=64340 loops=3)
+                                ->  Parallel Hash (actual rows=1325 loops=3)
+                                      Buckets: 4096  Batches: 1  Memory Usage: 448kB
+                                      ->  Parallel Seq Scan on lead l (actual rows=1325 loops=3)
+                                            Filter: ((email IS NOT NULL) AND (submitted_at >= (now() - '7 days'::interval)))
+                                            Rows Removed by Filter: 65939
+Planning Time: 0.526 ms
+Execution Time: 40.773 ms
+
+=== after: 01-leads-without-contact.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Sort (actual rows=100 loops=1)
+        Sort Key: submitted_at DESC
+        Sort Method: top-N heapsort  Memory: 37kB
+        ->  Bitmap Heap Scan on lead l (actual rows=513 loops=1)
+              Recheck Cond: ((submitted_at >= (now() - '7 days'::interval)) AND (submitted_at < (now() - '00:15:00'::interval)) AND (hubspot_contact_id IS NULL))
+              Filter: ((hubspot_target_portal_id IS NOT NULL) AND (pii_purged_at IS NULL) AND (source = 'web_form'::lead_source))
+              Rows Removed by Filter: 16
+              Heap Blocks: exact=499
+              ->  BitmapAnd (actual rows=0 loops=1)
+                    ->  Bitmap Index Scan on lead_submitted_at_idx (actual rows=3924 loops=1)
+                          Index Cond: ((submitted_at >= (now() - '7 days'::interval)) AND (submitted_at < (now() - '00:15:00'::interval)))
+                    ->  Bitmap Index Scan on lead_hubspot_portal_id_hubspot_contact_id_key (actual rows=4488 loops=1)
+                          Index Cond: (hubspot_contact_id IS NULL)
+Planning Time: 0.315 ms
+Execution Time: 5.105 ms
+
+=== after: 02-stage-changes-without-conversion.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Nested Loop Anti Join (actual rows=100 loops=1)
+        ->  Index Scan Backward using crm_event_occurred_at_idx on crm_event c (actual rows=101 loops=1)
+              Index Cond: (occurred_at >= (now() - '7 days'::interval))
+              Filter: ((property_name = ANY ('{lifecyclestage,dealstage}'::text[])) AND (property_value = ANY ('{marketingqualifiedlead,salesqualifiedlead,closedwon}'::text[])))
+              Rows Removed by Filter: 417
+        ->  Index Only Scan using conversion_event_crm_event_id_idx on conversion_event e (actual rows=0 loops=101)
+              Index Cond: (crm_event_id = c.id)
+              Heap Fetches: 1
+Planning Time: 0.411 ms
+Execution Time: 2.729 ms
+
+=== after: 03-conversions-without-ledger-row.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Gather Merge (actual rows=100 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        ->  Sort (actual rows=33 loops=3)
+              Sort Key: e.event_time DESC
+              Sort Method: quicksort  Memory: 32kB
+              Worker 0:  Sort Method: quicksort  Memory: 25kB
+              Worker 1:  Sort Method: quicksort  Memory: 25kB
+              ->  Parallel Hash Right Anti Join (actual rows=36 loops=3)
+                    Hash Cond: ((s.conversion_event_id = e.id) AND (s.destination = "*VALUES*".column1))
+                    ->  Parallel Seq Scan on delivery_status s (actual rows=128520 loops=3)
+                    ->  Parallel Hash (actual rows=2483 loops=3)
+                          Buckets: 8192  Batches: 1  Memory Usage: 608kB
+                          ->  Nested Loop (actual rows=7448 loops=1)
+                                ->  Parallel Bitmap Heap Scan on conversion_event e (actual rows=3724 loops=1)
+                                      Recheck Cond: ((event_time >= (now() - '7 days'::interval)) AND (event_time < (now() - '00:15:00'::interval)))
+                                      Heap Blocks: exact=2315
+                                      ->  Bitmap Index Scan on conversion_event_event_time_idx (actual rows=3724 loops=1)
+                                            Index Cond: ((event_time >= (now() - '7 days'::interval)) AND (event_time < (now() - '00:15:00'::interval)))
+                                ->  Values Scan on "*VALUES*" (actual rows=2 loops=3724)
+Planning Time: 0.337 ms
+Execution Time: 28.564 ms
+
+=== after: 04-stuck-deliveries.sql ===
+Limit (actual rows=100 loops=1)
+  ->  Sort (actual rows=100 loops=1)
+        Sort Key: updated_at
+        Sort Method: top-N heapsort  Memory: 32kB
+        ->  Bitmap Heap Scan on delivery_status s (actual rows=893 loops=1)
+              Recheck Cond: (state = ANY ('{pending,unknown}'::delivery_state[]))
+              Filter: (updated_at < (now() - '1 day'::interval))
+              Rows Removed by Filter: 83
+              Heap Blocks: exact=840
+              ->  Bitmap Index Scan on delivery_status_state_destination_idx (actual rows=2097 loops=1)
+                    Index Cond: (state = ANY ('{pending,unknown}'::delivery_state[]))
+Planning Time: 0.246 ms
+Execution Time: 1.061 ms
+
+=== after: 05-send-errors-by-day.sql ===
+Incremental Sort (actual rows=20 loops=1)
+  Sort Key: (date_trunc('day'::text, started_at, 'UTC'::text)) DESC, (count(*)) DESC
+  Presorted Key: (date_trunc('day'::text, started_at, 'UTC'::text))
+  Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB
+  ->  GroupAggregate (actual rows=20 loops=1)
+        Group Key: (date_trunc('day'::text, started_at, 'UTC'::text)), destination, status, (COALESCE(error_class, '-'::text)), http_status
+        ->  Sort (actual rows=85 loops=1)
+              Sort Key: (date_trunc('day'::text, started_at, 'UTC'::text)) DESC, destination, status, (COALESCE(error_class, '-'::text)), http_status
+              Sort Method: quicksort  Memory: 29kB
+              ->  Index Scan using delivery_attempt_started_at_idx on delivery_attempt a (actual rows=85 loops=1)
+                    Index Cond: (started_at >= (now() - '7 days'::interval))
+                    Filter: (status = ANY ('{rejected,unknown,partial}'::delivery_state[]))
+                    Rows Removed by Filter: 3909
+Planning Time: 0.177 ms
+Execution Time: 3.181 ms
+
+=== after: 06-click-capture-by-day.sql ===
+GroupAggregate (actual rows=250 loops=1)
+  Group Key: (date_trunc('day'::text, l.submitted_at, 'UTC'::text)), s.key
+  ->  Sort (actual rows=7699 loops=1)
+        Sort Key: (date_trunc('day'::text, l.submitted_at, 'UTC'::text)) DESC, s.key
+        Sort Method: quicksort  Memory: 950kB
+        ->  Hash Left Join (actual rows=7699 loops=1)
+              Hash Cond: (l.session_id = v.id)
+              ->  Hash Join (actual rows=7699 loops=1)
+                    Hash Cond: (l.site_id = s.id)
+                    ->  Bitmap Heap Scan on lead l (actual rows=7719 loops=1)
+                          Recheck Cond: (submitted_at >= (now() - '14 days'::interval))
+                          Filter: (source = 'web_form'::lead_source)
+                          Rows Removed by Filter: 143
+                          Heap Blocks: exact=749
+                          ->  Bitmap Index Scan on lead_submitted_at_idx (actual rows=7862 loops=1)
+                                Index Cond: (submitted_at >= (now() - '14 days'::interval))
+                    ->  Hash (actual rows=27 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          ->  Seq Scan on site s (actual rows=27 loops=1)
+              ->  Hash (actual rows=1999 loops=1)
+                    Buckets: 2048  Batches: 1  Memory Usage: 202kB
+                    ->  Seq Scan on attribution_session v (actual rows=1999 loops=1)
+Planning Time: 0.554 ms
+Execution Time: 10.222 ms
+
+=== after: 07-consent-by-day.sql ===
+Sort (actual rows=30 loops=1)
+  Sort Key: (date_trunc('day'::text, recorded_at, 'UTC'::text)) DESC, ad_user_data
+  Sort Method: quicksort  Memory: 26kB
+  ->  HashAggregate (actual rows=30 loops=1)
+        Group Key: date_trunc('day'::text, recorded_at, 'UTC'::text), ad_user_data
+        Batches: 1  Memory Usage: 217kB
+        ->  Bitmap Heap Scan on consent_record c (actual rows=7871 loops=1)
+              Recheck Cond: (recorded_at >= (now() - '14 days'::interval))
+              Heap Blocks: exact=604
+              ->  Bitmap Index Scan on consent_record_recorded_at_idx (actual rows=7871 loops=1)
+                    Index Cond: (recorded_at >= (now() - '14 days'::interval))
+Planning Time: 0.220 ms
+Execution Time: 7.381 ms
+
+=== after: 08-one-person-counted-twice.sql ===
+Limit (actual rows=50 loops=1)
+  ->  Sort (actual rows=50 loops=1)
+        Sort Key: (count(*)) DESC
+        Sort Method: top-N heapsort  Memory: 33kB
+        ->  GroupAggregate (actual rows=178 loops=1)
+              Group Key: l.site_id, l.email, e.action
+              Filter: (count(DISTINCT l.id) > 1)
+              Rows Removed by Filter: 3133
+              ->  Gather Merge (actual rows=3556 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    ->  Sort (actual rows=1185 loops=3)
+                          Sort Key: l.site_id, l.email, e.action, l.submitted_at
+                          Sort Method: quicksort  Memory: 293kB
+                          Worker 0:  Sort Method: quicksort  Memory: 66kB
+                          Worker 1:  Sort Method: quicksort  Memory: 97kB
+                          ->  Parallel Hash Join (actual rows=1185 loops=3)
+                                Hash Cond: (e.lead_id = l.id)
+                                ->  Parallel Seq Scan on conversion_event e (actual rows=64340 loops=3)
+                                ->  Parallel Hash (actual rows=1325 loops=3)
+                                      Buckets: 4096  Batches: 1  Memory Usage: 416kB
+                                      ->  Parallel Bitmap Heap Scan on lead l (actual rows=3976 loops=1)
+                                            Recheck Cond: (submitted_at >= (now() - '7 days'::interval))
+                                            Filter: (email IS NOT NULL)
+                                            Rows Removed by Filter: 9
+                                            Heap Blocks: exact=653
+                                            ->  Bitmap Index Scan on lead_submitted_at_idx (actual rows=3985 loops=1)
+                                                  Index Cond: (submitted_at >= (now() - '7 days'::interval))
+Planning Time: 0.398 ms
+Execution Time: 19.848 ms
