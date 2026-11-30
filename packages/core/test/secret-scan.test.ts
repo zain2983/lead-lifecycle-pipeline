@@ -6,7 +6,7 @@ import { findSecrets, isForbiddenFile } from "../src/secret-scan.ts";
 const root = path.resolve(import.meta.dirname, "../../..");
 // Every example is built from pieces, so this file passes the scan it tests.
 const postgres = (password: string, host: string) =>
-  ["postgresql:/", `/app.user:${password}`].join("") + `@${host}:5432/app`;
+  `${["postgresql:/", "/app.user"].join("")}:${password}@${host}:5432/app`;
 
 describe("findSecrets", () => {
   it.each([
