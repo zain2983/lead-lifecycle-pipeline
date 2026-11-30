@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { parseBackfillArgs } from "../src/ops/backfill.ts";
 import { main } from "../src/ops/main.ts";
 import { formatAge, parseQueuesArgs } from "../src/ops/queues.ts";
+import { parseRedeliverArgs } from "../src/ops/redeliver.ts";
 import { parseReplayArgs, parseSince } from "../src/ops/replay.ts";
 import { blockedWarnings, parseSweepArgs } from "../src/ops/sweep.ts";
 
@@ -40,6 +42,25 @@ describe("ops replay arguments", () => {
     expect(() => parseReplayArgs(["--queue", "triage-dlq", "--since", "1h"])).toThrow(/--queue/);
     expect(() => parseReplayArgs(["--queue", "triage"])).toThrow(/--since is required/);
     expect(() => parseReplayArgs(["--since", "1h"])).toThrow(/--queue/);
+  });
+});
+
+describe("ops backfill and redeliver arguments", () => {
+  it("are dry runs unless --apply, and need --since", () => {
+    expect(parseBackfillArgs(["--since", "7d", "--portal", "123"])).toMatchObject({
+      apply: false,
+      portalId: 123n,
+    });
+    expect(() => parseBackfillArgs([])).toThrow(/--since is required/);
+    expect(() => parseBackfillArgs(["--since", "1h", "--portal", "x"])).toThrow(/--portal/);
+    const meta = ["--destination", "meta", "--since", "1h"];
+    expect(parseRedeliverArgs(meta)).toMatchObject({ apply: false, states: ["rejected"] });
+    expect(parseRedeliverArgs([...meta, "--include-unknown", "--apply"])).toMatchObject({
+      apply: true,
+      states: ["rejected", "unknown"],
+    });
+    expect(() => parseRedeliverArgs([...meta, "--class", "oops"])).toThrow(/--class/);
+    expect(() => parseRedeliverArgs(["--since", "1h"])).toThrow(/--destination/);
   });
 });
 

@@ -8,6 +8,7 @@ export {
   releaseDeadLettered,
   type SchemaOption,
 } from "./dead-letter.ts";
+export { type DeadLetterRow, listDeadLettered } from "./dead-letter-list.ts";
 export {
   assertDrainableAfterResponse,
   type DrainSummary,
@@ -61,6 +62,7 @@ export {
   CONVERSION_TRIGGERS,
   type ConversionCrmJobData,
   conversionJobKey,
+  crmEventJobId,
   OWN_CHANGE_SOURCES,
   type RoutableCrmEvent,
   type RoutingDecision,

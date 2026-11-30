@@ -1,5 +1,6 @@
 // Conversion delivery: events from CRM changes, routing against the lead's facts, the ledger and the
 // handlers of the two conversion queues.
+export { type BackfillItem, type BackfillOptions, backfill } from "./backfill.ts";
 export { googleFromEnv, metaFromEnv, parsePortalPairs, portalMappingFromEnv } from "./config.ts";
 export {
   CREDENTIAL_RECHECK_MS,

@@ -1,4 +1,3 @@
-import { deterministicJobId } from "@repo/core";
 import { crmEventDedupeKey, type HubSpotWebhookEvent, purgeLeadPii } from "@repo/crm-hubspot";
 import type { PrismaClient } from "@repo/db";
 import {
@@ -6,6 +5,7 @@ import {
   type ConversionCrmJobData,
   contactKey,
   conversionJobKey,
+  crmEventJobId,
   type JobInsert,
   type PgBoss,
   prismaTxDb,
@@ -29,6 +29,8 @@ import {
  * property names only, never a contact's personal data.
  */
 
+export { crmEventJobId };
+
 export interface IngestSummary {
   received: number;
   stored: number;
@@ -44,11 +46,6 @@ export interface IngestOptions {
 }
 
 const defaultLog = (event: Record<string, unknown>) => console.info(JSON.stringify(event));
-
-/** The job ID for an event's job on `queue`: deterministic, so a second send can't make a second job. */
-export function crmEventJobId(queue: string, dedupeKey: string): string {
-  return deterministicJobId(`${queue}:${dedupeKey}`);
-}
 
 export async function ingestHubSpotEvents(
   prisma: PrismaClient,
