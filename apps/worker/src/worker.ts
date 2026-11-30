@@ -120,7 +120,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       log({
         msg: "worker ready",
         consuming: consumed,
-        // Nothing sends to these yet; their handlers arrive with Phases 9 and 10.
+        // `hubspot-upsert` arrives with Phase 9; the conversion queues need the HubSpot credentials.
         noHandlerYet: queues.map((queue) => queue.name).filter((name) => !consumed.includes(name)),
         created: ensured.created,
         updated: ensured.updated,

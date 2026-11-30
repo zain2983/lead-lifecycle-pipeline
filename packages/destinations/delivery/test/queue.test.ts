@@ -1,0 +1,68 @@
+import { loadEnv } from "@repo/core";
+import {
+  APP_QUEUES,
+  conversionJobKey,
+  drainQueues,
+  ensureQueues,
+  type PgBoss,
+  queueDefinitions,
+} from "@repo/queue";
+import { createIsolatedSchema, type IsolatedSchema } from "@repo/queue/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { conversionHandlers } from "../src/handlers.ts";
+import { startWorld, type World } from "./helpers.ts";
+
+// The handlers on the real queue definitions (key_strict_fifo, held on dead-letter), in a pg-boss schema
+// of their own.
+let world: World;
+let isolated: IsolatedSchema;
+let boss: PgBoss;
+
+beforeAll(async () => {
+  world = await startWorld();
+  isolated = await createIsolatedSchema(loadEnv(["database"]).DATABASE_URL);
+  boss = isolated.boss();
+  await boss.start();
+  await ensureQueues(boss, queueDefinitions(APP_QUEUES));
+});
+afterAll(async () => {
+  await isolated?.drop();
+  await world?.close();
+});
+
+describe("on the queues", () => {
+  it("delivers from a crm_change job, and its delayed poll holds nobody's later jobs", async () => {
+    const contact = world.seededContact((lead) => lead.vertical === "b2b_saas");
+    const handlers = conversionHandlers({
+      ...world.deps,
+      schedule: async ({ queue, data, id, singletonKey, startAfter }) => {
+        // The test clock is not the database's: keep the same distance from now.
+        const delay = startAfter.getTime() - world.clock.now.getTime();
+        await boss.send(queue, data, {
+          id,
+          singletonKey,
+          startAfter: new Date(Date.now() + delay),
+        });
+      },
+    });
+    const send = async (value: string) => {
+      const job = await world.change({ objectId: contact.id, value });
+      const singletonKey = conversionJobKey(world.portalId, "contact", contact.id);
+      for (const queue of Object.keys(handlers)) await boss.send(queue, job, { singletonKey });
+    };
+    await send("salesqualifiedlead");
+    const first = await drainQueues(boss, handlers, { timeoutSeconds: 20 });
+    expect(first).toMatchObject({ processed: 2, failed: 0 });
+    // The same contact's next change runs while the first one's status check is still 30 minutes away.
+    await send("marketingqualifiedlead");
+    const second = await drainQueues(boss, handlers, { timeoutSeconds: 20 });
+    expect(second).toMatchObject({ processed: 2, failed: 0 });
+
+    const waiting = (await boss.findJobs<{ kind: string }>("conversion-google")).filter(
+      (job) => job.state === "created",
+    );
+    expect(waiting.map((job) => job.data.kind)).toEqual(["poll", "poll"]);
+    expect(world.google.ingests.filter((i) => !i.validateOnly)).toHaveLength(2);
+    expect(world.meta.requests).toHaveLength(2);
+  });
+});
