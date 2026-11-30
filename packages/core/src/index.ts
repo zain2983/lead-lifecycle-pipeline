@@ -50,3 +50,4 @@ export {
   SIGNAL_VERSION,
   type SiteVertical,
 } from "./signals.ts";
+export { type SalesStage, stageConversion } from "./stages.ts";

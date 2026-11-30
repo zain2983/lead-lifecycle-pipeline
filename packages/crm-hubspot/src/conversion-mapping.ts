@@ -1,4 +1,9 @@
-import type { ConversionActionName, SiteVertical } from "@repo/core";
+import {
+  type ConversionActionName,
+  type SalesStage,
+  type SiteVertical,
+  stageConversion,
+} from "@repo/core";
 
 /**
  * HubSpot stage and disposition changes → conversion action, tier and who recorded it
@@ -63,13 +68,6 @@ export interface MappingContext {
   simulatedTriage?: boolean;
 }
 
-type Stage = "mql" | "sql" | "showed" | "won";
-
-const ACTIONS: Record<"rehab" | "default", Record<Stage, ConversionActionName>> = {
-  default: { mql: "mql", sql: "sql_accepted", showed: "showed", won: "closed_won" },
-  rehab: { mql: "qualified_call", sql: "verified", showed: "showed", won: "admit" },
-};
-
 const none = (reason: string): MappingOutcome => ({ type: "none", reason });
 
 /** Who made a change, if it was a person or the sales simulator standing in for one. */
@@ -87,7 +85,7 @@ export function salesRecorder(
     : null;
 }
 
-function stageOf(change: CrmChange, context: MappingContext): Stage | null {
+function stageOf(change: CrmChange, context: MappingContext): SalesStage | null {
   const { objectType, propertyName, propertyValue } = change;
   if (objectType === "contact" && propertyName === "lifecyclestage") {
     if (propertyValue === "marketingqualifiedlead") return "mql";
@@ -102,7 +100,6 @@ function stageOf(change: CrmChange, context: MappingContext): Stage | null {
 
 /** What one property change means for conversions. */
 export function mapCrmChange(change: CrmChange, context: MappingContext): MappingOutcome {
-  const actions = ACTIONS[context.vertical === "rehab" ? "rehab" : "default"];
   if (change.objectType === "contact" && change.propertyName === "triage_disposition") {
     const value = change.propertyValue;
     if (value === "spam" || value === "duplicate") {
@@ -120,7 +117,8 @@ export function mapCrmChange(change: CrmChange, context: MappingContext): Mappin
     if (!person) {
       return none("qualified was set through the API with no recorded approval");
     }
-    return { type: "conversion", action: actions.mql, tier: "secondary", recordedBy: person };
+    const { action } = stageConversion(context.vertical, "mql");
+    return { type: "conversion", action, tier: "secondary", recordedBy: person };
   }
 
   const stage = stageOf(change, context);
@@ -132,10 +130,6 @@ export function mapCrmChange(change: CrmChange, context: MappingContext): Mappin
         `sourceId ${change.sourceId ? "not listed" : "missing"})`,
     );
   }
-  return {
-    type: "conversion",
-    action: actions[stage],
-    tier: stage === "mql" ? "secondary" : "primary",
-    recordedBy,
-  };
+  const { action, tier } = stageConversion(context.vertical, stage);
+  return { type: "conversion", action, tier, recordedBy };
 }

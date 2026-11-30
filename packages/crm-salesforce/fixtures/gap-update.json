@@ -1,0 +1,18 @@
+{
+  "ChangeEventHeader": {
+    "entityName": "Opportunity",
+    "recordIds": ["0065f00000UloqVAAR"],
+    "changeType": "GAP_UPDATE",
+    "changeOrigin": "",
+    "transactionKey": "0006e1b4-6f1e-9a58-2d0c-3f0f6f1a2b11",
+    "sequenceNumber": 1,
+    "commitTimestamp": 1714153900000,
+    "commitNumber": 1100638524517,
+    "commitUser": "0055f000005mc66AAA",
+    "nulledFields": [],
+    "diffFields": [],
+    "changedFields": []
+  },
+  "StageName": null,
+  "Amount": null
+}

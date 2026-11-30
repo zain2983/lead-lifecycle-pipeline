@@ -1,0 +1,24 @@
+{
+  "name": "@repo/crm-salesforce",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Salesforce Change Data Capture: event schemas, parser, stage mapping and the subscription interface (no live client)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@repo/core": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
