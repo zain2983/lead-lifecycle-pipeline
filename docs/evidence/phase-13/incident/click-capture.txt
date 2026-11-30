@@ -1,0 +1,7 @@
+2026-11-23 leads=16 with_click_id=13
+2026-11-24 leads=17 with_click_id=15
+2026-11-25 leads=14 with_click_id=12
+2026-11-26 leads=8 with_click_id=0
+2026-11-27 leads=22 with_click_id=0
+2026-11-28 leads=21 with_click_id=20
+2026-11-29 leads=14 with_click_id=9

@@ -1,0 +1,17 @@
+*2 alert(s)*: reconciliation 2026-11-26
+• *no_click_id for google: 17 of 17 (100%), 2026-11-26*
+   No ad click ID was captured, so no platform can be told.
+   What to do: A sudden rise means capture broke: run the install checks (docs/qa/verify-install.md).
+• *no_click_id for meta: 17 of 17 (100%), 2026-11-26*
+   No ad click ID was captured, so no platform can be told.
+   What to do: A sudden rise means capture broke: run the install checks (docs/qa/verify-install.md).
+
+---
+
+*2 alert(s)*: reconciliation 2026-11-27
+• *no_click_id for google: 24 of 24 (100%), 2026-11-27*
+   No ad click ID was captured, so no platform can be told.
+   What to do: A sudden rise means capture broke: run the install checks (docs/qa/verify-install.md).
+• *no_click_id for meta: 24 of 24 (100%), 2026-11-27*
+   No ad click ID was captured, so no platform can be told.
+   What to do: A sudden rise means capture broke: run the install checks (docs/qa/verify-install.md).

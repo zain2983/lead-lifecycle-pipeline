@@ -1,0 +1,7 @@
+2026-11-23 healthy unexplained=0 no_click_id google 4/23 meta 4/23 alerts=[]
+2026-11-24 healthy unexplained=0 no_click_id google 2/19 meta 2/19 alerts=[]
+2026-11-25 healthy unexplained=0 no_click_id google 2/18 meta 2/18 alerts=[]
+2026-11-26 broken  unexplained=0 no_click_id google 17/17 meta 17/17 alerts=[gap:no_click_id:google, gap:no_click_id:meta]
+2026-11-27 broken  unexplained=0 no_click_id google 24/24 meta 24/24 alerts=[gap:no_click_id:google, gap:no_click_id:meta]
+2026-11-28 healthy unexplained=0 no_click_id google 1/23 meta 1/23 alerts=[]
+2026-11-29 healthy unexplained=0 no_click_id google 5/20 meta 5/20 alerts=[]

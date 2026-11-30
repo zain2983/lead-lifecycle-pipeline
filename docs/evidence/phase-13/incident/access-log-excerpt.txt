@@ -1,0 +1,11 @@
+healthy: 2026-11-25T06:24:00.000Z drill-f637098b-saas.example.com GET /go?gclid=synthetic-gclid-drill-f637098b-62&utm_source=google&utm_medium=cpc 307 location=/lp?gclid=synthetic-gclid-drill-f637098b-62&utm_source=google&utm_medium=cpc
+broken:  2026-11-26T06:24:00.000Z drill-f637098b-saas.example.com GET /go?gclid=synthetic-gclid-drill-f637098b-92&utm_source=google&utm_medium=cpc 307 location=/lp
+fixed:   2026-11-28T06:00:00.000Z drill-f637098b-saas.example.com GET /go?fbclid=synthetic-fbclid-drill-f637098b-151&utm_source=facebook&utm_medium=paid_social 307 location=/lp?fbclid=synthetic-fbclid-drill-f637098b-151&utm_source=facebook&utm_medium=paid_social
+
+2026-11-23 ad visits 26, redirected without the query 0
+2026-11-24 ad visits 26, redirected without the query 0
+2026-11-25 ad visits 26, redirected without the query 0
+2026-11-26 ad visits 22, redirected without the query 22
+2026-11-27 ad visits 30, redirected without the query 30
+2026-11-28 ad visits 25, redirected without the query 0
+2026-11-29 ad visits 25, redirected without the query 0

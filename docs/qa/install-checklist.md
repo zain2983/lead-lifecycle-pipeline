@@ -1,5 +1,7 @@
 # Install checklist: capturing the ad click
 
+For the step-by-step runbook, see [verify an install](verify-install.md).
+
 What to check on a site that runs `@repo/capture`. The first part is covered by browser tests
 (`apps/web/e2e/broken-installs.spec.ts`: each shows the loss, then the fix). The second part has **no automated
 test**: check it by hand.
