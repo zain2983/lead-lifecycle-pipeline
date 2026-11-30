@@ -74,6 +74,9 @@ importers:
       '@repo/agent-runtime':
         specifier: workspace:*
         version: link:../../packages/agent-runtime
+      '@repo/capture':
+        specifier: workspace:*
+        version: link:../../packages/capture
       '@repo/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -83,9 +86,18 @@ importers:
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@repo/delivery':
+        specifier: workspace:*
+        version: link:../../packages/destinations/delivery
+      '@repo/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
       '@repo/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@repo/synthetic':
+        specifier: workspace:*
+        version: link:../../packages/synthetic
       '@vercel/functions':
         specifier: ^3.11.4
         version: 3.11.4(ws@8.22.2)
@@ -117,6 +129,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -221,6 +236,10 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/capture:
+    dependencies:
+      vanilla-cookieconsent:
+        specifier: 3.1.0
+        version: 3.1.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -4120,6 +4139,9 @@ packages:
   validate-npm-package-name@6.0.2:
     resolution: {integrity: sha512-IUoow1YUtvoBBC06dXs8bR8B9vuA3aJfmQNKMoaPG/OFsPmoQvw8xh+6Ye25Gx9DQhoEom3Pcu9MKHerm/NpUQ==}
     engines: {node: ^18.17.0 || >=20.5.0}
+
+  vanilla-cookieconsent@3.1.0:
+    resolution: {integrity: sha512-/McNRtm/3IXzb9dhqMIcbquoU45SzbN2VB+To4jxEPqMmp7uVniP6BhGLjU8MC7ZCDsNQVOp27fhQTM/ruIXAA==}
 
   vary@1.1.2:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
@@ -8059,6 +8081,8 @@ snapshots:
       spdx-expression-parse: 3.0.1
 
   validate-npm-package-name@6.0.2: {}
+
+  vanilla-cookieconsent@3.1.0: {}
 
   vary@1.1.2: {}
 

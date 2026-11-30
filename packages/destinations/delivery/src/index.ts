@@ -21,3 +21,4 @@ export { type RecordOutcome, recordConversion, syntheticLead } from "./events.ts
 export { conversionHandlers, createConversionHandler } from "./handlers.ts";
 export { type DeliveryJobData, parseDeliveryJob, pollJob, sendJob } from "./jobs.ts";
 export { CLAIM_EXPIRES_MS, createLedger, type Ledger } from "./ledger.ts";
+export { recordWebsiteLead, type WebsiteLeadEvent, type WebsiteLeadInput } from "./website.ts";

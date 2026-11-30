@@ -1,4 +1,12 @@
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+
+// The tests read the database the web server writes to. CI sets DATABASE_URL itself and has no .env.
+try {
+  process.loadEnvFile(path.resolve(import.meta.dirname, "../../.env"));
+} catch {
+  // No .env file.
+}
 
 // Don't run Playwright while self-hosted Sim is up: together they exceed the Mac's memory (PLAN.md section 4).
 export default defineConfig({
@@ -6,11 +14,25 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  use: { baseURL: "http://localhost:3100", trace: "on-first-retry" },
+  // Each test loads Cloudflare's widget; a few at a time is plenty.
+  workers: 3,
+  expect: { timeout: 15_000 },
+  timeout: 60_000,
+  use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: "pnpm start",
     url: "http://localhost:3100/api/health",
-    reuseExistingServer: !process.env.CI,
+    // Never a server someone else started: it could hold real keys.
+    reuseExistingServer: false,
+    env: {
+      // Cloudflare's official dummy keys: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+      TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+      TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+      LEAD_DAILY_CAP: "10000",
+      // Empty, so a developer's .env can't make a browser test write to HubSpot.
+      HUBSPOT_FORM_PORTAL_ID: "",
+      BOOKING_BASE_URL: "http://127.0.0.1:3100",
+    },
   },
 });

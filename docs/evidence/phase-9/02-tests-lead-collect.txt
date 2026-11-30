@@ -1,0 +1,33 @@
+
+ RUN  v5.1.2 <repo>/apps/web
+
+pg-boss schema "pgboss" is already at version 48 (latest: 48)
+ ✓ test/collect.test.ts > POST /api/collect > opens a session with the click IDs exactly as sent, and a consent record 274ms
+ ✓ test/collect.test.ts > POST /api/collect > fills gaps and never overwrites 40ms
+ ✓ test/collect.test.ts > POST /api/collect > stores nothing without consent, and never adopts an unknown handle 29ms
+ ✓ test/collect.test.ts > POST /api/collect > keeps no ad identifier with analytics consent alone 13ms
+ ✓ test/collect.test.ts > POST /api/collect > appends a withdrawal to an existing session 24ms
+ ✓ test/collect.test.ts > POST /api/collect > applies a Sec-GPC header the page didn't report 10ms
+ ✓ test/collect.test.ts > POST /api/collect > refuses an unknown site and a form post 0ms
+ ✓ test/lead.test.ts > POST /api/lead > writes everything, upserts inline and leaves no upsert job 311ms
+ ✓ test/lead.test.ts > POST /api/lead > delivers the website lead job to a ledger state without any platform credentials 79ms
+ ✓ test/lead.test.ts > POST /api/lead > falls back to the queue when HubSpot errors, with the lead stored 53ms
+ ✓ test/lead.test.ts > POST /api/lead > gives up on a silent HubSpot after the timeout and queues it 369ms
+ ✓ test/lead.test.ts > POST /api/lead > sends nothing to HubSpot without a form portal 56ms
+ ✓ test/lead.test.ts > POST /api/lead > records one lead for one event ID 118ms
+ ✓ test/lead.test.ts > POST /api/lead > fills the session's gaps without overwriting it 92ms
+ ✓ test/lead.test.ts > POST /api/lead > never blocks a lead on an unknown session handle 85ms
+ ✓ test/lead.test.ts > POST /api/lead > records GPC from the header, and withholds Meta 80ms
+ ✓ test/lead.test.ts > POST /api/lead > keeps a sensitive site's free text out, and never allows its Pixel 85ms
+ ✓ test/lead.test.ts > POST /api/lead > refuses real-looking addresses and phone numbers before storing anything 38ms
+ ✓ test/lead.test.ts > POST /api/lead > names the invalid fields 35ms
+ ✓ test/lead.test.ts > POST /api/lead > shows Turnstile's own error codes, and calls no answer unknown 38ms
+ ✓ test/lead.test.ts > POST /api/lead > shows a recorded run once the day's cap is reached, storing nothing 33ms
+ ✓ test/lead.test.ts > Turnstile > maps siteverify's answers 23ms
+ ✓ test/lead.test.ts > Turnstile > refuses a dummy secret on Vercel production, and no secret anywhere 23ms
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  23:46:12
+   Duration  3.78s (tests 53%, transform 33%, import 14%)
+

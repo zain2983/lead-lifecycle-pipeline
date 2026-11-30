@@ -14,12 +14,20 @@ const config: NextConfig = {
   // Workspace packages ship TypeScript source; Next compiles them.
   transpilePackages: [
     "@repo/agent-runtime",
+    "@repo/capture",
     "@repo/core",
     "@repo/crm-hubspot",
     "@repo/db",
+    "@repo/delivery",
+    "@repo/dest-google-datamanager",
+    "@repo/dest-meta-capi",
+    "@repo/identity",
     "@repo/queue",
+    "@repo/synthetic",
   ],
   serverExternalPackages: ["pg", "pg-boss"],
+  // `next dev` only: the demo's second domain locally is this other name of the same server.
+  allowedDevOrigins: ["127.0.0.1"],
   typedRoutes: true,
   poweredByHeader: false,
 };

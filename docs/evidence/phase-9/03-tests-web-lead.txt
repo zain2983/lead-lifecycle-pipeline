@@ -1,0 +1,15 @@
+
+ RUN  v5.1.2 <repo>/packages/crm-hubspot
+
+ ✓ test/web-lead.test.ts > upsertWebFormLead > creates the contact and stamps its ID on the same Lead 270ms
+ ✓ test/web-lead.test.ts > upsertWebFormLead > lets a triage job that arrives first stamp the waiting Lead, matched by email 74ms
+ ✓ test/web-lead.test.ts > upsertWebFormLead > does not match a Lead meant for another portal 69ms
+ ✓ test/web-lead.test.ts > upsertWebFormLead > keeps one Lead per contact: a repeat submission stays unstamped, and is purged with it 114ms
+ ✓ test/web-lead.test.ts > upsertWebFormLead > purges at the stamp when the deletion arrived before it 69ms
+ ✓ test/web-lead.test.ts > upsertWebFormLead > throws on HubSpot's error without the email in the message, leaving the Lead unstamped 43ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  23:46:17
+   Duration  982ms (tests 74%, transform 17%, import 9%)
+

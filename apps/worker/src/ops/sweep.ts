@@ -12,6 +12,7 @@ import {
 } from "@repo/queue";
 import { conversionHandlersFromEnv } from "../conversions.ts";
 import { sweeperHandlers } from "../handlers.ts";
+import { hubspotUpsertHandlersFromEnv } from "../hubspot-upsert.ts";
 
 export const USAGE = `usage: pnpm ops sweep --once [--budget <seconds>]
 
@@ -78,7 +79,14 @@ export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
       transaction: { timeout: 20_000, maxWait: 10_000 },
       log: (event) => console.log(JSON.stringify(event)),
     });
-    summary = await sweepOnce(boss, sweeperHandlers(conversions), { budgetSeconds });
+    const upsert = hubspotUpsertHandlersFromEnv({
+      prisma,
+      transaction: { timeout: 20_000, maxWait: 10_000 },
+      log: (event) => console.log(JSON.stringify(event)),
+    });
+    summary = await sweepOnce(boss, sweeperHandlers({ ...conversions, ...upsert }), {
+      budgetSeconds,
+    });
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
   }
