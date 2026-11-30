@@ -1,13 +1,27 @@
 # Local infrastructure. Profiles:
 #   core         Postgres for the app and the queue (port 5433, so it never clashes with Sim's database)
-#   conversions  core + later the worker, without Sim (Part C)
+#   conversions  core + migrations, the web app (webhook intake) and the conversions worker, without Sim:
+#                docker compose -f infra/docker-compose.yml --profile conversions up --build
+#                Reads ../.env (LLP_ENV_FILE to use another file); the database URLs are set here.
 #   full         everything, with Sim started separately from infra/sim (needs Docker at 12 GB)
 #   pooler       PgBouncer in transaction mode on 127.0.0.1:6433, in front of the app Postgres. It stands in
 #                for Supabase's transaction pooler (:6543) in local tests; see docs/evidence/spike-a.
 #                Start it next to core: docker compose -f infra/docker-compose.yml --profile core
 #                --profile pooler up -d --wait
-# Ports in use on this machine: Sim 3000/3002, web app 3100, app Postgres 5433, PgBouncer 6433.
+# Ports in use on this machine: Sim 3000/3002, web app 3100 (WEB_PORT), app Postgres 5433
+# (POSTGRES_PORT), PgBouncer 6433.
 name: llp
+
+x-app: &app # Built once, by `migrate`; the other services use the same image.
+  image: llp-app
+  pull_policy: never
+  profiles: ["conversions"]
+  env_file:
+    - path: ${LLP_ENV_FILE-../.env}
+      required: false
+  environment: &app-env
+    DATABASE_URL: postgresql://app:app@postgres:5432/app
+    DIRECT_URL: postgresql://app:app@postgres:5432/app
 
 services:
   postgres:
@@ -18,7 +32,7 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: app
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -26,6 +40,33 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  migrate:
+    <<: *app
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: sh -c "pnpm --filter @repo/db run migrate:deploy && pnpm --filter @repo/queue run migrate"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: pnpm --filter @repo/web run dev
+    ports:
+      - "127.0.0.1:${WEB_PORT-3100}:3100"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  conversions-worker:
+    <<: *app
+    command: pnpm --filter @repo/worker run start:conversions
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   pgbouncer:
     image: edoburu/pgbouncer:v1.26.1-p0 # PgBouncer 1.26.1
