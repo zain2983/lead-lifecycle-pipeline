@@ -1,4 +1,8 @@
+import { loadRootEnvFile } from "@repo/core/dotenv";
 import { defineConfig } from "vitest/config";
 
-// Offline: the parser, the mapping and the fake subscription. No database, no network.
-export default defineConfig({});
+// The parser, mapping and fake are offline. store.test.ts uses the real, migrated Postgres: the local one
+// (`pnpm db:up`, URL from the repo-root .env) or CI's service container.
+loadRootEnvFile(import.meta.dirname);
+
+export default defineConfig({ test: { testTimeout: 20_000 } });

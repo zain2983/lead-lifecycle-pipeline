@@ -12,6 +12,7 @@ export {
   type ConversionEvent,
   type Lead,
   Prisma,
+  type SalesforceChangeEvent,
   type Site,
 } from "./generated/prisma/client.ts";
 export { CONNECT_RETRY_DELAYS_MS, isTransientConnectError } from "./retry-pool.ts";

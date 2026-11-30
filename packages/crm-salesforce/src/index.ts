@@ -47,3 +47,19 @@ export {
   ReplayIdInvalidError,
 } from "./pubsub.ts";
 export type { SalesforceRecordReader } from "./reread.ts";
+export { type RereadDeps, type RereadSummary, rereadPending } from "./reread-pending.ts";
+export {
+  applyLeadKnowledge,
+  type EmailLinkOutcome,
+  type LinkEntity,
+  type LinkMethod,
+  linkByEmail,
+  linkSalesforceRecord,
+  lockSalesforceOrg,
+  markReplayRefused,
+  type ReplayCursor,
+  readReplayCursor,
+  type StoredChanges,
+  saveReplayCursor,
+  storeChangeEvent,
+} from "./store.ts";
