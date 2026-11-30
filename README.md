@@ -17,7 +17,7 @@ apps/worker     local worker and operations CLIs
 packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, agent-runtime (Sim v2 API client),
                 synthetic, capture, identity, destinations/*, corrections, reconciliation
 sim/            the triage workflow as code (Sim CLI source directory)
-evals/          labelled cases, deterministic scorers, recordings, reports
+evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
 docs/           ADRs, evidence from real platforms, QA write-ups
 ```

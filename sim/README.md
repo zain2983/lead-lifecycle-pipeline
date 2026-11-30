@@ -10,6 +10,7 @@ worker calls it: [ADR 0003](../docs/adr/0003-agent-on-sim.md).
 | `hello-approval/` | Spike B. Start (API) → Human `Approval` → Condition on `approved` → Response. No LLM |
 | `hubspot-smoke/`  | Start (API) → HubSpot Get Contacts → Function → Response. Reads one contact. No LLM  |
 | `lead-triage/`    | The triage workflow: read → agent → checks → Human `Approval` → HubSpot write        |
+| `tests/`          | Sim workflow test for `lead-triage` (preview, section 7)                             |
 
 Pinned versions: Sim server **v0.9.66** (`infra/sim/.env`), `sim` CLI **2.3.0** (root `package.json`). Change them
 together, in one PR.
@@ -136,9 +137,11 @@ Start {contactId | snapshot, mode}
  → Update Contact → Respond Written
 ```
 
-The checks are `functions/policy.js`: valid schema, confidence ≥ 0.7, no protected field replaced (an existing
-`triage_disposition`, a lead status beyond `NEW`), not opted out, no backward lifecycle move, and no health words
-in the notes unless the lead is known not to be sensitive. After an approval the contact is read again, and nothing
+The model answers four fields: disposition, extracted facts, rationale and confidence. `functions/policy.js` derives
+the lead status, lifecycle stage, route and owner from the disposition and the record
+([ADR 0009](../docs/adr/0009-the-model-judges-the-gate-decides.md)), drops facts quoting a health word on a sensitive
+lead, and then checks: valid schema, confidence ≥ 0.7, no protected field replaced, not opted out, no backward
+lifecycle move, and no health words in the notes unless the lead is known not to be sensitive. After an approval the contact is read again, and nothing
 is written if it changed while the proposal waited. The input and output shapes are in
 `packages/agent-runtime/src/triage.ts`; that package's tests run these function files against them.
 
@@ -152,6 +155,19 @@ printf '%s' "$SIM_APPROVAL_SECRET" | pnpm exec sim secrets set SIM_APPROVAL_SECR
 printf '%s' http://host.docker.internal:3100/api/sim/approvals \
   | pnpm exec sim secrets set SIM_APPROVALS_URL --scope workspace --value @-
 pnpm exec sim workflows source create --dir sim/lead-triage --workspace "$SIM_WORKSPACE" --yes --deploy
+```
+
+## 7. Evals and the workflow test
+
+A change to `lead-triage` ships only through the gate ([`evals/README.md`](../evals/README.md)).
+
+`tests/lead-triage.test.js` is a Sim workflow test (a preview feature, `WORKFLOW_TESTS=true`). Every block that
+would leave Sim is mocked, so it makes no model request. Sim v0.9.66 runs tests over HTTP but only its chat agent
+creates them, so `tests/run-local.py` registers the file in the **local** instance's database, then runs it. With
+section 3's variables and the local user's `SIM_LOCAL_USER_EMAIL` and `SIM_LOCAL_USER_PASSWORD` exported:
+
+```sh
+python3 sim/tests/run-local.py deployed
 ```
 
 ## What is committed
