@@ -10,23 +10,23 @@ The inventory as found at the start of the pass (commit `96cc803`). **Gap** mark
 
 ### HTTP (apps/web)
 
-| Entry point | Who may call it | How that's checked | What it can write |
-| --- | --- | --- | --- |
-| `POST /api/collect` | any browser | none; zod, 32 kB cap, JSON content type. **Gap: no rate limit** | `attribution_session`, `consent_record`, `site` (the fixed demo sites) |
-| `POST /api/lead` | any browser | Turnstile, reserved-domain guard, daily cap. **Gap: no rate limit** (the guards run after parsing and an outside call) | `lead`, `consent_record`, `identifier`, `conversion_event`, `delivery_status`, queue jobs; one HubSpot contact upsert in the form portal |
-| `POST /api/webhooks/hubspot` | HubSpot | signature v3 with a 5-minute window, before parsing | `crm_event`, queue jobs, a PII purge |
-| `POST /api/sim/approvals` | the Sim workflow | shared secret header, before the body is read. **Gap: 500, not 503, when unset** | `approval` (pending only) |
-| `POST /api/console/approvals/{id}` | admin | passcode in the body. **Gap: no limit on guesses; 500 when unset** | the decision on one `approval` row |
-| `POST /api/console/corrections/{id}` | admin | passcode in the body. **Gap: as above** | the decision on one `correction_batch` |
-| `GET /api/hubspot/oauth/start` | **Gap: anyone** | none | a state cookie |
-| `GET /api/hubspot/oauth/callback` | HubSpot's redirect | `state` equals the cookie. **Gap: the caller can choose both, so any portal can store a token** (needs a valid HubSpot code) | `oauth_token` |
-| `POST`, `GET /api/spikes/queue` | **Gap: anyone when `SPIKE_ROUTES=1`** | env flag only | `heartbeat`, a queue job; reads a job's output |
-| `GET /api/health` | anyone | none | nothing |
-| `GET /go/{mode}` | anyone | fixed relative redirect | nothing |
-| `GET /scenarios/pixel-stub` | anyone | none | nothing |
-| `/`, `/sites/**`, `/scenarios/**`, `/case-studies/agent` | anyone | public pages, no database reads | nothing (their scripts call `/api/collect` and `/api/lead`) |
-| `/console/approvals` | **Gap: anyone** | none, though it shows proposals quoting a lead's words and approvers' names | nothing (its form posts to the API above) |
-| `/console/dlq`, `/console/deliveries/{id}`, `/console/corrections` | admin | `proxy.ts` Basic auth and `requireAdmin()` on the page; 503 when unset | nothing |
+| Entry point                                                        | Who may call it                       | How that's checked                                                                                                           | What it can write                                                                                                                        |
+| ------------------------------------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/collect`                                                | any browser                           | none; zod, 32 kB cap, JSON content type. **Gap: no rate limit**                                                              | `attribution_session`, `consent_record`, `site` (the fixed demo sites)                                                                   |
+| `POST /api/lead`                                                   | any browser                           | Turnstile, reserved-domain guard, daily cap. **Gap: no rate limit** (the guards run after parsing and an outside call)       | `lead`, `consent_record`, `identifier`, `conversion_event`, `delivery_status`, queue jobs; one HubSpot contact upsert in the form portal |
+| `POST /api/webhooks/hubspot`                                       | HubSpot                               | signature v3 with a 5-minute window, before parsing                                                                          | `crm_event`, queue jobs, a PII purge                                                                                                     |
+| `POST /api/sim/approvals`                                          | the Sim workflow                      | shared secret header, before the body is read. **Gap: 500, not 503, when unset**                                             | `approval` (pending only)                                                                                                                |
+| `POST /api/console/approvals/{id}`                                 | admin                                 | passcode in the body. **Gap: no limit on guesses; 500 when unset**                                                           | the decision on one `approval` row                                                                                                       |
+| `POST /api/console/corrections/{id}`                               | admin                                 | passcode in the body. **Gap: as above**                                                                                      | the decision on one `correction_batch`                                                                                                   |
+| `GET /api/hubspot/oauth/start`                                     | **Gap: anyone**                       | none                                                                                                                         | a state cookie                                                                                                                           |
+| `GET /api/hubspot/oauth/callback`                                  | HubSpot's redirect                    | `state` equals the cookie. **Gap: the caller can choose both, so any portal can store a token** (needs a valid HubSpot code) | `oauth_token`                                                                                                                            |
+| `POST`, `GET /api/spikes/queue`                                    | **Gap: anyone when `SPIKE_ROUTES=1`** | env flag only                                                                                                                | `heartbeat`, a queue job; reads a job's output                                                                                           |
+| `GET /api/health`                                                  | anyone                                | none                                                                                                                         | nothing                                                                                                                                  |
+| `GET /go/{mode}`                                                   | anyone                                | fixed relative redirect                                                                                                      | nothing                                                                                                                                  |
+| `GET /scenarios/pixel-stub`                                        | anyone                                | none                                                                                                                         | nothing                                                                                                                                  |
+| `/`, `/sites/**`, `/scenarios/**`, `/case-studies/agent`           | anyone                                | public pages, no database reads                                                                                              | nothing (their scripts call `/api/collect` and `/api/lead`)                                                                              |
+| `/console/approvals`                                               | **Gap: anyone**                       | none, though it shows proposals quoting a lead's words and approvers' names                                                  | nothing (its form posts to the API above)                                                                                                |
+| `/console/dlq`, `/console/deliveries/{id}`, `/console/corrections` | admin                                 | `proxy.ts` Basic auth and `requireAdmin()` on the page; 503 when unset                                                       | nothing                                                                                                                                  |
 
 There are no server actions (`"use server"` appears nowhere). `apps/web/proxy.ts` only guards console pages.
 
@@ -34,20 +34,34 @@ There are no server actions (`"use server"` appears nowhere). `apps/web/proxy.ts
 
 Whoever can run these already holds the database URL, so the operating-system account is the control.
 
-| Entry point | What it can write |
-| --- | --- |
-| `pnpm --filter @repo/worker start`, `start:conversions` | queue jobs, ledger, agent runs; HubSpot, Sim, ad platforms when configured |
-| `pnpm ops sweep \| queues \| replay \| redeliver \| backfill \| corrections` | queues, ledger, correction batches |
-| `pnpm scenario sales` | HubSpot deals in the demo account |
-| `pnpm hs:setup \| hs:seed \| hs:ping \| hs:replay` | HubSpot test accounts; `hs:replay` posts a signed fixture to the webhook |
-| `pnpm eval …` | eval tables, recordings |
-| `pnpm db:deploy`, `db:migrate`, `@repo/queue migrate` and `reset-local` | schema; `reset-local` empties local queues |
+| Entry point                                                                  | What it can write                                                          |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `pnpm --filter @repo/worker start`, `start:conversions`                      | queue jobs, ledger, agent runs; HubSpot, Sim, ad platforms when configured |
+| `pnpm ops sweep \| queues \| replay \| redeliver \| backfill \| corrections` | queues, ledger, correction batches                                         |
+| `pnpm scenario sales`                                                        | HubSpot deals in the demo account                                          |
+| `pnpm hs:setup \| hs:seed \| hs:ping \| hs:replay`                           | HubSpot test accounts; `hs:replay` posts a signed fixture to the webhook   |
+| `pnpm eval …`                                                                | eval tables, recordings                                                    |
+| `pnpm db:deploy`, `db:migrate`, `@repo/queue migrate` and `reset-local`      | schema; `reset-local` empties local queues                                 |
 
 ### GitHub Actions
 
-| Workflow | Trigger | Secrets | What it can write |
-| --- | --- | --- | --- |
-| `ci.yml` | pull request, push to `main` | the default token, read only | nothing outside its own job |
-| `evals-replay.yml` | pull request, push to `main` | none | nothing |
-| `migrate.yml` | push to `main` (paths), manual | `production`: `DIRECT_URL` | production schema |
-| `sweeper.yml` | schedule, manual | `production`: database, HubSpot, ad platform, heartbeat | production queues and ledger. Its logs are as visible as the repository |
+| Workflow           | Trigger                        | Secrets                                                 | What it can write                                                       |
+| ------------------ | ------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `ci.yml`           | pull request, push to `main`   | the default token, read only                            | nothing outside its own job                                             |
+| `evals-replay.yml` | pull request, push to `main`   | none                                                    | nothing                                                                 |
+| `migrate.yml`      | push to `main` (paths), manual | `production`: `DIRECT_URL`                              | production schema                                                       |
+| `sweeper.yml`      | schedule, manual               | `production`: database, HubSpot, ad platform, heartbeat | production queues and ledger. Its logs are as visible as the repository |
+
+## Signatures
+
+Two callers sign what they send. Both are checked before the body is parsed, and both routes answer 503 when
+their secret is unset. `apps/web/test/signatures.test.ts` calls the route handlers against a real Postgres and
+counts the rows afterwards.
+
+| Caller                    | Check                                                                                                   | Refused in the tests, with nothing written                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| HubSpot                   | signature v3 (HMAC-SHA256 over method, `PUBLIC_WEBHOOK_URL`, raw body, timestamp), 5 minutes either way | none, another secret, a changed body, non-JSON, stale, future; unset secret or URL (503) |
+| Sim approval notification | shared secret header, compared in constant time                                                         | none, wrong, rotated out; unset or short secret (503)                                    |
+
+The Sim secret carries no timestamp, so a captured request can be sent again. It can only record the same pending
+proposal for a run that exists (one per run), and can't approve it.
