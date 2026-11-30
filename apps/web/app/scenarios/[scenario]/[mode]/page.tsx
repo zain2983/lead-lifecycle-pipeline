@@ -20,7 +20,7 @@ export default async function ScenarioPage({
   const config = demoConfig();
   const options = {
     siteKey: "saas",
-    linkedHosts: [config.bookingHost],
+    linkedHosts: config.linkedHosts,
     ...(broken ? scenario.install : {}),
   };
   const heading = (

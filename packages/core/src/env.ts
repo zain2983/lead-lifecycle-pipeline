@@ -152,8 +152,11 @@ export const envGroups = {
         .transform((value) => BigInt(value))
         .optional(),
     ),
-    /** The second domain: the booking page, reached through decorated links. */
-    BOOKING_BASE_URL: optional.pipe(z.url().default("http://127.0.0.1:3100")),
+    /**
+     * The second domain: the booking page, reached through decorated links. Unset: `127.0.0.1:3100`
+     * locally, and the same origin on Vercel.
+     */
+    BOOKING_BASE_URL: optional.pipe(z.url().optional()),
   }),
   /** sweeper.yml's daily step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({

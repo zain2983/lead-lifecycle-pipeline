@@ -96,6 +96,8 @@ export function createCapture(options: CaptureOptions): Capture {
   let choice: ConsentChoice = null;
   let attribution: Attribution = {};
   let session: string | null = null;
+  /** The last handle the server answered with, kept even if consent was withdrawn meanwhile. */
+  let answered: string | null = null;
   /** A handle that arrived in a decorated link, adopted once consent allows a session. */
   let broughtSession: string | null = null;
   let lastPath: string | null = null;
@@ -205,11 +207,15 @@ export function createCapture(options: CaptureOptions): Capture {
         credentials: "same-origin",
         keepalive: true,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...payload, session_id: payload.session_id || session || "" }),
+        body: JSON.stringify({
+          ...payload,
+          session_id: payload.session_id || session || answered || "",
+        }),
       });
       if (!response.ok) throw new Error(String(response.status));
       const body = (await response.json()) as { session_id?: unknown };
       if (typeof body.session_id === "string" && UUID_PATTERN.test(body.session_id)) {
+        answered = body.session_id;
         // Consent may have been withdrawn while the answer was on its way.
         if (!sessionAllowed()) return;
         session = body.session_id;
@@ -248,7 +254,8 @@ export function createCapture(options: CaptureOptions): Capture {
     if (!applyConsentUpdates) return;
     const before = JSON.stringify(choice);
     if (JSON.stringify(next) === before) return;
-    const had = session !== null;
+    // A session exists, or a call that may open one is on its way.
+    const had = session !== null || lastSent !== "";
     choice = next;
     if (next) {
       const signals = consentSignals(next, gpc());

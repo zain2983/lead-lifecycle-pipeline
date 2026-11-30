@@ -26,6 +26,8 @@ const config: NextConfig = {
     "@repo/synthetic",
   ],
   serverExternalPackages: ["pg", "pg-boss"],
+  // `next dev` only: the demo's second domain locally is this other name of the same server.
+  allowedDevOrigins: ["127.0.0.1"],
   typedRoutes: true,
   poweredByHeader: false,
 };

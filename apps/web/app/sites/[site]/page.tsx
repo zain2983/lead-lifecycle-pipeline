@@ -15,7 +15,7 @@ export default async function DemoSite({ params }: { params: Promise<{ site: str
   const config = demoConfig();
   return (
     <main className="demo">
-      <CaptureProvider options={{ siteKey: site.key, linkedHosts: [config.bookingHost] }}>
+      <CaptureProvider options={{ siteKey: site.key, linkedHosts: config.linkedHosts }}>
         <p className="notice">A fictional business. Nothing here is a real service.</p>
         <h1>{site.name}</h1>
         <p>{copy.intro}</p>

@@ -55,5 +55,15 @@ export function CaptureProvider({
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger.
   useEffect(() => capture?.pageView(), [capture, pathname]);
 
-  return <CaptureContext.Provider value={capture}>{children}</CaptureContext.Provider>;
+  return (
+    <CaptureContext.Provider value={capture}>
+      {children}
+      {/* The banner library opens its preferences from this attribute: the way to change an answer. */}
+      <p>
+        <button type="button" data-cc="show-preferencesModal">
+          Cookie choices
+        </button>
+      </p>
+    </CaptureContext.Provider>
+  );
 }

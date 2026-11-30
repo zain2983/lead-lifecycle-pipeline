@@ -111,6 +111,27 @@ test("nothing is stored on the device before the visitor answers, or after a rej
   expect(calls).toEqual([]);
 });
 
+test("withdrawing consent deletes the cookies and reaches the session's record", async ({
+  page,
+  db,
+}) => {
+  await page.goto(`/sites/saas?gclid=${clickIds().gclid}`);
+  await acceptAll(page);
+  const sessionId = await sessionCookie(page);
+  await page.getByRole("button", { name: "Cookie choices" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Reject all" }).click();
+  await expect
+    .poll(async () =>
+      (await db.consentRecord.findMany({ where: { sessionId }, orderBy: { id: "asc" } })).map(
+        (record) => record.adUserData,
+      ),
+    )
+    .toEqual(["granted", "denied"]);
+  const ours = (await page.context().cookies()).filter((c) => /^llp_(sid|attr)_/.test(c.name));
+  expect(ours).toEqual([]);
+  await expect(page.locator('input[name="consent_ad_storage"]')).toHaveValue("denied");
+});
+
 test("the booking page on the second domain gets the click and the session by link decoration", async ({
   page,
   db,
