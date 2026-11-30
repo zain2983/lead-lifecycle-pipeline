@@ -3,7 +3,8 @@ import { loadGate, runGate } from "../src/gate.ts";
 import type { CaseRun } from "../src/record.ts";
 import { recording } from "./recording.ts";
 
-const config = loadGate();
+// The made-up baseline below is version 1, whatever gate.yaml currently names.
+const config = { ...loadGate(), baseline: 1 };
 
 const failed = (result: ReturnType<typeof runGate>) =>
   result.checks.filter((c) => !c.passed).map((c) => c.name);

@@ -65,6 +65,18 @@ export const triageProposalSchema = z.strictObject({
 });
 
 /**
+ * What the Agent block answers (the strict response schema). The other proposal fields follow from the
+ * disposition and the record by rule, in functions/policy.js.
+ */
+export const triageAnswerSchema = triageProposalSchema.pick({
+  triage_disposition: true,
+  extracted: true,
+  rationale: true,
+  confidence: true,
+});
+export type TriageAnswer = z.infer<typeof triageAnswerSchema>;
+
+/**
  * A lead as the workflow sees it, for a run that doesn't read HubSpot (evals, tests). Only these fields reach
  * the model: no name, no email address, no phone number.
  */

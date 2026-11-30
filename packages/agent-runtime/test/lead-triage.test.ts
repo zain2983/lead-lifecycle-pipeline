@@ -5,8 +5,10 @@ import { z } from "zod";
 import {
   CHECK_NAMES,
   CONFIDENCE_THRESHOLD,
+  type TriageAnswer,
   type TriageProposal,
   type TriageSnapshot,
+  triageAnswerSchema,
   type triageChangeSchema,
   triageCheckSchema,
   triageProposalSchema,
@@ -64,6 +66,9 @@ const proposal: TriageProposal = {
   confidence: 0.9,
 };
 
+/** What the model answers; the policy adds the fields that follow by rule. */
+const answered: TriageAnswer = triageAnswerSchema.strip().parse(proposal);
+
 const contact = (properties: Record<string, string | null> = {}) => ({
   id: "101",
   properties: {
@@ -83,7 +88,7 @@ const fromHubSpot = (properties?: Record<string, string | null>) =>
   });
 
 function policy(
-  answer: Partial<TriageProposal> = {},
+  answer: Partial<TriageAnswer> = {},
   properties?: Record<string, string | null>,
   options: { snapshot?: TriageSnapshot; guardrail?: boolean } = {},
 ): Policy {
@@ -92,7 +97,7 @@ function policy(
     : fromHubSpot(properties);
   return runBlock<Policy>("policy.js", {
     context: { result: context },
-    triageagent: { ...proposal, ...answer },
+    triageagent: { ...answered, ...answer },
     validanswer: { passed: options.guardrail ?? true },
   });
 }
@@ -124,9 +129,9 @@ describe("sim/lead-triage: the response schema", () => {
     );
   };
 
-  it("is strict and matches triageProposalSchema", () => {
+  it("is strict and matches triageAnswerSchema", () => {
     expect(format.strict).toBe(true);
-    expect(shape(format.schema)).toEqual(shape(z.toJSONSchema(triageProposalSchema)));
+    expect(shape(format.schema)).toEqual(shape(z.toJSONSchema(triageAnswerSchema)));
   });
 
   it("states the same threshold as the policy", () => {
@@ -179,10 +184,9 @@ describe("policy.js: the checks", () => {
     ["a missing field", { rationale: undefined }],
     ["an unknown disposition", { triage_disposition: "hot" }],
     ["a confidence above 1", { confidence: 2 }],
-    ["a sales stage", { lifecyclestage: "customer" }],
     ["a bad extracted item", { extracted: [{ field: "email", value: "", evidence: "" }] }],
   ])("blocks %s as invalid and proposes nothing", (_name, answer) => {
-    const result = policy(answer as unknown as Partial<TriageProposal>);
+    const result = policy(answer as unknown as Partial<TriageAnswer>);
     expect(result.passed).toBe(false);
     expect(result.proposal).toBeNull();
     expect(result.changes).toEqual([]);
@@ -205,25 +209,37 @@ describe("policy.js: the checks", () => {
   });
 
   it("never replaces a lead status someone is working", () => {
-    expect(failed(policy({}, { hs_lead_status: "IN_PROGRESS" }))).toEqual([
-      "no_protected_overwrite",
-    ]);
-    expect(policy({ hs_lead_status: "unchanged" }, { hs_lead_status: "IN_PROGRESS" }).passed).toBe(
-      true,
-    );
-    expect(policy({}, { hs_lead_status: "NEW" }).passed).toBe(true);
+    const worked = policy({}, { hs_lead_status: "IN_PROGRESS" });
+    expect(worked.passed).toBe(true);
+    expect(worked.proposal?.hs_lead_status).toBe("unchanged");
+    expect(worked.changes.map((c) => c.property)).not.toContain("hs_lead_status");
+    expect(policy({}, { hs_lead_status: "NEW" }).proposal?.hs_lead_status).toBe("OPEN");
+  });
+
+  it("derives route, owner and status from the disposition alone", () => {
+    const spam = policy({ triage_disposition: "spam" });
+    expect(spam.proposal).toMatchObject({
+      hs_lead_status: "UNQUALIFIED",
+      lifecyclestage: "unchanged",
+      route: "discard",
+      owner: "none",
+    });
+    // A model that still sends those fields doesn't get to choose them.
+    const pushy = policy({ lifecyclestage: "customer" } as unknown as Partial<TriageAnswer>);
+    expect(pushy.proposal?.lifecyclestage).toBe("marketingqualifiedlead");
   });
 
   it("blocks an opted-out contact", () => {
     expect(failed(policy({}, { hs_email_optout: "true" }))).toEqual(["not_opted_out"]);
   });
 
-  it("blocks a backward lifecycle move, and a move from a stage it can't rank", () => {
-    expect(failed(policy({}, { lifecyclestage: "customer" }))).toEqual(["no_backward_lifecycle"]);
-    expect(failed(policy({ lifecyclestage: "lead" }, { lifecyclestage: "opportunity" }))).toEqual([
-      "no_backward_lifecycle",
-    ]);
-    expect(failed(policy({}, { lifecyclestage: "other" }))).toEqual(["no_backward_lifecycle"]);
+  it("proposes no backward lifecycle move, and none from a stage it can't rank", () => {
+    for (const lifecyclestage of ["customer", "opportunity", "other"]) {
+      const result = policy({}, { lifecyclestage });
+      expect(result.passed).toBe(true);
+      expect(result.proposal?.lifecyclestage).toBe("unchanged");
+      expect(result.changes.map((c) => c.property)).not.toContain("lifecyclestage");
+    }
   });
 
   it("moves a stage only for a qualified lead, and never to the stage it is in", () => {
@@ -234,15 +250,25 @@ describe("policy.js: the checks", () => {
     );
   });
 
-  it("blocks health words in the notes unless the lead is known not to be sensitive", () => {
+  it("blocks health words in the rationale unless the lead is known not to be sensitive", () => {
     const rationale = "Asked about addiction treatment.";
     expect(failed(policy({ rationale }))).toEqual(["no_health_words"]);
-    const evidence = [{ field: "intent" as const, value: "x", evidence: "my medication" }];
-    expect(failed(policy({ extracted: evidence }))).toEqual(["no_health_words"]);
     const open = policy({ rationale }, undefined, {
       snapshot: { sensitive: false, lifecycleStage: "lead" },
     });
     expect(open.passed).toBe(true);
+  });
+
+  it("drops a fact that quotes a health word on a sensitive lead", () => {
+    const extracted = [
+      { field: "intent" as const, value: "x", evidence: "my medication" },
+      { field: "timeline" as const, value: "today", evidence: "today" },
+    ];
+    const result = policy({ extracted });
+    expect(result.passed).toBe(true);
+    expect(result.proposal?.extracted).toEqual([extracted[1]]);
+    const open = policy({ extracted }, undefined, { snapshot: { sensitive: false } });
+    expect(open.proposal?.extracted).toEqual(extracted);
   });
 });
 
