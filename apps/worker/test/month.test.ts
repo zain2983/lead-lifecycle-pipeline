@@ -42,7 +42,6 @@ beforeAll(async () => {
     if (day === 27) world.breakNext("delivery");
     await world.runDay({ platformTrouble: true });
   }
-  await world.park();
   options = {
     from: date(firstDay),
     to: date(new Date(today.getTime() - DAY)),
@@ -124,6 +123,16 @@ describe("a seeded month", () => {
     }
     expect(report.rows.some((r) => r.immature)).toBe(true);
     expect(report.rows.some((r) => !r.immature)).toBe(true);
+  });
+
+  it("has no unexplained gap for any single click date either", async () => {
+    // A narrow range meets records whose lead, click or follow-up lies outside it.
+    for (let day = 0; day < DAYS; day++) {
+      const one = date(new Date(firstDay.getTime() + day * DAY));
+      const daily = await reconcile(prisma, { ...options, from: one, to: one, write: false });
+      expect(daily.unexplained, one).toEqual([]);
+      expect(daily.unaccounted, one).toEqual({});
+    }
   });
 
   it("stores the run and its rows", async () => {

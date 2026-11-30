@@ -185,9 +185,12 @@ export async function startWorld(options: WorldOptions) {
         timeoutMs: 250,
       }),
     },
-    // Held here until the simulated clock reaches them: pg-boss only knows the real clock.
+    // pg-boss only knows the real clock, so a follow-up is stored as a job that isn't due for a day, and
+    // released when the simulated clock reaches its time. The database shows it waiting all along.
     schedule: async (followUp) => {
-      if (!followUps.some((f) => f.id === followUp.id)) followUps.push(followUp);
+      if (followUps.some((f) => f.id === followUp.id)) return;
+      followUps.push(followUp);
+      await sendFollowUp(followUp, new Date(Date.now() + DAY));
     },
     now,
     log: () => {},
@@ -257,6 +260,7 @@ export async function startWorld(options: WorldOptions) {
       if (!next || next.startAfter > to) break;
       followUps.shift();
       if (next.startAfter > clock.now) clock.now = new Date(next.startAfter);
+      await boss.deleteJob(next.queue, next.id);
       await sendFollowUp(next, new Date(0));
       await drain();
     }
@@ -584,7 +588,7 @@ export async function startWorld(options: WorldOptions) {
       }
     }
     if (fault === "pixel" && r.chance(0.6)) {
-      log(clock.now, site, "pixel request blocked (blockedbyclient); no POST /api/lead");
+      log(clock.now, site, "POST /scenarios/pixel-stub blocked (blockedbyclient)");
       return;
     }
     const visibleOnly = fault === "custom-fetch";
@@ -713,14 +717,6 @@ export async function startWorld(options: WorldOptions) {
     });
   }
 
-  /** Leave the queued follow-ups in the database as jobs that aren't due yet, as a worker would see them. */
-  async function park(): Promise<void> {
-    const later = Date.now() + DAY;
-    for (const followUp of followUps.splice(0)) {
-      await sendFollowUp(followUp, new Date(Math.max(followUp.startAfter.getTime(), later)));
-    }
-  }
-
   return {
     tag,
     portalId,
@@ -743,7 +739,6 @@ export async function startWorld(options: WorldOptions) {
     crmChange,
     breakNext,
     readCrm,
-    park,
     /** Stop the fakes. `drop` also removes the queue schema (the app's rows stay: the ledger is append-only). */
     async close({ drop = true }: { drop?: boolean } = {}) {
       await Promise.all([hubspot.close(), meta.close(), google.close()]);

@@ -250,7 +250,7 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     if (lead) leadByChange.set(change, lead);
   }
 
-  const changes: CrmChangeFact[] = changeRows.map((change) => {
+  const linked: CrmChangeFact[] = changeRows.map((change) => {
     const objectType = change.subscriptionType.startsWith("deal.") ? "deal" : "contact";
     return {
       id: change.id,
@@ -271,10 +271,15 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     };
   });
 
+  // A change made in range can belong to a lead from before it. That lead's click date is outside the range,
+  // so the change is another day's record: leave it out instead of reporting it with nothing to explain it.
+  const elsewhere = await changesOfOtherLeads(prisma, linked, jobs, new Set(leadIds));
+  const changes = linked.filter((change) => !elsewhere.has(change.id));
+
   const counts = {
     sessions: await prisma.attributionSession.count({ where: sessionWhere }),
     leads: await prisma.lead.count({ where: leadWhere }),
-    changes: await prisma.crmEvent.count({ where: changeWhere }),
+    changes: (await prisma.crmEvent.count({ where: changeWhere })) - elsewhere.size,
     events: await prisma.conversionEvent.count({ where: { lead: leadWhere } }),
   };
 
@@ -295,6 +300,58 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     counts,
     jobsAvailable: available,
   };
+}
+
+/** The changes whose lead exists but isn't among the loaded ones. */
+async function changesOfOtherLeads(
+  prisma: PrismaClient,
+  changes: readonly CrmChangeFact[],
+  jobs: readonly JobFact[],
+  loaded: ReadonlySet<string>,
+): Promise<Set<bigint>> {
+  const open = changes.filter((c) => c.leadId === null || !loaded.has(c.leadId));
+  const found = new Set(open.filter((c) => c.leadId !== null).map((c) => c.id));
+  const unlinked = open.filter((c) => c.leadId === null);
+  if (unlinked.length === 0) return found;
+
+  const contacts = await prisma.lead.findMany({
+    where: {
+      hubspotContactId: {
+        in: unlinked.filter((c) => c.objectType === "contact").map((c) => c.objectId),
+      },
+    },
+    select: { hubspotPortalId: true, hubspotContactId: true },
+  });
+  const held = new Set(contacts.map((l) => `${l.hubspotPortalId}:${l.hubspotContactId}`));
+  const made = new Map(
+    jobs.flatMap((job) => {
+      const change = job.data.crmEventId;
+      const event = job.output?.conversionEventId;
+      return typeof change === "string" && typeof event === "string" ? [[change, event]] : [];
+    }),
+  );
+  const events = await prisma.conversionEvent.findMany({
+    where: {
+      OR: [
+        { crmEventId: { in: unlinked.map((c) => c.id) } },
+        { id: { in: unlinked.flatMap((c) => made.get(c.id.toString()) ?? []) } },
+      ],
+    },
+    select: { id: true, crmEventId: true },
+  });
+  const byChange = new Set(events.map((e) => e.crmEventId));
+  const byId = new Set(events.map((e) => e.id));
+  for (const change of unlinked) {
+    const job = made.get(change.id.toString());
+    if (
+      (change.objectType === "contact" && held.has(`${change.portalId}:${change.objectId}`)) ||
+      byChange.has(change.id) ||
+      (job && byId.has(job))
+    ) {
+      found.add(change.id);
+    }
+  }
+  return found;
 }
 
 async function loadJobs(
