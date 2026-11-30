@@ -71,6 +71,12 @@ export interface ConversionCrmJobData {
   occurredAt: string;
 }
 
+/** The `hubspot-upsert` job: the web form's Lead and the portal it goes to. No personal data. */
+export interface HubSpotUpsertJobData {
+  leadId: string;
+  portalId: string;
+}
+
 export type RoutingDecision =
   | { action: "enqueue"; queue: typeof TRIAGE_QUEUE; reason: string }
   | {

@@ -1,0 +1,40 @@
+# 0010. Browser capture and the lead form: what is stored when, and what can't be lost
+
+- **Status:** accepted (Phase 9). Run locally against fakes and Cloudflare's dummy keys; not yet live
+- **Date:** 2026-11-30
+
+## Context
+
+The click ID has to survive from the landing URL to the conversion event, without storing ad identifiers on a
+device before the visitor agrees, and without losing a lead when a session, a CRM or an ad platform is unavailable.
+
+## Decisions
+
+1. **Memory first, storage with consent.** Click IDs and UTMs are read at once and held in memory, so a form on the
+   same page or a later single-page route carries them. The attribution cookie and link decoration need
+   `ad_storage`; the session cookie and `/api/collect` need `ad_storage` or `analytics_storage`. A visitor who loads
+   another page before answering loses the click ID. That is intended.
+2. **A form submission keeps its click ID whatever the answer.** The visitor sends it with the form, so it is stored
+   on the lead (ADR 0005, R1) with the consent snapshot, and **routing** withholds it (`consent_denied`). Meta's
+   `_fbc`/`_fbp` cookies are read only with `ad_storage`.
+3. **Unanswered is not denied.** Consent Mode tells tags "denied" by default; the stored record says `unspecified`
+   until the visitor answers. GPC denies `ad_personalization` in both, and the server also reads `Sec-GPC`.
+4. **The upsert job is committed with the lead.** It is inserted in the lead's transaction, 30 seconds delayed; a
+   successful inline upsert (3 s) deletes it. A crash between the commit and the inline try therefore loses nothing.
+5. **One lead per HubSpot contact.** `(portal, contact)` stays unique. The job that creates a contact stamps its ID
+   on the web-form lead; an `object.creation` that arrives first stamps the oldest waiting web-form lead of the same
+   email and target portal (`lead.hubspot_target_portal_id`, set at submit). A repeat submission keeps its own lead
+   and website event but no contact ID, so **later CRM stages attach to the first lead**. A privacy deletion purges
+   the repeats with it.
+6. **The server decides whether a pixel may fire.** `/api/lead` answers `meta_pixel_allowed` from the same routing
+   decision the server event gets (R5, R6).
+7. **The public form accepts synthetic data only:** `example.com`/`.org`/`.net` addresses and `+1 NNN-555-01NN`
+   phones. A sensitive site has no free-text fields and the server drops any that arrive.
+
+## Consequences
+
+- Attribution of a returning contact's later sales stages follows the first lead's session; the CRM's click
+  properties (overwritten by the latest submission) are read before the session (R1).
+- A contact deleted in HubSpot between a timed-out inline upsert and the stamp could be created again by the retried
+  job: the deletion event names a contact ID no lead holds yet. Not handled.
+- `/api/collect` has no rate limit. Turnstile and the daily cap guard `/api/lead` only.

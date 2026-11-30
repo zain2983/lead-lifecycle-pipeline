@@ -1,0 +1,22 @@
+
+ RUN  v5.1.2 <repo>/packages/capture
+
+ ✓ test/gtm.test.ts > the GTM container file > refers only to triggers and variables it defines 2ms
+ ✓ test/gtm.test.ts > the GTM container file > listens for the library's events and reads only its keys 0ms
+ ✓ test/gtm.test.ts > the GTM container file > requires consent on every tag and shares the event ID with the Pixel 0ms
+ ✓ test/capture.test.ts > attribution > reads every click ID and UTM with its case kept, and nothing else 2ms
+ ✓ test/capture.test.ts > attribution > drops an over-long value instead of cutting it 0ms
+ ✓ test/capture.test.ts > attribution > replaces all click IDs with a new click, and keeps them on a URL without one 0ms
+ ✓ test/capture.test.ts > attribution > ignores a broken or foreign cookie 0ms
+ ✓ test/capture.test.ts > consent > is denied to the tags and unspecified on the record until someone answers 0ms
+ ✓ test/capture.test.ts > consent > never grants ad_personalization under GPC 0ms
+ ✓ test/capture.test.ts > consent > pushes consent commands as the arguments object gtag uses 0ms
+ ✓ test/capture.test.ts > linker > decorates only links to a linked domain 0ms
+ ✓ test/capture.test.ts > linker > carries the click and the session, case kept 0ms
+ ✓ test/capture.test.ts > event IDs > are lower-case UUIDs, with and without randomUUID 2ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  23:46:19
+   Duration  173ms (transform 69%, import 17%, tests 8%, worker 6%)
+

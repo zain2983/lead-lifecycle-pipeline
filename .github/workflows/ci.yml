@@ -45,6 +45,63 @@ jobs:
       - run: pnpm test
       - run: pnpm db:validate
 
+  e2e:
+    # The browser tests (apps/web/e2e), including every broken-install scenario. They load Cloudflare's
+    # Turnstile with its official dummy keys (set in apps/web/playwright.config.ts) and block every other
+    # outside request. No secret, no HubSpot, no ad platform.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://app:app@localhost:5432/app
+      DIRECT_URL: postgresql://app:app@localhost:5432/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:deploy
+      # The web app never migrates pg-boss itself.
+      - run: pnpm --filter @repo/queue run migrate
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter @repo/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Cache the browsers
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @repo/web exec playwright install --with-deps chromium
+      - name: Install Chromium's system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @repo/web exec playwright install-deps chromium
+      - run: pnpm exec turbo run build --filter=@repo/web
+      - run: pnpm --filter @repo/web e2e
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
+          retention-days: 7
+
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

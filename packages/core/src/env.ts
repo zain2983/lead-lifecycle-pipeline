@@ -131,6 +131,33 @@ export const envGroups = {
   consoleAdmin: z.object({
     ADMIN_PASSCODE: z.string().min(16),
   }),
+  /**
+   * The demo sites' lead form (web and booking). All optional: without a Turnstile secret `/api/lead`
+   * refuses every submission, and without a form portal no lead is sent to HubSpot.
+   */
+  leadForm: z.object({
+    TURNSTILE_SITE_KEY: optional,
+    TURNSTILE_SECRET_KEY: optional,
+    /** Live leads accepted per UTC day; after that the form shows a recorded run. */
+    LEAD_DAILY_CAP: z
+      .string()
+      .optional()
+      .transform((value) => (value?.trim() ? Number(value) : 20))
+      .pipe(z.number().int().min(0).max(10_000)),
+    /** The HubSpot portal web-form leads are upserted into (the `demo` test account). */
+    HUBSPOT_FORM_PORTAL_ID: optional.pipe(
+      z
+        .string()
+        .regex(/^[1-9]\d{0,18}$/, "must be a portal ID")
+        .transform((value) => BigInt(value))
+        .optional(),
+    ),
+    /**
+     * The second domain: the booking page, reached through decorated links. Unset: `127.0.0.1:3100`
+     * locally, and the same origin on Vercel.
+     */
+    BOOKING_BASE_URL: optional.pipe(z.url().optional()),
+  }),
   /** sweeper.yml's daily step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({
     BETTERSTACK_HEARTBEAT_URL: z.url().optional(),

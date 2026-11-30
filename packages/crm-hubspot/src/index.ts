@@ -137,6 +137,12 @@ export {
   type StoredOAuthToken,
 } from "./token-store.ts";
 export {
+  upsertWebFormLead,
+  type WebLeadUpsertDeps,
+  WebLeadUpsertError,
+  type WebLeadUpsertOutcome,
+} from "./web-lead.ts";
+export {
   type HubSpotWebhookEvent,
   type ParseWebhookBatchResult,
   parseWebhookBatch,

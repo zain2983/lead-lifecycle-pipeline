@@ -33,3 +33,4 @@ export {
   reopenRow,
 } from "./ledger.ts";
 export { type RedeliverItem, type RedeliverOptions, redeliver } from "./redeliver.ts";
+export { recordWebsiteLead, type WebsiteLeadEvent, type WebsiteLeadInput } from "./website.ts";

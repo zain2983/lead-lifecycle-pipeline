@@ -11,6 +11,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "e2e": "turbo run build --filter=@repo/web && pnpm --filter @repo/web e2e",
     "lint": "biome ci .",
     "lint:fix": "biome check --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test",

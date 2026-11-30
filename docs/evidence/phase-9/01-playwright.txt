@@ -1,0 +1,22 @@
+$ playwright test --reporter=list
+[WebServer] $ next start --port 3100
+
+Running 15 tests using 3 workers
+
+  ✓   3 [chromium] › e2e/broken-installs.spec.ts:89:1 › a custom fetch submit that drops the hidden fields loses the click (5.7s)
+  ✓   2 [chromium] › e2e/broken-installs.spec.ts:33:1 › a redirect that drops the query string loses the click (5.9s)
+  ✓   1 [chromium] › e2e/broken-installs.spec.ts:58:1 › a single-page app that starts tracking late loses the click (7.7s)
+  ✓   4 [chromium] › e2e/broken-installs.spec.ts:118:1 › a second domain without link decoration loses the click (6.1s)
+  ✓   6 [chromium] › e2e/broken-installs.spec.ts:192:1 › Global Privacy Control: ignored it is lost; detected it is honoured (5.3s)
+  ✓   5 [chromium] › e2e/broken-installs.spec.ts:150:1 › consent: an unwired banner loses the answer; a rejection loses no lead (7.3s)
+  ✓   8 [chromium] › e2e/demo-sites.spec.ts:17:1 › the click ID survives the whole trip: landing, session, form, lead, conversion event (2.7s)
+  ✓   7 [chromium] › e2e/broken-installs.spec.ts:224:1 › an ad-blocked pixel: only the server's record keeps the conversion (4.5s)
+  ✓  10 [chromium] › e2e/demo-sites.spec.ts:96:1 › nothing is stored on the device before the visitor answers, or after a rejection (576ms)
+  ✓   9 [chromium] › e2e/demo-sites.spec.ts:78:1 › the stored answer is applied on the next page, and the cookie brings the click ID back (3.4s)
+  ✓  12 [chromium] › e2e/demo-sites.spec.ts:114:1 › withdrawing consent deletes the cookies and reaches the session's record (1.3s)
+  ✓  13 [chromium] › e2e/demo-sites.spec.ts:157:1 › the sensitive site asks for no free text and never allows the Pixel (2.2s)
+  ✓  15 [chromium] › e2e/health.spec.ts:3:1 › health endpoint answers (62ms)
+  ✓  11 [chromium] › e2e/demo-sites.spec.ts:135:1 › the booking page on the second domain gets the click and the session by link decoration (3.5s)
+  ✓  14 [chromium] › e2e/demo-sites.spec.ts:178:1 › past the daily cap the form shows what the server says is a recorded run (2.6s)
+
+  15 passed (21.9s)

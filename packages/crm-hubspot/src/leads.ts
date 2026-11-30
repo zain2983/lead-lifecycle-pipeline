@@ -31,6 +31,8 @@ export interface PurgeResult {
  * idempotent, so it runs inside the webhook transaction. Returns null when no Lead matches (the contact
  * never became one). Logs nothing itself: the caller logs IDs only.
  *
+ * - Later web-form submissions with the same email for this portal, which can't carry the contact ID (one
+ *   lead per contact), are purged with it.
  * - `lead`: every PII column becomes NULL and `pii_purged_at` is set. The row stays, with its IDs,
  *   timestamps, disposition and links, so reconciliation still counts it.
  * - `agent_run.output` and `.error`, `approval.diff` and `.comment`: the agent's evidence quotes the lead's
@@ -53,17 +55,55 @@ export async function purgeLeadPii(
     where: {
       hubspotPortalId_hubspotContactId: { hubspotPortalId: portalId, hubspotContactId: contactId },
     },
-    select: { id: true, piiPurgedAt: true },
+    select: { id: true, email: true, piiPurgedAt: true },
   });
   if (!lead) return null;
   await purgeAgentRecords(tx, lead.id);
+  await purgeUpsertJobOutputs(tx, lead.id);
   if (lead.piiPurgedAt) return { leadId: lead.id, alreadyPurged: true };
+  if (lead.email) await purgeUnstampedSiblings(tx, portalId, lead.email);
+  await purgeLeadColumns(tx, lead.id);
+  return { leadId: lead.id, alreadyPurged: false };
+}
+
+async function purgeLeadColumns(tx: Tx, leadId: string): Promise<void> {
   await tx.$executeRaw`
     UPDATE lead SET email = NULL, first_name = NULL, last_name = NULL, phone = NULL,
       company_name = NULL, job_title = NULL, message = NULL, submission = NULL,
       pii_purged_at = now(), updated_at = now()
-    WHERE id = ${lead.id}::uuid`;
-  return { leadId: lead.id, alreadyPurged: false };
+    WHERE id = ${leadId}::uuid`;
+}
+
+/** Web-form leads of this portal and email that never got the contact ID: the same person's text. */
+async function purgeUnstampedSiblings(tx: Tx, portalId: bigint, email: string): Promise<void> {
+  const siblings = await tx.lead.findMany({
+    where: {
+      source: "web_form",
+      email,
+      hubspotTargetPortalId: portalId,
+      hubspotContactId: null,
+      piiPurgedAt: null,
+    },
+    select: { id: true },
+  });
+  for (const sibling of siblings) {
+    await purgeLeadColumns(tx, sibling.id);
+    await purgeUpsertJobOutputs(tx, sibling.id);
+  }
+}
+
+/** A `hubspot-upsert` job is keyed by its lead, made before any contact ID exists. */
+async function purgeUpsertJobOutputs(tx: Tx, leadId: string): Promise<void> {
+  if (!(await pgBossPresent(tx))) return;
+  await tx.$executeRaw`
+    UPDATE pgboss.job SET output = NULL, source_output = NULL
+    WHERE data->>'leadId' = ${leadId} AND (output IS NOT NULL OR source_output IS NOT NULL)`;
+}
+
+async function pgBossPresent(tx: Tx): Promise<boolean> {
+  const [found] = await tx.$queryRaw<{ present: boolean }[]>`
+    SELECT to_regclass('pgboss.job') IS NOT NULL AS present`;
+  return found?.present === true;
 }
 
 async function purgeAgentRecords(tx: Tx, leadId: string): Promise<void> {
@@ -87,9 +127,7 @@ async function purgeAgentRecords(tx: Tx, leadId: string): Promise<void> {
 
 /** Skipped where pg-boss has never been migrated into the database. */
 async function purgeJobOutputs(tx: Tx, portalId: bigint, contactId: bigint): Promise<void> {
-  const [found] = await tx.$queryRaw<{ present: boolean }[]>`
-    SELECT to_regclass('pgboss.job') IS NOT NULL AS present`;
-  if (!found?.present) return;
+  if (!(await pgBossPresent(tx))) return;
   await tx.$executeRaw`
     UPDATE pgboss.job SET output = NULL, source_output = NULL
     WHERE data->>'portalId' = ${portalId.toString()} AND data->>'contactId' = ${contactId.toString()}
@@ -98,7 +136,7 @@ async function purgeJobOutputs(tx: Tx, portalId: bigint, contactId: bigint): Pro
 
 export type LeadUpsertOutcome =
   | { outcome: "created"; leadId: string; syntheticKeyTaken?: boolean }
-  | { outcome: "exists"; leadId: string }
+  | { outcome: "exists"; leadId: string; matchedBy?: "email" }
   | {
       outcome: "skipped";
       reason:
@@ -130,8 +168,10 @@ export interface LeadUpsertDeps {
 }
 
 /**
- * The `hubspot_direct` Lead for a contact created in HubSpot: read the contact (allow-listed properties),
- * then insert the Lead if there is none. This runs in the worker's `triage` job, not in the webhook: the
+ * The Lead for a contact: read the contact (allow-listed properties), then insert a `hubspot_direct` Lead
+ * if there is none. A web-form Lead waiting for this contact (same email, same target portal, no contact ID
+ * yet) is stamped with it instead, so an `object.creation` that arrives before the form's own upsert job
+ * doesn't make a second Lead. The oldest such submission gets the ID. This runs in the worker's `triage` job, not in the webhook: the
  * webhook payload has no email, and the receiver never calls HubSpot inline (a change to PLAN 3.3).
  *
  * - An existing Lead for the contact is left alone (`exists`): a web-form lead's submission wins over
@@ -183,6 +223,26 @@ export async function upsertHubSpotDirectLead(
     if (again) {
       await linkEvent(tx, input.crmEventId, again.id);
       return { outcome: "exists", leadId: again.id } as const;
+    }
+
+    const submitted = await tx.lead.findFirst({
+      where: {
+        source: "web_form",
+        email,
+        hubspotTargetPortalId: input.portalId,
+        hubspotContactId: null,
+        piiPurgedAt: null,
+      },
+      orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    if (submitted) {
+      await tx.lead.update({
+        where: { id: submitted.id },
+        data: { hubspotPortalId: input.portalId, hubspotContactId: input.contactId },
+      });
+      await linkEvent(tx, input.crmEventId, submitted.id);
+      return { outcome: "exists", leadId: submitted.id, matchedBy: "email" } as const;
     }
 
     // `synthetic_key` is unique per portal (a re-seed into a renewed test account keeps its keys). Two

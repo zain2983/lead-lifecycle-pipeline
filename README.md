@@ -88,6 +88,7 @@ erDiagram
     DateTime submittedAt
     String submittedTimeZone
     String submittedAtLocal
+    BigInt hubspotTargetPortalId "nullable"
     BigInt hubspotPortalId "nullable"
     BigInt hubspotContactId "nullable"
     TriageDisposition triageDisposition "nullable"

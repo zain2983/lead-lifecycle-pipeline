@@ -63,6 +63,7 @@ export {
   type ConversionCrmJobData,
   conversionJobKey,
   crmEventJobId,
+  type HubSpotUpsertJobData,
   OWN_CHANGE_SOURCES,
   type RoutableCrmEvent,
   type RoutingDecision,

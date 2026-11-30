@@ -71,8 +71,11 @@ function sessionClickIds(session: AttributionSession | null): ClickIds {
   });
 }
 
+/** What these reads need: the client, or a transaction on it. */
+export type FactsDb = Pick<PrismaClient, "attributionSession" | "consentRecord">;
+
 export async function consentAt(
-  prisma: PrismaClient,
+  prisma: FactsDb,
   lead: Pick<FactsLead, "id" | "sessionId">,
   at: Date,
 ): Promise<RoutingConsent> {
@@ -92,7 +95,7 @@ export async function consentAt(
 }
 
 export async function leadFacts(
-  prisma: PrismaClient,
+  prisma: FactsDb,
   lead: FactsLead,
   contact: ConversionContact | null,
   now: Date,

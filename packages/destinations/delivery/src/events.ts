@@ -110,7 +110,7 @@ async function storeIdentifiers(
 }
 
 /** Both destinations' decisions at the time the event was recorded. Each send routes again. */
-function decisionsAtRecording(
+export function decisionsAtRecording(
   site: Site,
   action: ConversionActionName,
   eventTime: Date,

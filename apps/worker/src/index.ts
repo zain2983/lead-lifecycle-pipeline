@@ -9,6 +9,7 @@ import { createBoss } from "@repo/queue";
 import { startAgentRunSync } from "./approvals.ts";
 import { conversionHandlersFromEnv } from "./conversions.ts";
 import { localWorkerHandlers } from "./handlers.ts";
+import { hubspotUpsertHandlersFromEnv } from "./hubspot-upsert.ts";
 import { triageDepsFromEnv } from "./triage.ts";
 import { startWorker, type Worker } from "./worker.ts";
 
@@ -81,9 +82,8 @@ try {
             error: error instanceof Error ? error.message : String(error),
           }),
       }),
-    handlers: localWorkerHandlers(
-      deps,
-      conversionHandlersFromEnv({
+    handlers: localWorkerHandlers(deps, {
+      ...conversionHandlersFromEnv({
         prisma,
         boss: () => {
           if (!worker) throw new Error("the worker is not started yet");
@@ -92,7 +92,8 @@ try {
         transaction: deps.transaction,
         log,
       }),
-    ),
+      ...hubspotUpsertHandlersFromEnv({ prisma, transaction: deps.transaction, log }),
+    }),
     log,
   });
   // Resumes approved or rejected proposals and follows runs to their end. A Sim that is down only logs.

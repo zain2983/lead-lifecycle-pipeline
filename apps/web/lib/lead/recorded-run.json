@@ -1,0 +1,56 @@
+{
+  "recorded_at": "2026-11-30T14:35:27.861Z",
+  "where": "a local run: synthetic data, no CRM connected, nothing sent to an ad platform",
+  "collect": {
+    "http_status": 200
+  },
+  "lead": {
+    "http_status": 201,
+    "body": {
+      "status": "recorded",
+      "event_id": "59d5af08-0f7d-4e19-9eb2-92a0de2ea861",
+      "meta_pixel_allowed": true,
+      "hubspot": "not_configured"
+    }
+  },
+  "conversion_event": {
+    "event_id": "59d5af08-0f7d-4e19-9eb2-92a0de2ea861",
+    "action": "lead",
+    "tier": "secondary",
+    "recorded_by": "website",
+    "value": 104,
+    "currency": "USD",
+    "rule_version": "routing-1",
+    "routing_decision": {
+      "meta": {
+        "consent": {
+          "adUserData": "granted",
+          "adPersonalization": "granted"
+        },
+        "outcome": "send",
+        "destination": "meta",
+        "ruleVersion": "routing-1",
+        "limitedDataUse": false
+      },
+      "google": {
+        "until": "2026-11-30T20:35:26.935Z",
+        "reason": "click_too_recent",
+        "outcome": "wait",
+        "destination": "google",
+        "ruleVersion": "routing-1"
+      }
+    }
+  },
+  "send_jobs_without_credentials": {
+    "google": {
+      "conversionEventId": "31d1170e-178a-4e84-99d1-cd01d1023090",
+      "state": "pending",
+      "reason": "click_too_recent"
+    },
+    "meta": {
+      "conversionEventId": "31d1170e-178a-4e84-99d1-cd01d1023090",
+      "state": "pending",
+      "reason": "waiting_for_credentials"
+    }
+  }
+}

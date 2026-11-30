@@ -14,6 +14,10 @@ export default function Home() {
       </p>
       <ul>
         <li>
+          Demo sites: <a href="/sites/saas">a B2B software site</a> and{" "}
+          <a href="/sites/rehab">a sensitive one</a>
+        </li>
+        <li>
           Health: <code>/api/health</code>
         </li>
         <li>

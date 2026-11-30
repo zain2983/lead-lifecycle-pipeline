@@ -289,6 +289,9 @@ model Lead {
   /// with offset. Kept as text so the local date never depends on a later tz-database update.
   submittedTimeZone String             @map("submitted_time_zone")
   submittedAtLocal  String             @map("submitted_at_local")
+  /// Web-form leads: the portal the form upserts into, known before the contact exists. The contact ID
+  /// is stamped by the job that creates the contact (or by the triage job, matching by email).
+  hubspotTargetPortalId BigInt?        @map("hubspot_target_portal_id")
   hubspotPortalId   BigInt?            @map("hubspot_portal_id")
   hubspotContactId  BigInt?            @map("hubspot_contact_id")
   /// The approved disposition (the HubSpot `triage_disposition` value). Never set by a proposal alone.
