@@ -40,6 +40,8 @@ who recorded a sales outcome, the same event ID and the same ledger.
 | Duplicates                     | deduped on the header                                | the poller's own bookkeeping                                                                                                      | [possible; dedupe on notification ID](https://developer.salesforce.com/docs/platform/api/guide/sforce-api-om-outboundmessaging-notifications.html) |
 | Fits this pipeline             | the local worker connects outward, as it does to Sim | spends API calls when nothing changed                                                                                             | needs a SOAP endpoint and org-side rules per object                                                                                                |
 
+The two linked cells rest on those pages; the rest of the comparison is general knowledge, **unconfirmed** here.
+
 The deciding point is attribution: a primary signal must be one a person recorded (decision 4), at the time it
 happened. Polling can't say either. The cost of CDC is a long-lived gRPC client with Avro decoding, and a hard
 72-hour window.
@@ -86,8 +88,8 @@ rule, which fails closed:
 4. Anything else → no conversion.
 
 A user list is needed because Salesforce has no "a person did this" flag: an Apex trigger or a flow runs as the
-user who set it off, and an integration can sign in as anyone. The worker refuses to start without an integration
-user, or with one user in two lists.
+user who set it off, and an integration can sign in as anyone. With an org
+configured, the worker refuses to start without an integration user, or with one user in two lists.
 
 **Unconfirmed:** which `changeOrigin` a change made in Lightning Experience carries (the documentation says it is
 populated, and its examples show `client=SfdcInternalAPI/`); whether the trailing slash is always there; what an
