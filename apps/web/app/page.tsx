@@ -23,6 +23,9 @@ export default function Home() {
         <li>
           Proposals waiting for a person: <code>/console/approvals</code>
         </li>
+        <li>
+          Case study, the triage agent: <a href="/case-studies/agent">/case-studies/agent</a>
+        </li>
       </ul>
     </main>
   );

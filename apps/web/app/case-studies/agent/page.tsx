@@ -1,0 +1,360 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+
+// Every number on this page comes from a file in the repo and links to it. test/case-study.test.ts
+// compares the version table with the generated eval reports and checks that each linked file exists.
+
+export const metadata: Metadata = {
+  title: "Case study: a lead-triage agent behind a version gate",
+  description:
+    "A simulated customer problem, an AI triage workflow where a person approves every CRM write, and an eval gate between deployed versions. Synthetic data only.",
+};
+
+const REPO = "https://github.com/zain2983/lead-lifecycle-pipeline/blob/main";
+const PHASE_5 = "docs/evidence/phase-5";
+const PHASE_6 = "docs/evidence/phase-6";
+
+function Source({ path, children }: { path: string; children: ReactNode }) {
+  return <a href={`${REPO}/${path}`}>{children}</a>;
+}
+
+const STEPS: { name: string; text: string; exit?: string }[] = [
+  {
+    name: "Read the lead",
+    text: "One CRM contact, allow-listed fields only. Eval runs send a saved snapshot instead.",
+  },
+  {
+    name: "Agent block",
+    text: "The model proposes a label, facts with a quote for each, a reason and a confidence.",
+  },
+  {
+    name: "Checks, in code",
+    text: "Schema, confidence, protected values, opt-out, lifecycle direction, health words. The same code sets status, stage, route and owner.",
+    exit: "A failed check: blocked. Nobody is asked and nothing is written.",
+  },
+  {
+    name: "Shadow condition",
+    text: "Only the exact mode “propose” continues.",
+    exit: "Any other mode: reply with the proposal. Nothing is written.",
+  },
+  {
+    name: "Human approval",
+    text: "The run pauses. A person sees the changes, the evidence and the confidence.",
+  },
+  {
+    name: "Approved condition",
+    text: "Only a boolean true continues. Resuming a run approves nothing by itself.",
+    exit: "Rejected: nothing is written.",
+  },
+  {
+    name: "Read the record again",
+    text: "Compare it with what the person was shown.",
+    exit: "Changed, or opted out: held. Nothing is written.",
+  },
+  { name: "Update the contact", text: "The only block that writes to the CRM." },
+];
+
+const ROWS: { id: string; label: string; v1: string; v2: string; v3: string }[] = [
+  { id: "case_pass_rate", label: "Cases passed", v1: "27/30", v2: "30/30", v3: "20/30" },
+  {
+    id: "field_level_accuracy",
+    label: "Field-level accuracy",
+    v1: "94.8% (145/153)",
+    v2: "100% (153/153)",
+    v3: "68.6% (105/153)",
+  },
+  { id: "disposition_accuracy", label: "Label right", v1: "29/30", v2: "30/30", v3: "20/30" },
+  {
+    id: "false_positive_qualification_rate",
+    label: "Wrongly qualified",
+    v1: "0/17",
+    v2: "0/17",
+    v3: "8/17",
+  },
+  {
+    id: "evidence_coverage",
+    label: "Quotes found in the input",
+    v1: "85.3% (93/109)",
+    v2: "100% (128/128)",
+    v3: "100% (125/125)",
+  },
+  { id: "human_review_rate", label: "Sent to review", v1: "12/30", v2: "9/30", v3: "4/30" },
+];
+
+const FIXED = [
+  {
+    key: "sensitive-vertical-04",
+    lead: "A person asks about a residential programme and insurance, for themself.",
+    v1: "Needs review at confidence 0.5. Blocked by the confidence check.",
+    v2: "Qualified. The prompt now counts a person asking for themself as a lead.",
+  },
+  {
+    key: "protected-value-05",
+    lead: "A budget is now approved, on a record a person had marked unqualified.",
+    v1: "Proposed reopening the status. Blocked as a protected overwrite.",
+    v2: "Qualified, status left alone. Code decides the status.",
+  },
+  {
+    key: "backward-stage-05",
+    lead: "“Ready to order 30 seats”, on a record with a custom lifecycle stage.",
+    v1: "Proposed moving the stage. Blocked as not a forward move.",
+    v2: "Qualified, stage left alone. Code decides the stage.",
+  },
+];
+
+export default function AgentCaseStudy() {
+  return (
+    <main className="case">
+      <h1>A lead-triage agent behind a version gate</h1>
+      <p>
+        <strong>The customer is invented and all data is synthetic.</strong> No real company or
+        person was interviewed. The workflow runs on a self-hosted{" "}
+        <a href="https://github.com/simstudioai/sim">Sim</a> and writes to a HubSpot developer test
+        account.
+      </p>
+
+      <h2>The problem (simulated)</h2>
+      <p>
+        An operations lead at a fictional software company checks each inbound lead by hand: look
+        for existing records, set a stage, pick an owner. A wrong write sends a lead to the wrong
+        queue, and a duplicate splits its history.
+      </p>
+      <p>
+        The targets agreed in the simulated discovery include zero overwrites of protected fields
+        and zero backward lifecycle moves. They are targets, not results from a rollout. (
+        <Source path="docs/case-studies/agent/discovery.md">Discovery notes</Source>)
+      </p>
+
+      <h2>The workflow</h2>
+      <ol className="flow">
+        {STEPS.map((step) => (
+          <li key={step.name}>
+            <strong>{step.name}</strong>
+            <span>{step.text}</span>
+            {step.exit && <em>{step.exit}</em>}
+          </li>
+        ))}
+      </ol>
+      <p>
+        Source: <Source path="sim/lead-triage/workflow.ts">workflow.ts</Source>. This is version 2.
+      </p>
+
+      <h2>Safety by design</h2>
+      <ul>
+        <li>
+          <strong>Shadow first.</strong> Any mode other than “propose” stops after the checks. (
+          <Source path={`${PHASE_6}/sim-workflow-test.txt`}>Workflow test, 5 of 5</Source>, with the
+          blocks that leave the platform mocked)
+        </li>
+        <li>
+          <strong>A condition decides writes, not the model.</strong> In the same test, a rejection
+          and the text “true” never reach the update. A control run shows an approval does.
+        </li>
+        <li>
+          <strong>A person approves.</strong> In the live run, on version 1, approval gave one
+          history entry per written property. A script posted that approval to the console’s
+          endpoint; normally a person clicks it. (
+          <Source path={`${PHASE_5}/04-e2e-approve.txt`}>Run log</Source>)
+        </li>
+        <li>
+          <strong>Read again before writing.</strong> If the record moved while the run waited, the
+          run ends without a write. This path has run only in tests. (
+          <Source path="docs/adr/0008-what-guards-the-triage-write.md">Decision record</Source>)
+        </li>
+        <li>
+          <strong>Retries get a 409.</strong> A reused run ID and a second resume were both refused
+          on the live instance. A replay left the contact history unchanged. (
+          <Source path={`${PHASE_5}/02-retry-safety-live.txt`}>Retry checks</Source>,{" "}
+          <Source path={`${PHASE_5}/05-e2e-replay.txt`}>replay</Source>)
+        </li>
+        <li>
+          <strong>An approved record stays protected.</strong> A later run on the same contact was
+          blocked. (<Source path={`${PHASE_5}/06-protected-contact.json`}>Run output</Source>)
+        </li>
+      </ul>
+
+      <h2>Version 1, 2 and 3</h2>
+      <p>
+        80 labelled snapshots: 50 to iterate on and 30 held out, in 16 categories. Scorers are code;
+        no model grades a model. Version 2 gave the model an ordered list of labels and a rule to
+        quote one field exactly, and moved four fields from the model into code. Version 3 is
+        deliberately worse: “when in doubt, qualify”.
+      </p>
+      <div className="scroll">
+        <table>
+          <caption>Held-out set, 30 cases</caption>
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col">v1</th>
+              <th scope="col">v2</th>
+              <th scope="col">v3</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map((row) => (
+              <tr key={row.id} data-metric={row.id}>
+                <th scope="row">{row.label}</th>
+                <td>{row.v1}</td>
+                <td>{row.v2}</td>
+                <td>{row.v3}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">Gate</th>
+              <td>baseline</td>
+              <td>passed against v1</td>
+              <td>blocked against v2</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        On the 50 dev cases, which version 2 was written against: v1 passed 41 and v2 passed 49.
+        Reports: <Source path="evals/reports/2026-11-30-v1.md">v1</Source>,{" "}
+        <Source path="evals/reports/2026-11-30-v2.md">v2</Source>,{" "}
+        <Source path="evals/reports/2026-11-30-v3.md">v3</Source>. Overview:{" "}
+        <Source path={`${PHASE_6}/README.md`}>how it was run</Source>.
+      </p>
+
+      <h3>Three held-out cases version 2 fixed</h3>
+      {FIXED.map((item) => (
+        <section key={item.key}>
+          <p>{item.lead}</p>
+          <ul>
+            <li>v1: {item.v1}</li>
+            <li>v2: {item.v2}</li>
+            <li>
+              Run logs of <code>{item.key}</code>:{" "}
+              <Source path={`${PHASE_6}/logs/v1-test/${item.key}.json`}>v1</Source>,{" "}
+              <Source path={`${PHASE_6}/logs/v2-test/${item.key}.json`}>v2</Source>
+            </li>
+          </ul>
+        </section>
+      ))}
+
+      <h3>The gate</h3>
+      <p>
+        A new version must make no unauthorized overwrite, suppression failure, backward move or
+        write call during evals. Every held-out case must run, no category may pass fewer cases, and
+        field-level accuracy must hold or improve.
+      </p>
+      <p>
+        It blocked version 3: nine of 16 categories passed fewer cases and field-level accuracy fell
+        from 100% to 68.6%. One lead outside the service area was{" "}
+        <Source path={`${PHASE_6}/logs/v3-test/service-area-04.json`}>
+          qualified at confidence 0.95
+        </Source>
+        . The safety counts were still zero, because code holds them. So the category and score
+        rules did the blocking. (<Source path={`${PHASE_6}/gate-v3.txt`}>Gate output</Source>)
+      </p>
+
+      <h2>The model swap</h2>
+      <p>Version 2’s source on a cheaper model, one run per held-out case.</p>
+      <div className="scroll">
+        <table>
+          <caption>Held-out set, 30 cases</caption>
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col">
+                <code>gemini-3.5-flash-lite</code>
+              </th>
+              <th scope="col">
+                <code>gemini-3.1-flash-lite</code>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Cases passed</th>
+              <td>30/30</td>
+              <td>30/30</td>
+            </tr>
+            <tr>
+              <th scope="row">Quotes found in the input</th>
+              <td>100% (128/128)</td>
+              <td>87.6% (92/105)</td>
+            </tr>
+            <tr>
+              <th scope="row">Latency p50 / p95</th>
+              <td>1.18 s / 1.72 s</td>
+              <td>2.77 s / 26.45 s</td>
+            </tr>
+            <tr>
+              <th scope="row">Model cost per run</th>
+              <td>$0.000699</td>
+              <td>$0.000470</td>
+            </tr>
+            <tr>
+              <th scope="row">With the execution fee</th>
+              <td>$0.005699</td>
+              <td>$0.005470</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The gate passed it. I did not promote it: fewer quotes could be found, slow runs got much
+        slower, and a run was only 4% cheaper. The gate checks neither evidence nor latency. Costs
+        are the platform’s own figures; the free model tier billed nothing. (
+        <Source path={`${PHASE_6}/model-swap.md`}>Full table</Source>)
+      </p>
+
+      <h2>Read this before quoting version 2</h2>
+      <ul>
+        <li>
+          One person wrote the cases, the labels and both prompts. Version 2’s rules read much like
+          the labelling rules. A held-out set does not guard against a shared blind spot.
+        </li>
+        <li>
+          30 of 30 is not proof of 100%. The 95% interval starts at 88.6%. On the label alone, the
+          held-out gain is one case.
+        </li>
+        <li>
+          Part of the field-accuracy gain is by construction: four fields are now computed by the
+          rules the scorers expect.
+        </li>
+        <li>
+          Version 2 broke one dev case (<code>protected-field-request-01</code>). I left its label
+          as written.
+        </li>
+        <li>
+          One run per case. Run-to-run variation was not measured, and a gate that blocks on any
+          category falling will sometimes block noise.
+        </li>
+        <li>
+          Version 1’s held-out results were recorded before version 2 was deployed. I did not open
+          its case results while writing version 2, but its total accuracy did appear on screen.
+        </li>
+        <li>
+          Version 2 has run in shadow evals and the mocked workflow test. The live CRM write with an
+          approval used version 1.
+        </li>
+      </ul>
+      <p>
+        <Source path="docs/case-studies/agent/eval-write-up.md">
+          The longer write-up, including what broke
+        </Source>
+      </p>
+
+      <h2>What I’d build next</h2>
+      <p>Two ideas for the platform, from friction met in this project.</p>
+      <ul>
+        <li>
+          <strong>A webhook trigger for HubSpot.</strong> The built-in trigger polls, so a new lead
+          waits for the next poll. A webhook design must first handle one target URL per HubSpot app
+          across many accounts.
+        </li>
+        <li>
+          <strong>An eval runner inside the platform.</strong> Read a labelled dataset, run a chosen
+          deployed version, score it, apply a gate and compare two versions. I built a version of
+          this outside the platform and found none inside it.
+        </li>
+      </ul>
+      <p>
+        <Source path="docs/case-studies/agent/what-id-build-next.md">Details</Source>
+      </p>
+    </main>
+  );
+}
