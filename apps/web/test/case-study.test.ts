@@ -1,0 +1,59 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import AgentCaseStudy from "../app/case-studies/agent/page.tsx";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const html = renderToStaticMarkup(createElement(AgentCaseStudy));
+
+/** "100.0% (153/153)" in a report is "100% (153/153)" on the page. */
+function heldOut(version: number, metric: string): string {
+  const report = readFileSync(
+    path.join(root, `evals/reports/2026-11-30-v${version}.md`),
+    "utf8",
+  ).split("## test split")[1];
+  const value = report?.match(new RegExp(`\\| ${metric} \\| ([^|]+?) \\|`))?.[1];
+  if (!value) throw new Error(`v${version} report has no held-out ${metric}`);
+  return value.replace("100.0%", "100%");
+}
+
+describe("/case-studies/agent", () => {
+  it("renders every section and says the customer is invented", () => {
+    for (const heading of [
+      "The problem (simulated)",
+      "The workflow",
+      "Safety by design",
+      "Version 1, 2 and 3",
+      "The model swap",
+      "Read this before quoting version 2",
+      "What I’d build next",
+    ]) {
+      expect(html).toContain(`<h2>${heading}</h2>`);
+    }
+    expect(html).toContain("The customer is invented and all data is synthetic.");
+  });
+
+  it("shows the held-out numbers of the generated reports", () => {
+    const rows = [...html.matchAll(/<tr data-metric="(\w+)">(.*?)<\/tr>/g)];
+    expect(rows).toHaveLength(6);
+    for (const [, metric = "", row = ""] of rows) {
+      const cells = [...row.matchAll(/<td>(.*?)<\/td>/g)].map((cell) => cell[1] ?? "");
+      expect(cells).toHaveLength(3);
+      cells.forEach((cell, index) => {
+        const reported = heldOut(index + 1, metric);
+        // A cell is the report's whole value, or only its fraction: "27/30" of "90.0% (27/30)".
+        expect([reported, reported.match(/\((.+)\)/)?.[1]], `v${index + 1} ${metric}`).toContain(
+          cell,
+        );
+      });
+    }
+  });
+
+  it("links only to files that are in the repo", () => {
+    const linked = [...html.matchAll(/\/blob\/main\/([^"]+)"/g)].map((match) => match[1] ?? "");
+    expect(linked.length).toBeGreaterThan(10);
+    expect(linked.filter((file) => !existsSync(path.join(root, file)))).toEqual([]);
+  });
+});

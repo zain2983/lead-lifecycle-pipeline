@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
 loadRootEnvFile(import.meta.dirname);
 
 export default defineConfig({
+  // tsconfig keeps JSX for Next to compile; a test that renders a page needs it transformed.
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     exclude: ["e2e/**", "node_modules/**", ".next/**"],
     globalSetup: ["./test/global-setup.ts"],
