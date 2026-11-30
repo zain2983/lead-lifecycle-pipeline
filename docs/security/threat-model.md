@@ -65,3 +65,22 @@ counts the rows afterwards.
 
 The Sim secret carries no timestamp, so a captured request can be sent again. It can only record the same pending
 proposal for a run that exists (one per run), and can't approve it.
+
+## Writes
+
+Every route that writes takes the admin passcode or a signature, and answers 503 when that secret is unset.
+`/api/collect` and `/api/lead` are the two public writes, by design (see Rate limits).
+
+| Route                                                  | Requires                                                                                                    | Test                         |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `POST /api/console/approvals/{id}`, `corrections/{id}` | the passcode in the form body, so remembered Basic auth can't be used from another site                     | `test/admin-writes.test.ts`  |
+| `GET /api/hubspot/oauth/start`                         | the passcode (Basic)                                                                                        | `test/hubspot-oauth.test.ts` |
+| `GET /api/hubspot/oauth/callback`                      | a `state` signed under the passcode and equal to the cookie, or, with no `state`, a known portal (ADR 0006) | `test/hubspot-oauth.test.ts` |
+| `POST /api/webhooks/hubspot`, `/api/sim/approvals`     | see Signatures                                                                                              | `test/signatures.test.ts`    |
+
+Replay, redeliver, backfill and correction submission have no route: they are `pnpm ops` commands.
+
+**Spike routes: removed.** `/api/spikes/queue` (POST wrote a heartbeat and a job, GET returned a job's output,
+both unauthenticated when `SPIKE_ROUTES=1`) is deleted with its flag and proof script. Its evidence stays in
+`docs/evidence/spike-a/`. The `spike-echo` queue and handler stay: tests and the kill spike use them. Whether
+`SPIKE_ROUTES` is still set on Vercel wasn't checked (no live calls); nothing reads it now.

@@ -1,12 +1,14 @@
-import { loadEnv } from "@repo/core";
 import { parseEncryptionKey } from "@repo/crm-hubspot";
+import { routeEnv } from "../../../../../lib/env.ts";
 import { completeHubSpotOAuth } from "../../../../../lib/hubspot/oauth.ts";
 import { prismaTokenStore } from "../../../../../lib/hubspot/token-store.ts";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
-  const env = loadEnv(["database", "hubspotOAuth"]);
+  const loaded = routeEnv(["database", "hubspotOAuth"]);
+  if (!loaded.ok) return loaded.response;
+  const { env } = loaded;
   return completeHubSpotOAuth(request, {
     clientId: env.HUBSPOT_CLIENT_ID,
     clientSecret: env.HUBSPOT_CLIENT_SECRET,
@@ -15,5 +17,7 @@ export async function GET(request: Request): Promise<Response> {
     encryptionKey: parseEncryptionKey(env.TOKEN_ENCRYPTION_KEY),
     store: prismaTokenStore(env.DATABASE_URL),
     knownPortalIds: env.HUBSPOT_KNOWN_PORTAL_IDS,
+    // Not in the env groups: the stateless path of ADR 0006 works without it.
+    passcode: process.env.ADMIN_PASSCODE,
   });
 }

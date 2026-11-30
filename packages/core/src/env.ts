@@ -162,13 +162,6 @@ export const envGroups = {
   betterStack: z.object({
     BETTERSTACK_HEARTBEAT_URL: z.url().optional(),
   }),
-  /** Spike-only routes under /api/spikes/*. On only when exactly "1"; anything else, or unset, is off. */
-  spikes: z.object({
-    SPIKE_ROUTES: z
-      .string()
-      .optional()
-      .transform((value) => value === "1"),
-  }),
   /**
    * Conversion delivery to Meta (local worker, Actions). All optional: a destination with a value missing
    * isn't configured, and its events wait. A demo-only dataset, never a real pixel.

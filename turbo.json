@@ -28,7 +28,6 @@
         "PUBLIC_*",
         "TOKEN_ENCRYPTION_KEY",
         "SIM_*",
-        "SPIKE_ROUTES",
         "TURNSTILE_*",
         "LEAD_*",
         "BOOKING_*"
