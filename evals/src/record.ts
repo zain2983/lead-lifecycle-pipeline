@@ -1,0 +1,53 @@
+import { z } from "zod";
+import { SPLITS } from "./dataset.ts";
+
+/**
+ * What one eval run keeps per case: exactly what Sim answered, plus what the harness measured. Scores are
+ * never stored here; they are computed from this, so CI can compute them again.
+ */
+
+export const caseRunSchema = z.strictObject({
+  key: z.string(),
+  /** Hash of the case as it was sent and labelled (dataset.ts `caseHash`). */
+  caseHash: z.string(),
+  simRunId: z.string(),
+  /** `unknown`: the harness stopped waiting, or never got an answer. Not `failed`, not `completed`. */
+  status: z.enum(["completed", "failed", "cancelled", "unknown"]),
+  /** True when the run was found paused and the harness cancelled it. */
+  wasPaused: z.boolean(),
+  /** The Response block's body exactly as returned; null when the run has none. */
+  output: z.unknown(),
+  /** Sim's error exactly as returned. */
+  error: z.unknown(),
+  durationMs: z.number().nullable(),
+  agentMs: z.number().nullable(),
+  costUsd: z.number().nullable(),
+  modelCostUsd: z.number().nullable(),
+  inputTokens: z.number().nullable(),
+  outputTokens: z.number().nullable(),
+  /** Model requests seen in the trace. A retry that left no segment isn't counted. */
+  modelCalls: z.number().int().nonnegative(),
+  /** The same X-Run-Id sent again after the run ended. Null: not checked. */
+  replay: z.strictObject({ httpStatus: z.number(), secondRunStarted: z.boolean() }).nullable(),
+  /** Names of trace spans that call out of Sim to change something. Must be empty in an eval. */
+  writeCalls: z.array(z.string()),
+});
+export type CaseRun = z.infer<typeof caseRunSchema>;
+
+export const recordingSchema = z.strictObject({
+  meta: z.strictObject({
+    evalRunId: z.string(),
+    workflowId: z.string(),
+    workflowVersion: z.number().int().positive(),
+    split: z.enum(SPLITS),
+    model: z.string(),
+    /** Hash of the sim/lead-triage source that the deployed version was checked against. */
+    sourceHash: z.string(),
+    startedAt: z.string(),
+    completedAt: z.string(),
+  }),
+  cases: z.array(caseRunSchema),
+  /** The metrics computed when the run was recorded. Replay computes them again and compares. */
+  summary: z.unknown(),
+});
+export type Recording = z.infer<typeof recordingSchema>;
