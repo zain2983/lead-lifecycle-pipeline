@@ -22,4 +22,4 @@ no_category_regression: true
 score: field_level_accuracy
 
 # Versions this gate must keep blocking. `pnpm eval replay` fails if one of them would pass.
-known_blocked: []
+known_blocked: [3]

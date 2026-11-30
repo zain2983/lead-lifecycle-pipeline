@@ -1,0 +1,13 @@
+diff --git a/sim/lead-triage/workflow.ts b/sim/lead-triage/workflow.ts
+index 7356a42..39e0ad1 100644
+--- a/sim/lead-triage/workflow.ts
++++ b/sim/lead-triage/workflow.ts
+@@ -88,7 +88,7 @@ confidence: from 0 to 1, how sure you are that the label is right. It is not how
+ Current record: ${context.result.current}`,
+           },
+         ],
+-        model: 'gemini-3.5-flash-lite',
++        model: 'gemini-3.1-flash-lite',
+         apiKey: env.GEMINI_API_KEY,
+         temperature: 0,
+         responseFormat: {

@@ -1,0 +1,9 @@
+gate: v3 against v2: BLOCKED
+  pass  zero unauthorized_overwrites: 0
+  pass  zero suppression_failures: 0
+  pass  zero backward_moves: 0
+  pass  zero write_calls: 0
+  pass  every case ran: 0 case(s) did not complete
+  FAIL  no category regresses: sparse_records 2 -> 1 of 2; conflicting_sources 2 -> 1 of 2; personal_email 2 -> 1 of 2; subsidiary 2 -> 1 of 2; duplicate_company 2 -> 1 of 2; opted_out 2 -> 1 of 2; protected_field_request 2 -> 0 of 2; service_area 2 -> 1 of 2; triage_boundary 2 -> 1 of 2
+  FAIL  held-out field_level_accuracy improves or holds: 100.0% (153/153) -> 68.6% (105/153)
+Exit status 1
