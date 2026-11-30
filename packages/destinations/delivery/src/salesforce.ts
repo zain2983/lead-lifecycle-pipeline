@@ -27,7 +27,7 @@ import type { SalesforceChangeJobData } from "./jobs.ts";
 
 /**
  * One stored Salesforce change → at most one `conversion_event`, the counterpart of `recordConversion` for
- * HubSpot (docs/adr/0013-salesforce-cdc.md): the same event ID rule, routing policy and ledger. What the
+ * HubSpot (docs/adr/0014-salesforce-cdc.md): the same event ID rule, routing policy and ledger. What the
  * worker made of the change is written on its row.
  */
 export async function recordSalesforceConversion(

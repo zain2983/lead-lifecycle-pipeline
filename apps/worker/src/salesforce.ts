@@ -22,7 +22,7 @@ import type { SalesforceChangeJobData } from "@repo/delivery";
 import { CONVERSION_QUEUES, type PgBoss, prismaTxDb } from "@repo/queue";
 
 /**
- * The Salesforce subscription's side of the local worker (docs/adr/0013-salesforce-cdc.md): store each batch
+ * The Salesforce subscription's side of the local worker (docs/adr/0014-salesforce-cdc.md): store each batch
  * of change events, queue the stage changes for the conversion queues and move the replay cursor, in one
  * transaction. Nothing starts it yet: there is no live `PubSubClient`.
  */

@@ -1,5 +1,5 @@
 // Salesforce Change Data Capture: event schemas and parser, stage mapping, and the interfaces of the
-// subscription and the record re-read (docs/adr/0013-salesforce-cdc.md). No live client: nothing here has
+// subscription and the record re-read (docs/adr/0014-salesforce-cdc.md). No live client: nothing here has
 // been run against Salesforce.
 export {
   CHANGE_TYPES,

@@ -20,7 +20,7 @@ pnpm --filter @repo/worker exec vitest run test/salesforce.test.ts test/conversi
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A stage change                                                   | one `conversion_event`, one send to each fake destination                                                                                                     |
 | The same change replayed (new replay ID, whole stream, same job) | nothing new                                                                                                                                                   |
-| Out-of-order commits (two different actions)                     | each event keeps its own commit time. Two changes to one action processed in reverse keep the first-processed time (ADR 0013); no Salesforce test covers that |
+| Out-of-order commits (two different actions)                     | each event keeps its own commit time. Two changes to one action processed in reverse keep the first-processed time (ADR 0014); no Salesforce test covers that |
 | A change by the integration user, or an unlisted user            | no conversion                                                                                                                                                 |
 | A gap event, before and after its re-read                        | stored, never a conversion                                                                                                                                    |
 | Several `recordIds` in one event                                 | one row and one conversion per linked record; an unlinked one says `not_linked`                                                                               |
@@ -36,11 +36,11 @@ pnpm --filter @repo/worker exec vitest run test/salesforce.test.ts test/conversi
  ✓ test/events.test.ts > parseChangeEvent, on events shaped like the documentation's > reads the header table's spelling of nulledFields too
  ✓ test/events.test.ts > parseChangeEvent, on events shaped like the documentation's > refuses a bad event, naming fields and never values
  ✓ test/events.test.ts > salesforceDedupeKey > is stable, and differs by every part of the identity
- ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0013) > maps stages by vertical, as for HubSpot
- ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0013) > counts a field only when this change set it
- ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0013) > ignores our own writes, by user or by client name
- ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0013) > needs a listed user, and a person's own client
- ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0013) > reads the client out of changeOrigin
+ ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0014) > maps stages by vertical, as for HubSpot
+ ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0014) > counts a field only when this change set it
+ ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0014) > ignores our own writes, by user or by client name
+ ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0014) > needs a listed user, and a person's own client
+ ✓ test/mapping.test.ts > mapSalesforceChange (docs/adr/0014) > reads the client out of changeOrigin
  ✓ test/mapping.test.ts > salesforceConfig fails closed > defaults to the standard converted status and won stage, with no mql or showed
  ✓ test/mapping.test.ts > salesforceConfig fails closed > refuses { integrationUserIds: '' }
  ✓ test/mapping.test.ts > salesforceConfig fails closed > refuses { salesUserIds: '005fkfjdWxgrYacphZ' }

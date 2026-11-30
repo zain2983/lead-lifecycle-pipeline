@@ -1,6 +1,6 @@
 # Salesforce Change Data Capture: setup, and what is unproven
 
-The adapter ([ADR 0013](adr/0013-salesforce-cdc.md)) was built and tested **offline**. No Salesforce org exists,
+The adapter ([ADR 0014](adr/0014-salesforce-cdc.md)) was built and tested **offline**. No Salesforce org exists,
 and **there is no live subscription client**: following the steps below prepares an org, but nothing in this repo
 can connect to it yet. The menu names come from Salesforce's documentation (read 2026-12-01) and haven't been
 clicked through.
@@ -110,7 +110,7 @@ record reader), and an alert for the cases below.
 - A Lead record is linked by email only when a change carries the address (its creation, or a change of email).
   One that arrives before our lead exists stays unlinked until then.
 - An opportunity created directly (not by converting a lead) has no link, so it never converts.
-- A lead in both HubSpot and Salesforce can be counted twice for `showed` and `closed_won` (ADR 0013).
+- A lead in both HubSpot and Salesforce can be counted twice for `showed` and `closed_won` (ADR 0014).
 - Without a record reader, a won opportunity has a value only if the same change set `Amount`.
 - Deleting a record in Salesforce purges nothing here. No name, email or phone from Salesforce is stored; record
   and user IDs are.

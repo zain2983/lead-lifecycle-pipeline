@@ -25,7 +25,7 @@ export interface RereadDeps {
 
 /**
  * Re-read the records of gap events, oldest first. The answer is kept on the row and may link the record. It
- * never makes a conversion event: it shows a value now, not who set it or when (ADR 0013, decision 7).
+ * never makes a conversion event: it shows a value now, not who set it or when (ADR 0014, decision 7).
  * Overflow and wildcard rows (`resync_needed`) name no record and are left for a person.
  */
 export async function rereadPending(deps: RereadDeps): Promise<RereadSummary> {

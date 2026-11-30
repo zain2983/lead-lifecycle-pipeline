@@ -10,7 +10,7 @@ import {
 } from "./events.ts";
 
 /**
- * Stored changes and their links to leads (docs/adr/0013-salesforce-cdc.md, decisions 2 and 3). Every
+ * Stored changes and their links to leads (docs/adr/0014-salesforce-cdc.md, decisions 2 and 3). Every
  * function takes the caller's transaction, which should hold `lockSalesforceOrg`: a link and the changes
  * waiting for it must not be written past each other.
  */

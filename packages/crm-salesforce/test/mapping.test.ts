@@ -40,7 +40,7 @@ const status = (value: string, over: Partial<SalesforceChange> = {}) =>
 const map = (change: SalesforceChange, vertical: "b2b_saas" | "rehab" = "b2b_saas") =>
   mapSalesforceChange(change, { vertical, config });
 
-describe("mapSalesforceChange (docs/adr/0013)", () => {
+describe("mapSalesforceChange (docs/adr/0014)", () => {
   it("maps stages by vertical, as for HubSpot", () => {
     const changes = [
       status("Qualified"),

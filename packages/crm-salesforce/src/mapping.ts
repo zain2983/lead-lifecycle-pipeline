@@ -8,7 +8,7 @@ import type { RecordFields } from "./events.ts";
 
 /**
  * A Lead status or Opportunity stage change → conversion action, tier and who recorded it
- * (docs/adr/0013-salesforce-cdc.md, decisions 4 and 5). The counterpart of `mapCrmChange` for HubSpot.
+ * (docs/adr/0014-salesforce-cdc.md, decisions 4 and 5). The counterpart of `mapCrmChange` for HubSpot.
  *
  * It fails closed:
  * - **our own writes** (a listed integration user, or our client name in `changeOrigin`) are ignored;
