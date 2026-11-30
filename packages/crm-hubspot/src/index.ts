@@ -51,6 +51,7 @@ export {
   getConversionDeal,
 } from "./conversion-read.ts";
 export { crmEventDedupeKey } from "./crm-event-key.ts";
+export { classifyHubSpotError, classifyHubSpotResponse } from "./errors.ts";
 export {
   type LeadUpsertDeps,
   type LeadUpsertInput,

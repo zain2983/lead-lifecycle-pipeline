@@ -1,6 +1,7 @@
-import type { AdDestinationName } from "@repo/core";
-import type { Job, JobHandler, QueueHandlers } from "@repo/queue";
-import { deliver, pollGoogle, QUEUE_OF } from "./deliver.ts";
+import { type AdDestinationName, isRetryable } from "@repo/core";
+import { classifyHubSpotError } from "@repo/crm-hubspot";
+import { type Job, type JobHandler, PermanentJobError, type QueueHandlers } from "@repo/queue";
+import { deliver, pollGoogle, QUEUE_OF, RetryableDeliveryError } from "./deliver.ts";
 import type { DeliveryDeps } from "./deps.ts";
 import { recordConversion } from "./events.ts";
 import { parseDeliveryJob } from "./jobs.ts";
@@ -17,7 +18,7 @@ export function createConversionHandler(
   deps: DeliveryDeps,
 ): JobHandler {
   const log = deps.log ?? defaultLog;
-  return async (job: Job<unknown>) => {
+  const handle = async (job: Job<unknown>) => {
     const data = parseDeliveryJob(job.data);
     let result: Record<string, unknown>;
     if (data.kind === "poll") {
@@ -43,6 +44,22 @@ export function createConversionHandler(
     }
     log({ msg: "conversion job", destination, jobId: job.id, kind: data.kind, ...result });
     return result;
+  };
+  return async (job: Job<unknown>) => {
+    try {
+      return await handle(job);
+    } catch (error) {
+      // A delivery's own errors are already in the ledger. A HubSpot read has no attempt row, so its
+      // class travels with the job: in its output, and so on the dead-letter copy.
+      const errorClass = classifyHubSpotError(error);
+      if (!errorClass) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      log({ msg: "conversion job failed", destination, jobId: job.id, errorClass });
+      if (!isRetryable(errorClass)) {
+        throw new PermanentJobError(`hubspot: ${message}`, errorClass, { cause: error });
+      }
+      throw new RetryableDeliveryError(`hubspot: ${message}`, errorClass);
+    }
   };
 }
 

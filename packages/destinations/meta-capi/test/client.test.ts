@@ -71,6 +71,12 @@ describe("Meta CAPI client", () => {
     [401, { error: { code: 190 } }, "rejected", "auth"],
     [403, { error: { code: 200 } }, "rejected", "config"],
     [400, { error: { code: 2, is_transient: true } }, "rejected", "transient"],
+    [400, { error: { code: 368 } }, "rejected", "retry_later"],
+    [400, { error: { code: 506 } }, "rejected", "duplicate"],
+    [400, { error: { code: 100, error_subcode: 33 } }, "rejected", "config"],
+    [400, { error: { code: 190, error_subcode: 463 } }, "rejected", "auth"],
+    [400, { error: { code: 341 } }, "rejected", "rate_limited"],
+    [400, { error: { code: 1609005 } }, "rejected", "unclassified"],
   ])("reads HTTP %s as %s", async (status, body, expected, errorClass) => {
     fake.failNext({ status, body });
     expect(await client().send([event()])).toMatchObject({ status: expected, errorClass });

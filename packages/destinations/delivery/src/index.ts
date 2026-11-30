@@ -3,8 +3,10 @@
 export { googleFromEnv, metaFromEnv, parsePortalPairs, portalMappingFromEnv } from "./config.ts";
 export {
   CREDENTIAL_RECHECK_MS,
+  DEFER_MS,
   type DeliveryResult,
   deliver,
+  MAX_DEFERRALS,
   MAX_TOO_RECENT_SENDS,
   pollGoogle,
   QUEUE_OF,
@@ -20,4 +22,11 @@ export type {
 export { type RecordOutcome, recordConversion, syntheticLead } from "./events.ts";
 export { conversionHandlers, createConversionHandler } from "./handlers.ts";
 export { type DeliveryJobData, parseDeliveryJob, pollJob, sendJob } from "./jobs.ts";
-export { CLAIM_EXPIRES_MS, createLedger, type Ledger } from "./ledger.ts";
+export {
+  CLAIM_EXPIRES_MS,
+  createLedger,
+  type Ledger,
+  type ReopenOutcome,
+  reopenRow,
+} from "./ledger.ts";
+export { type RedeliverItem, type RedeliverOptions, redeliver } from "./redeliver.ts";
