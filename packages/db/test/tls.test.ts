@@ -77,8 +77,8 @@ describe("a Supabase URL without sslmode=verify-full is refused", () => {
   });
 
   it("never puts the URL in the error", () => {
-    for (const url of [HOSTED, "postgresql://user:hunter2@[bad/db"]) {
-      // secrets-check: fake
+    const unreadable = "postgresql://user:hunter2@[bad/db"; // secrets-check: fake
+    for (const url of [HOSTED, unreadable]) {
       let message = "";
       try {
         tlsRule(url);
