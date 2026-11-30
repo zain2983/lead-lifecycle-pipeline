@@ -1,3 +1,5 @@
+import { ALERTS_USAGE, parseAlertsArgs, runAlerts } from "./alerts.ts";
+import { HEARTBEAT_USAGE, parseHeartbeatArgs, runHeartbeat } from "./heartbeat.ts";
 import { main } from "./main.ts";
 import { parseReconcileArgs, RECONCILE_USAGE, runReconcile } from "./reconcile.ts";
 import { parseTraceArgs, runTrace, TRACE_USAGE } from "./trace.ts";
@@ -20,12 +22,16 @@ async function command<A>(
   return (await run(args)) ? 0 : 1;
 }
 
-export const PHASE13_USAGE = [RECONCILE_USAGE, TRACE_USAGE].join("\n\n");
+export const PHASE13_USAGE = [RECONCILE_USAGE, TRACE_USAGE, ALERTS_USAGE, HEARTBEAT_USAGE].join(
+  "\n\n",
+);
 
 export async function dispatch(argv: readonly string[]): Promise<number> {
   const [name, ...rest] = argv;
   if (name === "reconcile") return command(rest, parseReconcileArgs, runReconcile);
   if (name === "trace") return command(rest, parseTraceArgs, runTrace);
+  if (name === "alerts") return command(rest, parseAlertsArgs, runAlerts);
+  if (name === "heartbeat") return command(rest, parseHeartbeatArgs, runHeartbeat);
   const code = await main(argv);
   // `main` printed its own commands for an unknown one: add these.
   if (code === 2 && !name) console.error(`\n${PHASE13_USAGE}`);

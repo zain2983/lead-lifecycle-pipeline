@@ -1,4 +1,20 @@
 // Reconciliation by click date × conversion action × destination (PLAN Phase 13).
+
+export {
+  type Alert,
+  BLOCKED_ALERT_SECONDS,
+  type CheckInStatus,
+  type Delivery,
+  GAP_THRESHOLDS,
+  type GapThreshold,
+  heartbeatPing,
+  type QueueState,
+  queueAlerts,
+  reconciliationAlerts,
+  sendSlack,
+  sentryCheckIn,
+  slackText,
+} from "./alerts.ts";
 export {
   type Classified,
   type ClassifyOptions,

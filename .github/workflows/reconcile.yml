@@ -48,7 +48,10 @@ jobs:
         env:
           CLICK_DATE: ${{ inputs.date }}
           HUBSPOT_SHOWED_STAGE_IDS: ${{ vars.HUBSPOT_SHOWED_STAGE_IDS }}
-        run: pnpm ops reconcile --date "$CLICK_DATE" --out reconciliation.md
+          # Both optional: unset, the check-in and the message are skipped.
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SENTRY_CRON_URL: ${{ secrets.SENTRY_CRON_URL }}
+        run: pnpm ops reconcile --date "$CLICK_DATE" --alert --out reconciliation.md
       - name: Keep the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

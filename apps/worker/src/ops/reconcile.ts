@@ -6,21 +6,27 @@ import { createPrismaClient } from "@repo/db";
 import { parsePortalPairs } from "@repo/delivery";
 import {
   addDays,
+  type Delivery,
   dateInZone,
   formatReport,
   isDate,
   type ReconcileOptions,
   reconcile,
+  reconciliationAlerts,
+  sendSlack,
+  sentryCheckIn,
 } from "@repo/reconciliation";
 import { readDrillManifest } from "./drill-scope.ts";
 
 export const RECONCILE_USAGE = `usage: pnpm ops reconcile [--date <YYYY-MM-DD> | --from <date> --to <date> | --days <n>]
-                         [--tz <zone>] [--by-date] [--json] [--out <file>] [--no-write] [--drill <seed>]
+                         [--tz <zone>] [--by-date] [--json] [--out <file>] [--no-write] [--alert]
+                         [--drill <seed>]
 
   reconcile      count every record by click date, conversion action and destination, hop by hop; split each
                  gap into "excluded by policy" and "lost or pending"; store the run and print the report.
                  Default: the 30 click dates ending yesterday (UTC). Exit 1 if the unexplained gap is not 0.
-                 --drill reads a drill's own data (pnpm scenario random).`;
+                 --alert checks in to SENTRY_CRON_URL and sends threshold breaches to SLACK_WEBHOOK_URL,
+                 where set. --drill reads a drill's own data (pnpm scenario random).`;
 
 export interface ReconcileArgs {
   date?: string;
@@ -33,6 +39,7 @@ export interface ReconcileArgs {
   out?: string;
   write: boolean;
   drill?: number;
+  alert: boolean;
 }
 
 export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
@@ -49,6 +56,7 @@ export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
       out: { type: "string" },
       "no-write": { type: "boolean" },
       drill: { type: "string" },
+      alert: { type: "boolean" },
     },
     strict: true,
   });
@@ -84,6 +92,7 @@ export function parseReconcileArgs(argv: readonly string[]): ReconcileArgs {
     out: values.out,
     write: !values["no-write"],
     drill,
+    alert: values.alert ?? false,
   };
 }
 
@@ -123,18 +132,39 @@ export function reconcileOptions(
 
 export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
   loadRootEnvFile();
-  const env = loadEnv(["database", "conversionMapping"]);
+  const env = loadEnv(["database", "conversionMapping", "alerts"]);
   const prisma = createPrismaClient(env.DATABASE_URL);
+  const monitor = args.alert ? env.SENTRY_CRON_URL : undefined;
+  /** One line per outside call, without its URL. */
+  const said = (what: string, delivery: Delivery) => {
+    if (delivery.outcome !== "off") console.error(`${what}: ${JSON.stringify(delivery)}`);
+  };
   try {
+    said("cron check-in", await sentryCheckIn(monitor, "in_progress"));
     const report = await reconcile(prisma, reconcileOptions(args, env));
     const output = args.json
       ? `${JSON.stringify(report, null, 2)}\n`
       : formatReport(report, { byDate: args.byDate });
     if (args.out) writeFileSync(args.out, output);
     console.log(output);
-    return report.unexplainedGap === 0;
+    let alerted = true;
+    if (args.alert) {
+      const alerts = reconciliationAlerts(report);
+      for (const alert of alerts) console.error(`alert ${alert.key}: ${alert.title}`);
+      const slack = await sendSlack(
+        env.SLACK_WEBHOOK_URL,
+        alerts,
+        `reconciliation ${report.from} to ${report.to}, run ${report.runId ?? "not stored"}`,
+      );
+      said("slack", slack);
+      alerted = slack.outcome !== "failed" && slack.outcome !== "unknown";
+    }
+    // The monitor watches that the job runs. What it found goes to Slack.
+    said("cron check-in", await sentryCheckIn(monitor, "ok"));
+    return report.unexplainedGap === 0 && alerted;
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
+    said("cron check-in", await sentryCheckIn(monitor, "error"));
     return false;
   } finally {
     await prisma.$disconnect();
