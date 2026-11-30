@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import {
+  aggregate,
+  classify,
+  type Facts,
+  isDate,
+  isImmature,
+  reasonInfo,
+  skipReason,
+  unaccountedRecords,
+} from "../src/index.ts";
+
+const NOW = new Date("2026-11-30T12:00:00Z");
+const earlier = new Date("2026-11-20T10:00:00Z");
+
+const EMPTY: Facts = {
+  sessions: [],
+  leads: [],
+  changes: [],
+  events: [],
+  jobs: [],
+  counts: { sessions: 0, leads: 0, changes: 0, events: 0 },
+  jobsAvailable: true,
+};
+
+type Status = { state: string; reason?: string | null; ruleVersion?: string | null };
+type Attempt = { mode?: string; status?: string; errorClass?: string | null };
+
+/** One conversion with a Meta ledger row; Google has its own policy row so only Meta varies. */
+function one(status: Status | null, attempts: Attempt[] = [], job?: { state: string }): Facts {
+  const row = (destination: string, s: Status) => ({
+    destination,
+    reason: null,
+    ruleVersion: null,
+    updatedAt: earlier,
+    ...s,
+  });
+  const event = {
+    id: "e1",
+    leadId: "l1",
+    action: "lead",
+    recordedBy: "website",
+    crmEventId: null,
+    clickAt: null,
+    eventTime: earlier,
+    ruleVersion: "routing-1",
+    deliveryStatuses: [
+      row("google", { state: "not_sent_policy", reason: "no_click_id", ruleVersion: "routing-1" }),
+      ...(status ? [row("meta", status)] : []),
+    ],
+    deliveryAttempts: attempts.map((a) => ({
+      destination: "meta",
+      mode: "test_event",
+      status: "accepted",
+      errorClass: null,
+      ...a,
+    })),
+    deliveryChecks: [],
+  };
+  return {
+    ...EMPTY,
+    events: [event as never],
+    jobs: job
+      ? [
+          {
+            queue: "conversion-meta",
+            state: job.state,
+            deadLetter: false,
+            data: { conversionEventId: "e1" },
+            output: null,
+          },
+        ]
+      : [],
+  };
+}
+
+function meta(facts: Facts) {
+  const result = classify(facts, { timeZone: "UTC", now: NOW });
+  const placed = result.placements.filter((p) => p.destination === "meta");
+  const last = placed.find((p) => p.bucket !== "passed");
+  return {
+    hops: placed.map((p) => p.hop),
+    stopped: last ? `${last.hop} ${last.bucket} ${last.reason}` : "passed",
+    unexplained: result.unexplained.filter((u) => u.destination === "meta").map((u) => u.why),
+  };
+}
+
+describe("where a delivery stops", () => {
+  const cases: [string, Facts, string][] = [
+    ["accepted with a send", one({ state: "accepted" }, [{}]), "passed"],
+    [
+      "a timeout",
+      one({ state: "unknown", reason: "timeout" }, [{ status: "unknown" }]),
+      "sent lost_or_pending timeout_unknown",
+    ],
+    [
+      "a timeout whose job gave up",
+      one({ state: "unknown", reason: "timeout" }, [{ status: "unknown" }], { state: "failed" }),
+      "sent lost_or_pending dead_lettered",
+    ],
+    [
+      "a refusal, with its class",
+      one({ state: "rejected", reason: "nope" }, [{ status: "rejected", errorClass: "bad_data" }]),
+      "sent lost_or_pending rejected:bad_data",
+    ],
+    [
+      "our own check",
+      one({ state: "rejected", reason: "local_validation: user_data is empty" }),
+      "conversion_events lost_or_pending local_validation",
+    ],
+    [
+      "no credentials, with a job waiting",
+      one({ state: "pending", reason: "waiting_for_credentials" }, [], { state: "created" }),
+      "conversion_events lost_or_pending waiting_for_credentials",
+    ],
+    [
+      "a retry",
+      one(
+        { state: "pending", reason: "rate_limited: slow down" },
+        [{ errorClass: "rate_limited" }],
+        {
+          state: "retry",
+        },
+      ),
+      "sent lost_or_pending retrying:rate_limited",
+    ],
+    [
+      "a state a later phase adds",
+      one({ state: "held_for_review", reason: "x" }),
+      "sent lost_or_pending unrecognised_state:held_for_review",
+    ],
+  ];
+  it.each(cases)("%s", (_, facts, expected) => {
+    expect(meta(facts)).toMatchObject({ stopped: expected, unexplained: [] });
+  });
+
+  it.each([
+    ["accepted with nothing sent", one({ state: "accepted" })],
+    ["pending with no job", one({ state: "pending", reason: "waiting_for_credentials" })],
+    ["no status and no job", one(null)],
+  ])("calls it unexplained: %s", (_, facts) => {
+    expect(meta(facts).unexplained).toHaveLength(1);
+  });
+
+  it("counts a policy exclusion with its rule version", () => {
+    const rows = classify(one({ state: "accepted" }, [{}]), { timeZone: "UTC", now: NOW });
+    expect(rows.placements.find((p) => p.destination === "google")).toMatchObject({
+      bucket: "excluded_by_policy",
+      reason: "no_click_id",
+      ruleVersion: "routing-1",
+    });
+  });
+
+  it("notices a record the database counted that nothing looked at", () => {
+    const facts = { ...EMPTY, counts: { ...EMPTY.counts, leads: 2 } };
+    const result = classify(facts, { timeZone: "UTC", now: NOW });
+    expect(unaccountedRecords(facts, result)).toEqual({ leads: 2 });
+  });
+});
+
+describe("counting rules", () => {
+  it("never carries a value from a record into a reason", () => {
+    expect(skipReason("something new about synthetic.person@example.com").reason).toMatch(
+      /^recording_failed:[a-z_]+$/,
+    );
+    expect(skipReason("odd_thing: synthetic@example.com").reason).toBe(
+      "recording_failed:odd_thing",
+    );
+    expect(reasonInfo("pending:new_reason").todo).toContain("Add it");
+  });
+
+  it("flags a day younger than the action's lag", () => {
+    expect(isImmature("2026-11-29", 1, NOW, "UTC")).toBe(true);
+    expect(isImmature("2026-11-28", 1, NOW, "UTC")).toBe(false);
+    const row = (clickDate: string, action: string) =>
+      aggregate(
+        [
+          {
+            hop: "stage_events",
+            clickDate,
+            action,
+            destination: "all",
+            bucket: "passed",
+            reason: "",
+            ruleVersion: null,
+            recordId: "1",
+          },
+        ],
+        { now: NOW, timeZone: "UTC" },
+      )[0];
+    expect(row("2026-11-10", "closed_won")?.immature).toBe(true);
+    expect(row("2026-11-10", "mql")?.immature).toBe(false);
+  });
+
+  it("accepts real dates only", () => {
+    expect(isDate("2026-02-28")).toBe(true);
+    expect(isDate("2026-02-30")).toBe(false);
+    expect(isDate("yesterday")).toBe(false);
+  });
+});

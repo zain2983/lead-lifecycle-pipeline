@@ -1,0 +1,31 @@
+import { main } from "./main.ts";
+import { parseReconcileArgs, RECONCILE_USAGE, runReconcile } from "./reconcile.ts";
+
+/**
+ * Phase 13's operator commands, registered here rather than in main.ts. Anything else goes to `main`.
+ */
+async function command<A>(
+  argv: readonly string[],
+  parse: (argv: readonly string[]) => A,
+  run: (args: A) => Promise<boolean>,
+): Promise<number> {
+  let args: A;
+  try {
+    args = parse(argv);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    return 2;
+  }
+  return (await run(args)) ? 0 : 1;
+}
+
+export const PHASE13_USAGE = [RECONCILE_USAGE].join("\n\n");
+
+export async function dispatch(argv: readonly string[]): Promise<number> {
+  const [name, ...rest] = argv;
+  if (name === "reconcile") return command(rest, parseReconcileArgs, runReconcile);
+  const code = await main(argv);
+  // `main` printed its own commands for an unknown one: add these.
+  if (code === 2 && !name) console.error(`\n${PHASE13_USAGE}`);
+  return code;
+}

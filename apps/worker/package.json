@@ -15,11 +15,16 @@
   },
   "dependencies": {
     "@repo/agent-runtime": "workspace:*",
+    "@repo/capture": "workspace:*",
     "@repo/core": "workspace:*",
     "@repo/crm-hubspot": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/delivery": "workspace:*",
+    "@repo/dest-google-datamanager": "workspace:*",
+    "@repo/dest-meta-capi": "workspace:*",
+    "@repo/identity": "workspace:*",
     "@repo/queue": "workspace:*",
+    "@repo/reconciliation": "workspace:*",
     "@repo/synthetic": "workspace:*"
   },
   "devDependencies": {

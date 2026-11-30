@@ -1,2 +1,33 @@
-// Reconciliation report and record trace. Phase 13 fills this in.
-export {};
+// Reconciliation by click date × conversion action × destination (PLAN Phase 13).
+export {
+  type Classified,
+  type ClassifyOptions,
+  classify,
+  type Placement,
+  skipReason,
+  stageOfChange,
+  type Unexplained,
+} from "./classify.ts";
+export { addDays, dateInZone, isDate, isImmature } from "./dates.ts";
+export { type Facts, loadFacts, type Scope } from "./facts.ts";
+export { identifiersSent, type MatchCoverage, type StageLag, spread } from "./quality.ts";
+export { formatReport, type GapTotal, gapTotals, type HopTotal, hopTotals } from "./report.ts";
+export {
+  type Bucket,
+  CONVERSION_LAG_DAYS,
+  HOP_QUESTIONS,
+  HOPS,
+  type Hop,
+  REASONS,
+  RECONCILIATION_RULE_VERSION,
+  reasonInfo,
+  SETTLE_MINUTES,
+} from "./rules.ts";
+export {
+  aggregate,
+  type ReconcileOptions,
+  type Report,
+  type ReportRow,
+  reconcile,
+  unaccountedRecords,
+} from "./run.ts";
