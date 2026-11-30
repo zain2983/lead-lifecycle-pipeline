@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./banner": "./src/banner.ts",
-    "./banner.css": "./src/banner.css"
+    "./banner.css": "./src/banner.css",
+    "./attribution": "./src/attribution.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

@@ -1,0 +1,68 @@
+name: reconcile
+
+# The daily reconciliation (PLAN Phase 13.1): count every record by click date, conversion action and
+# destination, store the run, and fail if any record is unexplained. The report holds counts and record IDs
+# only. GitHub can delay scheduled runs, and disables them after 60 days without repository activity.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: One click date (YYYY-MM-DD). Empty = the 30 days ending yesterday.
+        type: string
+        default: ""
+
+concurrency:
+  group: reconcile
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  reconcile:
+    # Skipped (not failed) until DEPLOY_ENABLED=true, like migrate.yml.
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Require the database secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL must be set for the production environment"; exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      # The date arrives through the environment, never pasted into the script.
+      - name: Reconcile
+        env:
+          CLICK_DATE: ${{ inputs.date }}
+          HUBSPOT_SHOWED_STAGE_IDS: ${{ vars.HUBSPOT_SHOWED_STAGE_IDS }}
+          # Both optional: unset, the check-in and the message are skipped.
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SENTRY_CRON_URL: ${{ secrets.SENTRY_CRON_URL }}
+        run: pnpm ops reconcile --date "$CLICK_DATE" --alert --out reconciliation.md
+      # Counts what is past retention. It deletes only once the repository variable RETENTION_APPLY is true.
+      - name: Retention
+        if: ${{ !cancelled() && !inputs.date }}
+        env:
+          APPLY: ${{ vars.RETENTION_APPLY == 'true' && '--apply' || '' }}
+        run: pnpm ops retention $APPLY
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reconciliation
+          path: apps/worker/reconciliation.md
+          if-no-files-found: ignore
+          retention-days: 30

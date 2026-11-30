@@ -163,7 +163,16 @@ export const envGroups = {
    * only off Vercel (apps/web/lib/rate-limit.ts).
    */
   rateLimit: z.object({ RATE_LIMIT_SCALE: optional }),
-  /** sweeper.yml's daily step (Actions only): unset, the ping is skipped. */
+  /**
+   * Alerts (reconcile.yml, the sweeper, `ops alerts`). Each is off while unset, and each URL is a secret.
+   */
+  alerts: z.object({
+    /** A Slack incoming webhook. */
+    SLACK_WEBHOOK_URL: optional.pipe(z.url().optional()),
+    /** A Sentry cron monitor's check-in URL, for the reconciliation job. */
+    SENTRY_CRON_URL: optional.pipe(z.url().optional()),
+  }),
+  /** sweeper.yml's heartbeat step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({
     BETTERSTACK_HEARTBEAT_URL: z.url().optional(),
   }),

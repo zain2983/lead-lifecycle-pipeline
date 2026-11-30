@@ -331,6 +331,7 @@ model Lead {
   @@index([email])
   @@index([siteId, submittedAt])
   @@index([sessionId])
+  @@index([submittedAt])
   @@map("lead")
 }
 
@@ -372,6 +373,7 @@ model CrmEvent {
 
   @@index([portalId, objectId, occurredAt])
   @@index([leadId])
+  @@index([occurredAt])
   @@map("crm_event")
 }
 
@@ -727,6 +729,7 @@ model ConversionEvent {
   @@unique([leadId, action, occurrenceKey])
   @@index([crmEventId])
   @@index([clickAt, action])
+  @@index([eventTime])
   @@map("conversion_event")
 }
 
@@ -758,6 +761,7 @@ model DeliveryAttempt {
 
   @@unique([conversionEventId, destination, attemptNumber])
   @@index([platformRequestId])
+  @@index([startedAt])
   @@map("delivery_attempt")
 }
 
