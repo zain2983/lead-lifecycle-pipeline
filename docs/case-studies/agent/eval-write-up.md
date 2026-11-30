@@ -95,7 +95,7 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 
 - **One person wrote the cases, the labels and both prompts.** v2's rules read much like the labelling rules. The
   held-out set guards against fitting particular cases, not against a shared blind spot.
-- **30 of 30 is not 100%.** The 95% interval starts at 88.7%. On the label alone, v1 to v2 is one case on the held-out
+- **30 of 30 is not 100%.** The 95% interval starts at 88.6%. On the label alone, v1 to v2 is one case on the held-out
   set, which says nothing by itself; the dev difference (44 to 49) is on cases v2 was written against.
 - **Part of the field-accuracy gain is by construction.** Four fields are now computed by the rules the scorers
   expect. That is the right design, and it is not the model getting better.
