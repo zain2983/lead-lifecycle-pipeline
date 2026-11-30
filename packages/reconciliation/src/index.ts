@@ -33,3 +33,18 @@ export {
   reconcile,
   unaccountedRecords,
 } from "./run.ts";
+export {
+  CHECK_LABELS,
+  CHECKS,
+  type CheckName,
+  type CrmReader,
+  formatTrace,
+  STRATA,
+  type Stratum,
+  stratified,
+  type Trace,
+  type TracedRecord,
+  type TraceOptions,
+  trace,
+  type Verdict,
+} from "./trace.ts";

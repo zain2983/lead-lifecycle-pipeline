@@ -513,6 +513,9 @@ importers:
       '@repo/queue':
         specifier: workspace:*
         version: link:../queue
+      '@repo/synthetic':
+        specifier: workspace:*
+        version: link:../synthetic
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

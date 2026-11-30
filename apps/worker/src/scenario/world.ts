@@ -1,7 +1,12 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { cleanUrl, readAttribution } from "@repo/capture/attribution";
-import { deterministicJobId } from "@repo/core";
-import { ensureContactProperties, HubSpotClient, upsertWebFormLead } from "@repo/crm-hubspot";
+import { deterministicJobId, resolveClickIds } from "@repo/core";
+import {
+  ensureContactProperties,
+  getConversionContact,
+  HubSpotClient,
+  upsertWebFormLead,
+} from "@repo/crm-hubspot";
 import { type FakeHubSpot, startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import type { PrismaClient, Site } from "@repo/db";
 import {
@@ -696,6 +701,18 @@ export async function startWorld(options: WorldOptions) {
     breaking[what] = true;
   }
 
+  /** The mock CRM's click properties of one contact (`ops trace` reads these). */
+  async function readCrm(portal: bigint, contactId: bigint) {
+    const contact = await getConversionContact(hubspotClient, contactId);
+    if (!contact || portal !== portalId) return null;
+    const p = contact.properties;
+    return resolveClickIds({
+      gclid: p.click_gclid,
+      fbclid: p.click_fbclid,
+      fbc: p.click_fbc,
+    });
+  }
+
   /** Leave the queued follow-ups in the database as jobs that aren't due yet, as a worker would see them. */
   async function park(): Promise<void> {
     const later = Date.now() + DAY;
@@ -725,6 +742,7 @@ export async function startWorld(options: WorldOptions) {
     advance,
     crmChange,
     breakNext,
+    readCrm,
     park,
     /** Stop the fakes. `drop` also removes the queue schema (the app's rows stay: the ledger is append-only). */
     async close({ drop = true }: { drop?: boolean } = {}) {

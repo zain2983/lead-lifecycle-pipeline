@@ -16,6 +16,7 @@ export interface DrillManifest {
   portalId: string;
   pgBossSchema: string;
   showedStageId: string;
+  simulatorSourceId: string;
 }
 
 export const drillDir = (seed: number) => path.join(findRootDir(), ".drill", `seed-${seed}`);

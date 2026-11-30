@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
 import { loadEnv } from "@repo/core";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
-import { formatReport, hopTotals, REASONS, type Report, reconcile } from "@repo/reconciliation";
+import {
+  formatReport,
+  formatTrace,
+  hopTotals,
+  REASONS,
+  type Report,
+  reconcile,
+  trace,
+} from "@repo/reconciliation";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startWorld, type World } from "../src/scenario/world.ts";
+import { SIMULATOR_SOURCE_ID, startWorld, type World } from "../src/scenario/world.ts";
 
 /**
  * PLAN Phase 13, "done when": a seeded month reconciles with unexplained gap = 0 on local Postgres with mock
@@ -142,6 +150,34 @@ describe("a seeded month", () => {
     const sql = report.lags.find((l) => l.action === "sql_accepted");
     expect(sql?.leadToStage.medianHours).toBeGreaterThan(0);
     expect(report.agentRuns.withoutAgentRun).toBe(report.agentRuns.leads);
+  });
+
+  it("traces a stratified sample and names the first broken handoff", async () => {
+    const result = await trace(prisma, {
+      ...options,
+      sample: 10,
+      simulatorSourceIds: new Map([[world.portalId.toString(), [SIMULATOR_SOURCE_ID]]]),
+      readCrm: world.readCrm,
+    });
+    expect(result.records).toHaveLength(10);
+    expect(new Set(result.records.map((r) => r.stratum))).toEqual(
+      new Set(["accepted_recent", "accepted_old", "missing_recent", "missing_old"]),
+    );
+    for (const record of result.records.filter((r) => r.stratum.startsWith("accepted"))) {
+      // An accepted record passed every check that could be made.
+      expect(record, JSON.stringify(record.checks)).toMatchObject({ firstBroken: null });
+      expect(record.checks.click_captured.verdict).toBe("pass");
+      expect(record.checks.consent.verdict).toBe("pass");
+      expect(record.checks.offline_timestamp.verdict).toBe("pass");
+    }
+    const missing = result.records.filter((r) => r.stratum.startsWith("missing"));
+    expect(missing.some((r) => r.firstBroken !== null)).toBe(true);
+    const text = formatTrace(result);
+    expect(text).not.toMatch(/@example\.com|synthetic-gclid/);
+    if (process.env.TEST_TRACE_FILE) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(process.env.TEST_TRACE_FILE, text);
+    }
   });
 
   it("reports a record nothing explains, instead of putting it in a bucket", async () => {

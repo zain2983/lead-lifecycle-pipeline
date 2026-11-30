@@ -15,7 +15,8 @@
     "@repo/core": "workspace:*",
     "@repo/crm-hubspot": "workspace:*",
     "@repo/db": "workspace:*",
-    "@repo/queue": "workspace:*"
+    "@repo/queue": "workspace:*",
+    "@repo/synthetic": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
