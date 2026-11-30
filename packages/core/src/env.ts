@@ -159,6 +159,11 @@ export const envGroups = {
     BOOKING_BASE_URL: optional.pipe(z.url().optional()),
   }),
   /**
+   * Multiplies the public routes' rate limits, for the browser tests, which all come from one address. Read
+   * only off Vercel (apps/web/lib/rate-limit.ts).
+   */
+  rateLimit: z.object({ RATE_LIMIT_SCALE: optional }),
+  /**
    * Alerts (reconcile.yml, the sweeper, `ops alerts`). Each is off while unset, and each URL is a secret.
    */
   alerts: z.object({
@@ -170,13 +175,6 @@ export const envGroups = {
   /** sweeper.yml's heartbeat step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({
     BETTERSTACK_HEARTBEAT_URL: z.url().optional(),
-  }),
-  /** Spike-only routes under /api/spikes/*. On only when exactly "1"; anything else, or unset, is off. */
-  spikes: z.object({
-    SPIKE_ROUTES: z
-      .string()
-      .optional()
-      .transform((value) => value === "1"),
   }),
   /**
    * Conversion delivery to Meta (local worker, Actions). All optional: a destination with a value missing

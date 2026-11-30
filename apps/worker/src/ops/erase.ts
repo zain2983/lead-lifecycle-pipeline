@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { purgeLeadPii } from "@repo/crm-hubspot";
 import { createPrismaClient, type Prisma, type PrismaClient } from "@repo/db";
@@ -151,12 +151,12 @@ export async function runErase(args: ReturnType<typeof parseEraseArgs>): Promise
   const prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
   try {
     const result = await erase(prisma, args.target, args.apply);
-    console.log(JSON.stringify(result));
+    console.log(logLine({ ...result }));
     console.log(args.apply ? "Erased." : "Dry run: nothing changed. Add --apply to erase.");
     console.log(NOT_COVERED);
     return result.leadIds.length > 0 || args.apply;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorText(error));
     return false;
   } finally {
     await prisma.$disconnect();

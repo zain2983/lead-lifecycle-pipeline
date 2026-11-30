@@ -1,6 +1,7 @@
 import { type ApprovalDiff, approvalDiffSchema } from "@repo/agent-runtime";
 import { loadEnv } from "@repo/core";
 import type { Metadata } from "next";
+import { requireAdmin } from "../../../lib/console/require-admin.ts";
 import { webDb } from "../../../lib/db.ts";
 
 export const dynamic = "force-dynamic";
@@ -82,6 +83,7 @@ export default async function ApprovalsPage({
 }: {
   searchParams: Promise<{ result?: string }>;
 }) {
+  await requireAdmin();
   const { result } = await searchParams;
   const { prisma } = webDb(loadEnv(["database"]).DATABASE_URL);
   const include = {

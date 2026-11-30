@@ -13,6 +13,7 @@ import {
   recordPendingApproval,
   type TransactionLimits,
 } from "@repo/agent-runtime/store";
+import { errorText } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
 
 /**
@@ -40,8 +41,6 @@ export interface SyncDeps {
 const FINAL = ["completed", "failed", "cancelled"] as const;
 type Final = (typeof FINAL)[number];
 const isFinal = (status: string): status is Final => (FINAL as readonly string[]).includes(status);
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Sim's answer, or null when it doesn't have the run (queued a moment ago, or never started). */
 async function readRun(
@@ -171,7 +170,7 @@ async function followOpenRuns(deps: SyncDeps): Promise<void> {
         ...recorded,
       });
     } catch (error) {
-      deps.log({ msg: "run check failed", runId: run.proposalRunId, error: message(error) });
+      deps.log({ msg: "run check failed", runId: run.proposalRunId, error: errorText(error) });
     }
   }
 }
@@ -234,7 +233,7 @@ async function resumeDecided(deps: SyncDeps): Promise<void> {
             ? "resume outcome unknown: will look again"
             : "resume failed",
         ...ids,
-        error: message(error),
+        error: errorText(error),
       });
     }
   }
@@ -259,7 +258,7 @@ async function followResumedRuns(deps: SyncDeps): Promise<void> {
         ...done,
       });
     } catch (error) {
-      deps.log({ msg: "run check failed", runId, error: message(error) });
+      deps.log({ msg: "run check failed", runId, error: errorText(error) });
     }
   }
 }
@@ -284,7 +283,9 @@ export function startAgentRunSync(
   let current: Promise<void> = Promise.resolve();
   const pass = () => {
     current = syncAgentRuns(deps)
-      .catch((error: unknown) => deps.log({ msg: "agent run sync failed", error: message(error) }))
+      .catch((error: unknown) =>
+        deps.log({ msg: "agent run sync failed", error: errorText(error) }),
+      )
       .then(() => {
         if (!stopped) timer = setTimeout(pass, intervalSeconds * 1000);
       });

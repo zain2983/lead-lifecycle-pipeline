@@ -1,3 +1,4 @@
+import { errorText } from "@repo/core";
 import { BACKFILL_USAGE, parseBackfillArgs, runBackfill } from "./backfill.ts";
 import { CORRECTIONS_USAGE, parseCorrectionsArgs, runCorrections } from "./corrections.ts";
 import { parseQueuesArgs, QUEUES_USAGE, runQueues } from "./queues.ts";
@@ -24,7 +25,7 @@ async function command<A>(
   try {
     args = parse(argv);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    console.error(errorText(error, 4_000));
     return 2;
   }
   return (await run(args)) ? 0 : 1;

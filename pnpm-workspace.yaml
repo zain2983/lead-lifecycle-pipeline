@@ -9,6 +9,10 @@ allowBuilds:
   esbuild: true
   prisma: true
 
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS): @prisma/config 7.10.1 pins effect 3.20.0. Drop this when Prisma moves on.
+  "@prisma/config>effect": ^3.22.1
+
 catalog:
   "@prisma/adapter-pg": 7.10.1
   "@prisma/client": 7.10.1

@@ -1,3 +1,4 @@
+import { errorText } from "@repo/core";
 import { ALERTS_USAGE, parseAlertsArgs, runAlerts } from "./alerts.ts";
 import { ERASE_USAGE, parseEraseArgs, runErase } from "./erase.ts";
 import { HEARTBEAT_USAGE, parseHeartbeatArgs, runHeartbeat } from "./heartbeat.ts";
@@ -18,7 +19,7 @@ async function command<A>(
   try {
     args = parse(argv);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    console.error(errorText(error, 4_000));
     return 2;
   }
   return (await run(args)) ? 0 : 1;

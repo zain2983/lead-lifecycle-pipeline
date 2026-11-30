@@ -1,4 +1,4 @@
-import { type AdDestinationName, isRetryable } from "@repo/core";
+import { type AdDestinationName, isRetryable, logLine } from "@repo/core";
 import { classifyHubSpotError } from "@repo/crm-hubspot";
 import { type Job, type JobHandler, PermanentJobError, type QueueHandlers } from "@repo/queue";
 import { deliver, pollGoogle, QUEUE_OF, RetryableDeliveryError } from "./deliver.ts";
@@ -6,7 +6,7 @@ import type { DeliveryDeps } from "./deps.ts";
 import { recordConversion } from "./events.ts";
 import { parseDeliveryJob } from "./jobs.ts";
 
-const defaultLog = (event: Record<string, unknown>) => console.info(JSON.stringify(event));
+const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
 /**
  * The handler of one conversion queue. A `crm_change` job records the conversion event (if the change is

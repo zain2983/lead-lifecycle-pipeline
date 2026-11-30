@@ -4,6 +4,7 @@ import {
   type AdDestinationName,
   ERROR_CLASSES,
   type ErrorClass,
+  redactText,
 } from "@repo/core";
 import { type RedeliverItem, type RedeliverOptions, redeliver } from "@repo/delivery";
 import { ensureQueues } from "@repo/queue";
@@ -73,7 +74,7 @@ export async function runRedeliver(args: RedeliverArgs): Promise<boolean> {
     console.log(
       `redeliver ${args.destination} since ${args.since.toISOString()}${args.apply ? "" : " (dry run: nothing changes; --apply reopens)"}`,
     );
-    for (const item of items) console.log(formatRedeliverItem(item));
+    for (const item of items) console.log(redactText(formatRedeliverItem(item)));
     console.log(`${items.filter((item) => item.action !== "skip").length} of ${items.length} rows`);
   });
 }

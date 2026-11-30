@@ -1,5 +1,6 @@
 import { approvalNotificationSchema, parseResumeEndpoint } from "@repo/agent-runtime";
 import type { PendingProposal, RecordApprovalOutcome } from "@repo/agent-runtime/store";
+import { logLine } from "@repo/core";
 import { secretMatches } from "./secret.ts";
 
 /**
@@ -24,7 +25,7 @@ export async function handleApprovalNotification(
   request: Request,
   deps: NotificationDeps,
 ): Promise<Response> {
-  const log = deps.log ?? ((event) => console.info(JSON.stringify(event)));
+  const log = deps.log ?? ((event) => console.info(logLine(event)));
   const refuse = (status: number, error: string, extra: Record<string, unknown> = {}) => {
     log({ msg: "approval notification refused", status, error, ...extra });
     return reply(status, { error });

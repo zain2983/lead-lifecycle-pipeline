@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient } from "@repo/db";
 import { parsePortalPairs } from "@repo/delivery";
@@ -137,7 +137,7 @@ export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
   const monitor = args.alert ? env.SENTRY_CRON_URL : undefined;
   /** One line per outside call, without its URL. */
   const said = (what: string, delivery: Delivery) => {
-    if (delivery.outcome !== "off") console.error(`${what}: ${JSON.stringify(delivery)}`);
+    if (delivery.outcome !== "off") console.error(logLine({ [what]: delivery }));
   };
   try {
     said("cron check-in", await sentryCheckIn(monitor, "in_progress"));
@@ -163,7 +163,7 @@ export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
     said("cron check-in", await sentryCheckIn(monitor, "ok"));
     return report.unexplainedGap === 0 && alerted;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorText(error));
     said("cron check-in", await sentryCheckIn(monitor, "error"));
     return false;
   } finally {

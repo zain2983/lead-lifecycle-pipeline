@@ -1,3 +1,4 @@
+import { logLine } from "@repo/core";
 import { crmEventDedupeKey, type HubSpotWebhookEvent, purgeLeadPii } from "@repo/crm-hubspot";
 import type { PrismaClient } from "@repo/db";
 import {
@@ -45,7 +46,7 @@ export interface IngestOptions {
   timeoutMs?: number;
 }
 
-const defaultLog = (event: Record<string, unknown>) => console.info(JSON.stringify(event));
+const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
 export async function ingestHubSpotEvents(
   prisma: PrismaClient,

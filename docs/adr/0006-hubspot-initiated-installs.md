@@ -52,3 +52,11 @@ Option 3.
 - A stateless reinstall into a known portal replaces its refresh token, like any reinstall.
 - What stays unverified until the live install: that HubSpot's button sends no `state`, rather than an empty one (an
   empty one would be refused as `state_missing`; the fix would be to treat it like a missing one).
+
+## Amendment, Phase 14 (2026-12-01): the `state` is signed
+
+The cookie comparison proved only that one browser sent both values. Anyone could pick a `state`, set the cookie
+themselves and send a code from their own account, so option 3's "known portal" rule could be walked around by adding
+a `state`. Now `/api/hubspot/oauth/start` asks for the admin passcode, and the `state` carries an expiry and an HMAC
+under that passcode, which the callback checks before any exchange. With `ADMIN_PASSCODE` unset, both answer 503 for
+an app-started install; the stateless path above is unchanged. Tests: `apps/web/test/hubspot-oauth.test.ts`.

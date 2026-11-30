@@ -3,7 +3,7 @@
 // The sales simulator (PLAN Phase 10.5). `demo` account only. Exit 0 / 1 (a write failed) / 2 (an
 // unknown outcome: re-run it, it reads before it writes).
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, redactText } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { HUBSPOT_API_BASE_URL, HubSpotClient } from "@repo/crm-hubspot";
 import { parsePortalPairs } from "@repo/delivery";
@@ -46,7 +46,7 @@ let args: ReturnType<typeof parse>;
 try {
   args = parse();
 } catch (error) {
-  console.error(`${(error as Error).message}\n${USAGE}`);
+  console.error(`${errorText(error)}\n${USAGE}`);
   process.exit(64);
 }
 
@@ -56,7 +56,7 @@ const showedStageId =
   parsePortalPairs("HUBSPOT_SHOWED_STAGE_IDS", env.HUBSPOT_SHOWED_STAGE_IDS).get(
     DEMO_PORTAL,
   )?.[0] ?? null;
-const log = (line: string) => console.log(line);
+const log = (line: string) => console.log(redactText(line));
 const client = (token: string) =>
   new HubSpotClient({ token, baseUrl: env.HUBSPOT_API_BASE_URL, log: (l) => log(`  ... ${l}`) });
 const ownKey =
@@ -86,6 +86,6 @@ try {
   );
   process.exit(summary.failed > 0 ? 1 : summary.unknown > 0 ? 2 : 0);
 } catch (error) {
-  log(`error     ${(error as Error).message.replace(/[\w.+-]+@/g, "<redacted>@")}`);
+  log(`error     ${errorText(error)}`);
   process.exit(1);
 }

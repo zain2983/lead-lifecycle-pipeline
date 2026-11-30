@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { type ClickIds, loadEnv, resolveClickIds } from "@repo/core";
+import { type ClickIds, errorText, loadEnv, resolveClickIds } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import {
   getConversionContact,
@@ -134,7 +134,7 @@ export async function runTrace(args: ReturnType<typeof parseTraceArgs>): Promise
     console.log(output);
     return true;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorText(error));
     return false;
   } finally {
     await prisma.$disconnect();

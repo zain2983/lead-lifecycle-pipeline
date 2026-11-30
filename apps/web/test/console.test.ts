@@ -34,8 +34,9 @@ describe("the passcode in front of the console", () => {
     vi.unstubAllEnvs();
   });
 
-  it("covers the dead letters, deliveries and corrections", () => {
+  it("covers every console page", () => {
     expect(config.matcher).toEqual([
+      "/console/approvals/:path*",
       "/console/dlq",
       "/console/deliveries/:path*",
       "/console/corrections/:path*",

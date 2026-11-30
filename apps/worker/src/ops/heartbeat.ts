@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { heartbeatPing } from "@repo/reconciliation";
 
@@ -19,6 +19,6 @@ export async function runHeartbeat(): Promise<boolean> {
   const url = process.env.BETTERSTACK_HEARTBEAT_URL?.trim();
   const env = loadEnv(["betterStack"], { BETTERSTACK_HEARTBEAT_URL: url || undefined });
   const delivery = await heartbeatPing(env.BETTERSTACK_HEARTBEAT_URL, true);
-  console.log(JSON.stringify({ heartbeat: delivery }));
+  console.log(logLine({ heartbeat: delivery }));
   return delivery.outcome === "off" || delivery.outcome === "sent";
 }

@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { loadEnv, redactText } from "@repo/core";
 import {
   batchFingerprint,
   checkRestatements,
@@ -223,7 +223,7 @@ export async function runCorrections(args: CorrectionsArgs): Promise<boolean> {
       case "check": {
         const run = args.command === "submit" ? submitRestatements : checkRestatements;
         for (const item of await run(restateDeps(prisma), args.batchId)) {
-          console.log(`${item.itemId}  ${item.status}  ${item.why ?? ""}`);
+          console.log(redactText(`${item.itemId}  ${item.status}  ${item.why ?? ""}`));
         }
       }
     }

@@ -1,3 +1,4 @@
+import { errorText, logLine } from "@repo/core";
 import {
   assertDrainableAfterResponse,
   drainQueues,
@@ -21,7 +22,7 @@ export const DRAIN_SECONDS = 20;
 export async function drainAfterResponse(
   databaseUrl: string,
   handlers: QueueHandlers = AFTER_HANDLERS,
-  log: (event: Record<string, unknown>) => void = (event) => console.info(JSON.stringify(event)),
+  log: (event: Record<string, unknown>) => void = (event) => console.info(logLine(event)),
 ): Promise<void> {
   let boss: PgBoss | undefined;
   try {
@@ -32,7 +33,7 @@ export async function drainAfterResponse(
     // The response is already sent and the jobs are stored: the sweeper or the worker picks them up.
     log({
       msg: "after() drain failed",
-      error: error instanceof Error ? error.message : String(error),
+      error: errorText(error),
     });
   } finally {
     await boss?.stop({ timeout: 5_000 });

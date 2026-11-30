@@ -1,8 +1,8 @@
 import { secretMatches } from "../sim/secret.ts";
 
 /**
- * The console pages that show ledger rows sit behind the admin passcode, as HTTP Basic auth: any user
- * name, the passcode as the password. `proxy.ts` asks for it, and each page checks again itself.
+ * The console pages sit behind the admin passcode, as HTTP Basic auth: any user name, the passcode as the
+ * password. `proxy.ts` asks for it, and each page checks again itself.
  */
 export type AdminAccess = "ok" | "refused" | "not_configured";
 

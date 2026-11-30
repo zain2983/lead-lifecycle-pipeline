@@ -35,6 +35,19 @@ model Heartbeat {
   @@map("heartbeat")
 }
 
+/// Fixed-window request counts for the public routes (docs/adr/0012-rate-limits.md). No address is stored:
+/// `client_hash` is an HMAC that includes the route and the window. Rows are deleted after a day.
+model RateLimitWindow {
+  route       String
+  clientHash  String   @map("client_hash")
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(1)
+
+  @@id([route, clientHash, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_window")
+}
+
 /// One HubSpot install (OAuth) per portal. The refresh token is encrypted with AES-256-GCM
 /// (TOKEN_ENCRYPTION_KEY, associated data bound to the portal ID; see @repo/crm-hubspot token-crypto).
 /// The access token is not stored: it lives 30 minutes and is fetched again with the refresh token.

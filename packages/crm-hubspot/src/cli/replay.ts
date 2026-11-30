@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, redactText } from "@repo/core";
 import {
   REQUEST_TIMESTAMP_HEADER,
   SIGNATURE_V3_HEADER,
@@ -109,13 +109,13 @@ try {
   });
 } catch (error) {
   // No answer is not a rejection: the receiver may or may not have processed it.
-  console.log(`result        unknown (no response: ${(error as Error).message})`);
+  console.log(`result        unknown (no response: ${errorText(error)})`);
   process.exit(2);
 }
 const elapsed = Math.round(performance.now() - started);
 const text = await response.text();
 console.log(`response      ${response.status} in ${elapsed} ms`);
-console.log(`body          ${text}`);
+console.log(`body          ${redactText(text)}`);
 
 const expected = values.expect === undefined ? undefined : Number(values.expect);
 const ok = expected === undefined ? response.ok : response.status === expected;

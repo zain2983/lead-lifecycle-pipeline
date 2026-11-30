@@ -1,0 +1,162 @@
+# Threat model
+
+Scope: the web app (Vercel), the local worker and operator CLIs, the GitHub workflows and the Postgres they
+share. Synthetic data only (CLAUDE.md rule 1), but the controls are written as if the data were real. Written in
+Phase 14 (2026-12-01) from the code; nothing here was probed against a live system.
+
+## Entry points
+
+As they are after the pass. "Was" says what changed from commit `96cc803`.
+
+### HTTP (apps/web)
+
+| Entry point                                                   | Who may call it    | How that's checked                                              | What it can write                                                                                                     | Was                                                 |
+| ------------------------------------------------------------- | ------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `POST /api/collect`                                           | any browser        | zod, 32 kB, JSON content type, rate limit                       | `attribution_session`, `consent_record`, the fixed demo `site` rows, `rate_limit_window`                              | no limit                                            |
+| `POST /api/lead`                                              | any browser        | rate limit, Turnstile, reserved-domain guard, daily cap         | `lead`, `consent_record`, `identifier`, `conversion_event`, `delivery_status`, queue jobs; one HubSpot contact upsert | no limit                                            |
+| `POST /api/webhooks/hubspot`                                  | HubSpot            | signature v3, 5-minute window, before parsing; 503 unconfigured | `crm_event`, queue jobs, a PII purge                                                                                  | 500 unconfigured                                    |
+| `POST /api/sim/approvals`                                     | the Sim workflow   | shared secret, before the body is read; 503 unconfigured        | `approval` (pending only)                                                                                             | 500 unconfigured                                    |
+| `POST /api/console/approvals/{id}`, `corrections/{id}`        | admin              | passcode in the body; rate limit; 503 unconfigured              | the decision on one row                                                                                               | no limit; 500 unconfigured                          |
+| `GET /api/hubspot/oauth/start`                                | admin              | passcode (Basic); rate limit; 503 unconfigured                  | a state cookie                                                                                                        | open to anyone                                      |
+| `GET /api/hubspot/oauth/callback`                             | HubSpot's redirect | signed `state` and its cookie, or a known portal; rate limit    | `oauth_token`                                                                                                         | any caller could store a token for their own portal |
+| `GET /api/health`                                             | anyone             | none                                                            | nothing (answers the commit and time)                                                                                 |                                                     |
+| `GET /go/{mode}`, `/scenarios/pixel-stub`                     | anyone             | fixed relative redirect; none                                   | nothing                                                                                                               |                                                     |
+| `/`, `/sites/**`, `/scenarios/**`, `/case-studies/agent`      | anyone             | public pages, no database reads                                 | nothing (their scripts call the two public APIs)                                                                      |                                                     |
+| `/console/approvals`, `dlq`, `deliveries/{id}`, `corrections` | admin              | `proxy.ts` Basic auth and `requireAdmin()`; 503 unconfigured    | nothing                                                                                                               | `approvals` was public                              |
+| `/api/spikes/queue`                                           | removed            |                                                                 |                                                                                                                       | open when `SPIKE_ROUTES=1`                          |
+
+There are no server actions (`"use server"` appears nowhere). `apps/web/proxy.ts` only guards console pages.
+
+### Command line (an operator's machine, holding `.env`)
+
+Whoever can run these already holds the database URL, so the operating-system account is the control.
+
+| Entry point                                                                  | What it can write                                                          |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `pnpm --filter @repo/worker start`, `start:conversions`                      | queue jobs, ledger, agent runs; HubSpot, Sim, ad platforms when configured |
+| `pnpm ops sweep \| queues \| replay \| redeliver \| backfill \| corrections` | queues, ledger, correction batches                                         |
+| `pnpm scenario sales`                                                        | HubSpot deals in the demo account                                          |
+| `pnpm hs:setup \| hs:seed \| hs:ping \| hs:replay`                           | HubSpot test accounts; `hs:replay` posts a signed fixture to the webhook   |
+| `pnpm eval …`                                                                | eval tables, recordings                                                    |
+| `pnpm db:deploy`, `db:migrate`, `@repo/queue migrate` and `reset-local`      | schema; `reset-local` empties local queues                                 |
+
+### GitHub Actions
+
+| Workflow           | Trigger                        | Secrets                                                 | What it can write                                                       |
+| ------------------ | ------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `ci.yml`           | pull request, push to `main`   | the default token, read only                            | nothing outside its own job                                             |
+| `evals-replay.yml` | pull request, push to `main`   | none                                                    | nothing                                                                 |
+| `migrate.yml`      | push to `main` (paths), manual | `production`: `DIRECT_URL`                              | production schema                                                       |
+| `sweeper.yml`      | schedule, manual               | `production`: database, HubSpot, ad platform, heartbeat | production queues and ledger. Its logs are as visible as the repository |
+
+## Signatures
+
+Two callers sign what they send. Both are checked before the body is parsed, and both routes answer 503 when
+their secret is unset. `apps/web/test/signatures.test.ts` calls the route handlers against a real Postgres and
+counts the rows afterwards.
+
+| Caller                    | Check                                                                                                   | Refused in the tests, with nothing written                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| HubSpot                   | signature v3 (HMAC-SHA256 over method, `PUBLIC_WEBHOOK_URL`, raw body, timestamp), 5 minutes either way | none, another secret, a changed body, non-JSON, stale, future; unset secret or URL (503) |
+| Sim approval notification | shared secret header, compared in constant time                                                         | none, wrong, rotated out; unset or short secret (503)                                    |
+
+The Sim secret carries no timestamp, so a captured request can be sent again. It can only record the same pending
+proposal for a run that exists (one per run), and can't approve it.
+
+## Writes
+
+Every route that writes takes the admin passcode or a signature, and answers 503 when that secret is unset.
+`/api/collect` and `/api/lead` are the two public writes, by design (see Rate limits).
+
+| Route                                                  | Requires                                                                                                    | Test                         |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `POST /api/console/approvals/{id}`, `corrections/{id}` | the passcode in the form body, so remembered Basic auth can't be used from another site                     | `test/admin-writes.test.ts`  |
+| `GET /api/hubspot/oauth/start`                         | the passcode (Basic)                                                                                        | `test/hubspot-oauth.test.ts` |
+| `GET /api/hubspot/oauth/callback`                      | a `state` signed under the passcode and equal to the cookie, or, with no `state`, a known portal (ADR 0006) | `test/hubspot-oauth.test.ts` |
+| `POST /api/webhooks/hubspot`, `/api/sim/approvals`     | see Signatures                                                                                              | `test/signatures.test.ts`    |
+
+Replay, redeliver, backfill and correction submission have no route: they are `pnpm ops` commands.
+
+**Spike routes: removed.** `/api/spikes/queue` (POST wrote a heartbeat and a job, GET returned a job's output,
+both unauthenticated when `SPIKE_ROUTES=1`) is deleted with its flag and proof script. Its evidence stays in
+`docs/evidence/spike-a/`. The `spike-echo` queue and handler stay: tests and the kill spike use them. Whether
+`SPIKE_ROUTES` is still set on Vercel wasn't checked (no live calls); nothing reads it now.
+
+## Rate limits
+
+`/api/collect`, `/api/lead`, the two console decision routes and the two OAuth routes are limited per client
+address, with the choice, the numbers and what they don't cover in
+[ADR 0012](../adr/0012-rate-limits.md). Tests: `apps/web/test/rate-limit.test.ts`.
+
+## Logs and public pages
+
+`redact`, `redactText`, `logLine` and `errorText` (`packages/core/src/redact.ts`) are the one helper. The web
+app, the worker, the ops and HubSpot CLIs, the delivery handlers, pg-boss errors and a failed job's stored output
+go through it. Every API route runs inside `guarded`, so an error that escapes is logged redacted, not by Next.
+
+| What                                                                              | How it is found                                            |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| emails (also `%40`), phones, IPv4 and IPv6, click IDs, `_fbc`/`_fbp`, OAuth codes | shape                                                      |
+| HubSpot, Google, Meta, bearer and JWT tokens, database passwords                  | shape                                                      |
+| names, company, approver, comment, passcode, user agent                           | the key they sit under, in an object or a quoted body      |
+| a Prisma error                                                                    | only its last line (the reason); the rest quotes the query |
+
+Not found: a name or a bare digit-string phone in free text with no key. A platform's error body is otherwise kept
+as it came back (CLAUDE.md rule 3).
+
+Kept on purpose, and not logs: the database rows themselves, the delivery ledger (redacted per destination), and
+`HUBSPOT_WEBHOOK_CAPTURE_DIR`, which writes raw deliveries to a local directory and is ignored on Vercel.
+`pnpm eval` prints synthetic eval cases. The dev-only spike scripts are not covered.
+
+**Public pages show no database row.** `/console/approvals` quoted a lead's message and showed approvers' names to
+anyone; it now needs the passcode like the other console pages.
+
+Tests: `packages/core/test/redact.test.ts`, `log-helper.test.ts`; `apps/web/test/pii-logs.test.ts` (runs the main
+paths with synthetic personal data and reads everything written to the console), `public-pages.test.ts`.
+
+## Secrets
+
+Secrets come from the environment only. `pnpm secrets:check` runs in CI and fails when a tracked file holds a
+HubSpot key, a Google API key or OAuth secret, a Meta or Sim token, a private key, or a Postgres URL with a
+password for a host that isn't local or reserved; or when an `.env*` file (other than `.env.example`), `*.pem` or
+`*.key` file is tracked. A line marked `secrets-check: fake` is skipped: five such lines in the TLS tests. It
+reads the current files, not git history, and knows only these shapes. Tests: `packages/core/test/secret-scan.test.ts`.
+
+## Dependencies
+
+`pnpm audit`, 2026-12-01.
+
+| Advisory                          | Package and path                                              | Ships to production                                           | Action                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| GHSA-7589-6fvf-x4pw (high, ReDoS) | `effect` 3.20.0, pinned by `prisma` > `@prisma/config` 7.10.1 | listed by `--prod`; used by the Prisma CLI to read its config | **fixed**: override to `^3.22.1` (3.22.5 resolved) in `pnpm-workspace.yaml`; generate, validate, deploy and tests pass |
+| GHSA-g3hv-75wg-m249 (moderate)    | `minimatch` under `@hubspot/cli` (root dev dependency)        | no                                                            | open: the fix is a new major under a third party's tree. It runs only on an operator's machine, on this repo's files   |
+| GHSA-3g3m-2fjr-6pw4 (moderate)    | `glob`, same path                                             | no                                                            | open, same reason                                                                                                      |
+
+After the fix, `pnpm audit --prod` reports no known vulnerabilities. CI doesn't run the audit.
+
+## Threats
+
+STRIDE, one row per threat that matters here. Test paths are under `apps/web/test/` unless they say otherwise.
+
+| STRIDE                 | Threat                                                                     | Where                          | Control                                                                                                        | Test                                                    | Residual                                                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spoofing               | Forged or replayed HubSpot events (including a privacy deletion)           | webhook                        | signature v3, 5-minute window                                                                                  | `signatures.test.ts`                                    | a captured request replays inside 5 minutes; the dedupe key makes it a no-op                                                                    |
+| Spoofing               | A forged approval proposal                                                 | Sim notification               | shared secret                                                                                                  | `signatures.test.ts`                                    | no timestamp or body signature: whoever holds the secret can record a proposal for an existing run                                              |
+| Spoofing               | Someone else's HubSpot portal installed                                    | OAuth                          | signed `state` behind the passcode; known-portal rule                                                          | `hubspot-oauth.test.ts`                                 | the `state` is an HMAC under the passcode, so a weak passcode could be guessed offline from a captured one: generate it (`openssl rand`)        |
+| Spoofing               | Passcode guessing                                                          | console, OAuth start           | 16 characters minimum; limits on the API routes                                                                | `rate-limit.test.ts`                                    | the Basic-auth check on console pages (`proxy.ts`) isn't rate limited; one shared passcode, no user accounts                                    |
+| Tampering              | An unapproved CRM write                                                    | approvals                      | passcode in the body, first decision wins, re-read before write (ADR 0008)                                     | `admin-writes.test.ts`, `sim-approvals.test.ts`         | the approver's name is typed, not authenticated                                                                                                 |
+| Tampering              | A cross-site form using remembered Basic auth                              | console posts                  | the passcode must be in the body                                                                               | `corrections-console.test.ts`                           | none known                                                                                                                                      |
+| Tampering              | Junk attribution and consent rows, or consent changed on a guessed session | collect                        | rate limit; session IDs are random UUIDs the server makes                                                      | `rate-limit.test.ts`, `collect.test.ts`                 | anyone can create sessions within the limit, or from many addresses                                                                             |
+| Repudiation            | Who approved what                                                          | `approval`, `correction_batch` | decision, time and typed name stored; the ledger is append-only                                                | `sim-approvals.test.ts`                                 | a shared passcode can't tell two admins apart                                                                                                   |
+| Information disclosure | Personal data in logs                                                      | all processes                  | one redaction helper; `guarded` routes                                                                         | `pii-logs.test.ts`, `packages/core/test/redact.test.ts` | names or bare-digit phones in unkeyed free text                                                                                                 |
+| Information disclosure | Personal data on a public page                                             | console                        | passcode on every page that reads the database                                                                 | `public-pages.test.ts`, `console.test.ts`               | an admin sees lead text and CRM IDs, by design                                                                                                  |
+| Information disclosure | A credential committed                                                     | repository                     | `.gitignore`, `pnpm secrets:check` in CI                                                                       | `packages/core/test/secret-scan.test.ts`                | known shapes only; history isn't scanned by CI                                                                                                  |
+| Information disclosure | The database read through Supabase's Data API                              | Postgres                       | row-level security on every table in `public`                                                                  | `packages/db/test/rls.test.ts`                          | the `pgboss` schema relies on not being exposed by the API                                                                                      |
+| Information disclosure | A refresh token read from the database                                     | `oauth_token`                  | AES-256-GCM, bound to the portal ID                                                                            | `packages/crm-hubspot/test/token-crypto.test.ts`        | the key and the database URL sit in the same environment                                                                                        |
+| Denial of service      | Flooding the public routes                                                 | collect, lead                  | rate limit, body caps on these two, daily cap                                                                  | `rate-limit.test.ts`                                    | each refused request still costs a database write; no global ceiling; signed routes read the body up to the platform's limit before checking it |
+| Denial of service      | Many addresses filling the free database with sessions                     | collect                        | per-address limit                                                                                              |                                                         | not bounded: no global cap or session retention                                                                                                 |
+| Elevation of privilege | A workflow or pull request reaching production secrets                     | GitHub                         | `contents: read`; production secrets only in the `production` environment, used on `main` pushes and schedules |                                                         | actions are pinned to major tags, not commit SHAs; whether the environment restricts branches is a GitHub setting, not checked here             |
+| Elevation of privilege | A spike route left on                                                      | web                            | removed                                                                                                        |                                                         | none                                                                                                                                            |
+
+Not covered: security response headers (CSP, `frame-ancestors`), alerting on repeated refusals, rotation
+procedures for the secrets, and any live probe of the deployed site.

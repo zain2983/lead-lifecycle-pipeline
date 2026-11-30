@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { erase, samePerson } from "./erase.ts";
@@ -111,11 +111,11 @@ export async function runRetention(args: { apply: boolean }): Promise<boolean> {
   loadRootEnvFile();
   const prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
   try {
-    console.log(JSON.stringify({ retention: await retention(prisma, args) }));
+    console.log(logLine({ retention: await retention(prisma, args) }));
     if (!args.apply) console.log("Dry run: nothing changed. Add --apply to delete.");
     return true;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorText(error));
     return false;
   } finally {
     await prisma.$disconnect();

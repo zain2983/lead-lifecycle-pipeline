@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { loadEnv } from "@repo/core";
+import { loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { inspectQueues, type PgBoss } from "@repo/queue";
@@ -76,7 +76,7 @@ export async function runAlerts(): Promise<boolean> {
         boss,
         slackUrl: env.SLACK_WEBHOOK_URL,
       });
-      console.log(JSON.stringify({ alerts, slack }));
+      console.log(logLine({ alerts, slack }));
       if (slack.outcome === "failed" || slack.outcome === "unknown") {
         throw new Error(`the Slack message ${slack.outcome}`);
       }

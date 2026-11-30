@@ -6,7 +6,7 @@ import { attachDatabasePool } from "@vercel/functions";
  * The web app's database handles, one set per server instance (docs/adr/0002-queue-and-db.md):
  * a Prisma client and a pg-boss pool, each a two-connection `pg.Pool` we own, so both can be wrapped
  * with `attachDatabasePool` (on Vercel it keeps the instance alive until idle clients have closed;
- * elsewhere it does nothing). The spike route under /api/spikes keeps its own copy.
+ * elsewhere it does nothing).
  */
 interface WebDb {
   prisma: PrismaClient;
