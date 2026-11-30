@@ -53,7 +53,12 @@ export async function runLive(options: LiveOptions): Promise<number> {
   const env = loadEnv(["database", "sim"]);
   const workflowId = process.env.SIM_TRIAGE_WORKFLOW_ID;
   if (!workflowId) throw new Error("SIM_TRIAGE_WORKFLOW_ID is not set");
-  const sim = createSimClient({ baseUrl: env.SIM_BASE_URL, apiKey: env.SIM_API_KEY });
+  // Longer than the client default: a self-hosted Sim on a busy laptop can stall for tens of seconds.
+  const sim = createSimClient({
+    baseUrl: env.SIM_BASE_URL,
+    apiKey: env.SIM_API_KEY,
+    timeoutMs: 120_000,
+  });
   const dir = options.source ? path.resolve(REPO, options.source) : WORKFLOW_DIR;
 
   // Before any model call: is the deployed version really the source the recording will be keyed on?

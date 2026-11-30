@@ -1,0 +1,72 @@
+import { canonicalJson } from "./dataset.ts";
+import { type GateConfig, gateText, runGate, staleCases } from "./gate.ts";
+import { hashFolder, type StoredRecording } from "./recordings.ts";
+import { scoreRecording } from "./report.ts";
+import { harnessFailures } from "./runner.ts";
+
+/**
+ * The CI gate: re-scores every recording with today's scorers and applies `gate.yaml`, with no model, no Sim
+ * and no database. It fails when the workflow's source has no recording of its own.
+ */
+
+export interface ReplayResult {
+  passed: boolean;
+  lines: string[];
+}
+
+export function replay(
+  config: GateConfig,
+  all: StoredRecording[],
+  currentHash: string,
+): ReplayResult {
+  const lines: string[] = [];
+  let passed = true;
+  const fail = (line: string) => {
+    passed = false;
+    lines.push(`FAIL  ${line}`);
+  };
+  const ok = (line: string) => lines.push(`pass  ${line}`);
+
+  for (const { recording } of all) {
+    const { meta } = recording;
+    const name = `v${meta.workflowVersion} ${meta.split} (${hashFolder(meta.sourceHash)})`;
+    const stale = staleCases(recording);
+    if (stale.length) {
+      fail(`${name}: cases changed since it was recorded: ${stale.join(", ")}`);
+      continue;
+    }
+    const harness = harnessFailures(recording.cases);
+    if (harness.length) fail(`${name}: ${harness.join("; ")}`);
+    const now = scoreRecording(recording).metrics;
+    if (canonicalJson(now) !== canonicalJson(recording.summary)) {
+      fail(`${name}: today's scorers give other numbers than the recorded summary`);
+    } else {
+      ok(`${name}: re-scored, same numbers`);
+    }
+  }
+
+  // The source in this checkout must be a version that was run on the held-out split.
+  const current = all
+    .map((r) => r.recording.meta)
+    .filter((m) => m.sourceHash === currentHash && m.split === config.split)
+    .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+    .at(-1);
+  if (!current) {
+    fail(
+      `sim/lead-triage (${hashFolder(currentHash)}) has no ${config.split} recording: it changed since the last eval. Deploy it, then pnpm eval run`,
+    );
+  } else {
+    const result = runGate(config, all, current.workflowVersion);
+    if (result.passed) ok(gateText(result));
+    else fail(gateText(result));
+  }
+
+  for (const version of config.known_blocked) {
+    const result = runGate(config, all, version);
+    const recorded = result.checks.every((c) => c.name !== "recorded");
+    if (!recorded) fail(`v${version} should be blocked, but has no recording`);
+    else if (result.passed) fail(`v${version} is known to be bad and the gate passes it`);
+    else ok(`v${version} stays blocked`);
+  }
+  return { passed, lines };
+}

@@ -5,14 +5,17 @@ import { EVALS_DIR, SPLITS, type Split } from "./dataset.ts";
 import { gateText, loadGate, runGate } from "./gate.ts";
 import type { Recording } from "./record.ts";
 import { findRecording, readRecordings } from "./recordings.ts";
+import { replay } from "./replay.ts";
 import { compareReport, reportSplits } from "./report.ts";
+import { sourceHash } from "./source.ts";
 
 const USAGE = `pnpm eval <command>
   run --version N --split dev|test [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
       [--interval-ms 5000] [--limit N]      live runs on the local Sim (costs model calls)
   compare N M                               per-metric and per-category difference, from recordings
   report N                                  rewrite evals/reports/<date>-vN.md from recordings
-  gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked`;
+  gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked
+  replay                                    CI: re-score every recording and gate the current source`;
 
 function version(text: string | undefined): number {
   const n = Number(text);
@@ -80,6 +83,11 @@ async function main(argv: string[]): Promise<number> {
     const baseline = values.baseline ? version(values.baseline) : undefined;
     const result = runGate(loadGate(), readRecordings(), version(a), baseline);
     console.info(gateText(result));
+    return result.passed ? 0 : 1;
+  }
+  if (command === "replay") {
+    const result = replay(loadGate(), readRecordings(), sourceHash());
+    console.info(`${result.lines.join("\n")}\nreplay: ${result.passed ? "PASS" : "FAIL"}`);
     return result.passed ? 0 : 1;
   }
   console.error(USAGE);
