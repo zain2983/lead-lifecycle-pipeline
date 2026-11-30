@@ -1,0 +1,16 @@
+{
+  "ChangeEventHeader": {
+    "entityName": "Opportunity",
+    "recordIds": ["000000000000000AAA"],
+    "changeType": "GAP_OVERFLOW",
+    "changeOrigin": "com/salesforce/api/soap/61.0;client=Workbench/",
+    "transactionKey": "000a5148-405c-21fe-86ce-03205d7404ad",
+    "sequenceNumber": 6,
+    "commitTimestamp": 1714417568000,
+    "commitNumber": 1100638524517,
+    "commitUser": "0055f000005mc66AAA",
+    "nulledFields": [],
+    "diffFields": [],
+    "changedFields": []
+  }
+}

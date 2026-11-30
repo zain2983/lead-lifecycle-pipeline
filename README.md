@@ -196,6 +196,48 @@ erDiagram
     Decimal costUsd "nullable"
     DateTime createdAt
   }
+  SalesforceChangeEvent {
+    BigInt id PK
+    String dedupeKey UK
+    String orgId
+    String entityName
+    String recordId
+    String changeType
+    String changeOrigin "nullable"
+    String transactionKey
+    Int sequenceNumber
+    DateTime commitTimestamp
+    BigInt commitNumber "nullable"
+    String commitUser "nullable"
+    String[] changedFields
+    String[] nulledFields
+    Json fields
+    Bytes replayId
+    DateTime receivedAt
+    String leadId FK "nullable"
+    String outcome "nullable"
+    String mappingVersion "nullable"
+    DateTime processedAt "nullable"
+    String conversionEventId FK "nullable"
+    String rereadStatus "nullable"
+    DateTime rereadAt "nullable"
+    Json rereadResult "nullable"
+  }
+  SalesforceRecordLink {
+    String orgId
+    String recordId
+    String entityName
+    String leadId FK
+    String matchedBy
+    DateTime createdAt
+  }
+  SalesforceReplayCursor {
+    String orgId
+    String topic
+    Bytes replayId "nullable"
+    DateTime refusedAt "nullable"
+    DateTime updatedAt
+  }
   AttributionSession {
     String id PK
     String siteId FK
@@ -355,6 +397,9 @@ erDiagram
   Approval |o--o| EvalCase : "promotedFromApprovalId"
   EvalRun ||--o{ EvalResult : "evalRunId"
   EvalCase ||--o{ EvalResult : "evalCaseId"
+  Lead |o--o{ SalesforceChangeEvent : "leadId"
+  ConversionEvent |o--o{ SalesforceChangeEvent : "conversionEventId"
+  Lead ||--o{ SalesforceRecordLink : "leadId"
   Site ||--o{ AttributionSession : "siteId"
   Lead |o--o{ ConsentRecord : "leadId"
   Lead ||--o{ Identifier : "leadId"

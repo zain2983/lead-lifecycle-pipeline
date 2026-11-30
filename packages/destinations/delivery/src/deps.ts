@@ -1,4 +1,5 @@
 import type { HubSpotClient } from "@repo/crm-hubspot";
+import type { SalesforceConfig, SalesforceRecordReader } from "@repo/crm-salesforce";
 import type { PrismaClient } from "@repo/db";
 import type { DataManagerClient } from "@repo/dest-google-datamanager";
 import type { MetaClient } from "@repo/dest-meta-capi";
@@ -21,6 +22,12 @@ export interface PortalMapping {
   showedStageId: string | null;
 }
 
+export interface SalesforceDelivery {
+  config: SalesforceConfig;
+  /** Absent (there is no live client): an amount the change didn't carry is left out. */
+  reader?: SalesforceRecordReader;
+}
+
 export interface FollowUp {
   queue: string;
   data: DeliveryJobData;
@@ -40,6 +47,8 @@ export interface DeliveryDeps {
   /** Absent: that destination has no credentials, and its events wait. */
   google?: GoogleDelivery;
   meta?: MetaDelivery;
+  /** Absent: Salesforce isn't set up, and its jobs are dead-lettered for replay. */
+  salesforce?: SalesforceDelivery;
   /** Send a later job (a status poll, or a send that has to wait). */
   schedule: (followUp: FollowUp) => Promise<void>;
   now?: () => Date;

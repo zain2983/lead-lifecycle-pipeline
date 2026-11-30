@@ -7,6 +7,7 @@ import {
   googleFromEnv,
   metaFromEnv,
   portalMappingFromEnv,
+  salesforceFromEnv,
 } from "@repo/delivery";
 import type { PgBoss, QueueHandlers } from "@repo/queue";
 
@@ -35,7 +36,10 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
     log({ msg: "conversion queues not consumed: HubSpot app credentials are not set" });
     return {};
   }
-  const env = loadEnv(["metaCapi", "googleDataManager", "conversionMapping"], source);
+  const env = loadEnv(
+    ["metaCapi", "googleDataManager", "conversionMapping", "salesforceMapping"],
+    source,
+  );
   const tokens = new HubSpotTokenManager({
     clientId: hubspot.HUBSPOT_CLIENT_ID,
     clientSecret: hubspot.HUBSPOT_CLIENT_SECRET,
@@ -58,6 +62,7 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
     mappingFor: portalMappingFromEnv(env),
     google,
     meta,
+    salesforce: salesforceFromEnv(env),
     schedule: async ({ queue, data, id, singletonKey, startAfter }) => {
       // The same ID twice makes one job.
       await boss().send(queue, data, { id, singletonKey, startAfter });

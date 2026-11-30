@@ -1,0 +1,53 @@
+[
+  {
+    "ChangeEventHeader": {
+      "entityName": "Opportunity",
+      "recordIds": ["0065f00000UloqVAAR"],
+      "changeType": "CREATE",
+      "changeOrigin": "com/salesforce/api/soap/60.0;client=SfdcInternalAPI/",
+      "transactionKey": "00006948-0ac9-7da3-edb3-ea0e31b2334a",
+      "sequenceNumber": 3,
+      "commitTimestamp": 1714153779000,
+      "commitNumber": 1100638524517,
+      "commitUser": "0055f000005mc66AAA",
+      "nulledFields": [],
+      "diffFields": [],
+      "changedFields": []
+    },
+    "Name": "Synthetic Freight-",
+    "StageName": "Prospecting",
+    "Amount": null
+  },
+  {
+    "ChangeEventHeader": {
+      "entityName": "Lead",
+      "recordIds": ["00Q5f000005bwLFEAY"],
+      "changeType": "UPDATE",
+      "changeOrigin": "com/salesforce/api/soap/60.0;client=SfdcInternalAPI/",
+      "transactionKey": "00006948-0ac9-7da3-edb3-ea0e31b2334a",
+      "sequenceNumber": 4,
+      "commitTimestamp": 1714153780000,
+      "commitNumber": 1100638524517,
+      "commitUser": "0055f000005mc66AAA",
+      "nulledFields": [],
+      "diffFields": [],
+      "changedFields": [
+        "Status",
+        "IsConverted",
+        "ConvertedDate",
+        "ConvertedAccountId",
+        "ConvertedContactId",
+        "ConvertedOpportunityId",
+        "LastModifiedDate"
+      ]
+    },
+    "Name": null,
+    "Email": null,
+    "Status": "Closed - Converted",
+    "IsConverted": true,
+    "ConvertedAccountId": "0015f00002JUX1JAAX",
+    "ConvertedContactId": "0035f00002EztxDAAR",
+    "ConvertedOpportunityId": "0065f00000UloqVAAR",
+    "LastModifiedDate": 1714153780000
+  }
+]

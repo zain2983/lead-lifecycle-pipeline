@@ -275,54 +275,56 @@ model Site {
 /// One form submission, or one contact created directly in HubSpot. The public demo accepts only reserved
 /// email domains. PII columns are nullable so `contact.privacyDeletion` can purge them and keep the row.
 model Lead {
-  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Null for contacts created directly in HubSpot, until a site can be inferred.
-  siteId            String?            @map("site_id") @db.Uuid
+  siteId                String?            @map("site_id") @db.Uuid
   /// The attribution session handle (`AttributionSession.id`). Deliberately not a foreign key: a handle
   /// with no stored session (a stale cookie, a failed collect) must never block the lead or its conversions.
-  sessionId         String?            @map("session_id") @db.Uuid
-  source            LeadSource
+  sessionId             String?            @map("session_id") @db.Uuid
+  source                LeadSource
   /// Made in the browser at submit and reused as the Pixel `eventID`, CAPI `event_id` and Data Manager
   /// `transactionId` (Phase 8). Null for `hubspot_direct` leads.
-  browserEventId    String?            @unique @map("browser_event_id") @db.Uuid
+  browserEventId        String?            @unique @map("browser_event_id") @db.Uuid
   /// Lower-cased. Null only after a privacy deletion.
-  email             String?
-  firstName         String?            @map("first_name")
-  lastName          String?            @map("last_name")
+  email                 String?
+  firstName             String?            @map("first_name")
+  lastName              String?            @map("last_name")
   /// As submitted (synthetic data uses `+1 201-555-01xx`). Normalised and hashed per destination in Phase 8.
-  phone             String?
-  companyName       String?            @map("company_name")
-  jobTitle          String?            @map("job_title")
-  message           String?
+  phone                 String?
+  companyName           String?            @map("company_name")
+  jobTitle              String?            @map("job_title")
+  message               String?
   /// The validated form payload exactly as received (hidden fields included).
-  submission        Json?
+  submission            Json?
   /// The instant, in UTC.
-  submittedAt       DateTime           @map("submitted_at") @db.Timestamptz(3)
+  submittedAt           DateTime           @map("submitted_at") @db.Timestamptz(3)
   /// IANA zone the submission was stamped in (the site's), and the local wall time it showed, as ISO 8601
   /// with offset. Kept as text so the local date never depends on a later tz-database update.
-  submittedTimeZone String             @map("submitted_time_zone")
-  submittedAtLocal  String             @map("submitted_at_local")
+  submittedTimeZone     String             @map("submitted_time_zone")
+  submittedAtLocal      String             @map("submitted_at_local")
   /// Web-form leads: the portal the form upserts into, known before the contact exists. The contact ID
   /// is stamped by the job that creates the contact (or by the triage job, matching by email).
-  hubspotTargetPortalId BigInt?        @map("hubspot_target_portal_id")
-  hubspotPortalId   BigInt?            @map("hubspot_portal_id")
-  hubspotContactId  BigInt?            @map("hubspot_contact_id")
+  hubspotTargetPortalId BigInt?            @map("hubspot_target_portal_id")
+  hubspotPortalId       BigInt?            @map("hubspot_portal_id")
+  hubspotContactId      BigInt?            @map("hubspot_contact_id")
   /// The approved disposition (the HubSpot `triage_disposition` value). Never set by a proposal alone.
-  triageDisposition TriageDisposition? @map("triage_disposition")
-  dispositionAt     DateTime?          @map("disposition_at") @db.Timestamptz(3)
+  triageDisposition     TriageDisposition? @map("triage_disposition")
+  dispositionAt         DateTime?          @map("disposition_at") @db.Timestamptz(3)
   /// Key of the `@repo/synthetic` record that produced this lead (every lead is synthetic in this repo).
   /// Unique per portal, so a re-seed into a renewed test account keeps its keys.
-  syntheticKey      String?            @map("synthetic_key")
-  piiPurgedAt       DateTime?          @map("pii_purged_at") @db.Timestamptz(3)
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  syntheticKey          String?            @map("synthetic_key")
+  piiPurgedAt           DateTime?          @map("pii_purged_at") @db.Timestamptz(3)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  site             Site?             @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  crmEvents        CrmEvent[]
-  agentRuns        AgentRun[]
-  consentRecords   ConsentRecord[]
-  identifiers      Identifier[]
-  conversionEvents ConversionEvent[]
+  site              Site?                   @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  crmEvents         CrmEvent[]
+  agentRuns         AgentRun[]
+  consentRecords    ConsentRecord[]
+  identifiers       Identifier[]
+  conversionEvents  ConversionEvent[]
+  salesforceChanges SalesforceChangeEvent[]
+  salesforceLinks   SalesforceRecordLink[]
 
   @@unique([hubspotPortalId, hubspotContactId])
   @@unique([hubspotPortalId, syntheticKey])
@@ -521,6 +523,88 @@ model EvalResult {
   @@map("eval_result")
 }
 
+/// One record's part in one Salesforce change event, stored once (docs/adr/0013-salesforce-cdc.md): an
+/// event naming several records makes several rows. Only the header and an allow-list of fields are kept (a
+/// CHECK holds the list): no name, email or phone. SQL also refuses a conversion event on a gap row.
+model SalesforceChangeEvent {
+  id                BigInt    @id @default(autoincrement())
+  /// `sf1:` + sha256 hex of [orgId, entityName, transactionKey, sequenceNumber, recordId].
+  dedupeKey         String    @unique @map("dedupe_key")
+  orgId             String    @map("org_id")
+  /// `Lead` or `Opportunity` (checked in SQL).
+  entityName        String    @map("entity_name")
+  /// For an overflow or wildcard event, the ID as sent, which names no record.
+  recordId          String    @map("record_id")
+  /// Salesforce's `changeType`, gap and overflow values included.
+  changeType        String    @map("change_type")
+  changeOrigin      String?   @map("change_origin")
+  transactionKey    String    @map("transaction_key")
+  sequenceNumber    Int       @map("sequence_number")
+  /// When the change was committed in Salesforce. Order by this, never by id.
+  commitTimestamp   DateTime  @map("commit_timestamp") @db.Timestamptz(3)
+  commitNumber      BigInt?   @map("commit_number")
+  commitUser        String?   @map("commit_user")
+  changedFields     String[]  @map("changed_fields")
+  nulledFields      String[]  @map("nulled_fields")
+  fields            Json
+  /// The replay ID of the delivery that was stored first.
+  replayId          Bytes     @map("replay_id")
+  receivedAt        DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  leadId            String?   @map("lead_id") @db.Uuid
+  /// What the worker last made of it: `converted`, or why not. Null until a worker has looked.
+  outcome           String?
+  /// The stage mapping version behind `outcome`.
+  mappingVersion    String?   @map("mapping_version")
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz(3)
+  conversionEventId String?   @map("conversion_event_id") @db.Uuid
+  /// Gap, overflow and wildcard rows only (checked in SQL): pending, done, not_found, resync_needed.
+  rereadStatus      String?   @map("reread_status")
+  rereadAt          DateTime? @map("reread_at") @db.Timestamptz(3)
+  /// The allow-listed fields as the re-read found them.
+  rereadResult      Json?     @map("reread_result")
+
+  lead            Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  conversionEvent ConversionEvent? @relation(fields: [conversionEventId], references: [id], onDelete: Restrict)
+
+  @@index([orgId, recordId, commitTimestamp])
+  @@index([leadId])
+  @@index([conversionEventId])
+  @@index([rereadStatus])
+  @@map("salesforce_change_event")
+}
+
+/// Which lead a Salesforce record belongs to. Never moved once made.
+model SalesforceRecordLink {
+  orgId      String   @map("org_id")
+  recordId   String   @map("record_id")
+  /// `Lead`, `Contact` or `Opportunity` (checked in SQL).
+  entityName String   @map("entity_name")
+  leadId     String   @map("lead_id") @db.Uuid
+  /// Ours, checked in SQL: email, converted_lead, manual.
+  matchedBy  String   @map("matched_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@id([orgId, recordId])
+  @@index([leadId])
+  @@map("salesforce_record_link")
+}
+
+/// Where a subscription resumes: the replay ID of the last stored batch, written in the same transaction.
+model SalesforceReplayCursor {
+  orgId     String    @map("org_id")
+  topic     String
+  /// Opaque bytes. Null after Salesforce refused the stored one and before the next batch.
+  replayId  Bytes?    @map("replay_id")
+  /// The last time a stored ID was refused. Changes may have been lost then.
+  refusedAt DateTime? @map("replay_refused_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@id([orgId, topic])
+  @@map("salesforce_replay_cursor")
+}
+
 // --- Attribution, consent and identity (Phase 8) ------------------------------------------------------
 
 /// One first-party session on a demo site. The collector only fills gaps: a value that is already set is
@@ -634,12 +718,13 @@ model ConversionEvent {
   ruleVersion     String             @map("rule_version")
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  lead             Lead              @relation(fields: [leadId], references: [id], onDelete: Restrict)
-  crmEvent         CrmEvent?         @relation(fields: [crmEventId], references: [id], onDelete: SetNull)
-  deliveryAttempts DeliveryAttempt[]
-  deliveryStatuses DeliveryStatus[]
-  deliveryChecks   DeliveryCheck[]
-  correctionItems  CorrectionItem[]
+  lead              Lead                    @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  crmEvent          CrmEvent?               @relation(fields: [crmEventId], references: [id], onDelete: SetNull)
+  deliveryAttempts  DeliveryAttempt[]
+  deliveryStatuses  DeliveryStatus[]
+  deliveryChecks    DeliveryCheck[]
+  correctionItems   CorrectionItem[]
+  salesforceChanges SalesforceChangeEvent[]
 
   @@unique([leadId, action, occurrenceKey])
   @@index([crmEventId])

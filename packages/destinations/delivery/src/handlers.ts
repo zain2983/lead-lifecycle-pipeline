@@ -5,12 +5,13 @@ import { deliver, pollGoogle, QUEUE_OF, RetryableDeliveryError } from "./deliver
 import type { DeliveryDeps } from "./deps.ts";
 import { recordConversion } from "./events.ts";
 import { parseDeliveryJob } from "./jobs.ts";
+import { recordSalesforceConversion } from "./salesforce.ts";
 
 const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
 /**
- * The handler of one conversion queue. A `crm_change` job records the conversion event (if the change is
- * one) and then delivers it to this queue's destination. The job's output and log line hold IDs, states and
+ * The handler of one conversion queue. A `crm_change` or `salesforce_change` job records the conversion event
+ * (if the change is one) and then delivers it to this queue's destination. The job's output and log line hold IDs, states and
  * reason codes only.
  */
 export function createConversionHandler(
@@ -30,7 +31,10 @@ export function createConversionHandler(
         ...(await deliver(deps, destination, data.conversionEventId)),
       };
     } else {
-      const recorded = await recordConversion(deps, data);
+      const recorded =
+        data.kind === "salesforce_change"
+          ? await recordSalesforceConversion(deps, data)
+          : await recordConversion(deps, data);
       result =
         recorded.outcome === "skipped"
           ? { ...recorded }

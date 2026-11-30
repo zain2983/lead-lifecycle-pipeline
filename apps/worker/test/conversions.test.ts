@@ -33,3 +33,17 @@ describe("conversion wiring", () => {
     });
   });
 });
+
+describe("Salesforce wiring", () => {
+  const app = {
+    HUBSPOT_CLIENT_ID: "id",
+    HUBSPOT_CLIENT_SECRET: "secret",
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+  };
+
+  it("refuses to start with an org and no integration user", () => {
+    expect(() => wiring({ ...app, SALESFORCE_ORG_ID: "00D000000000000AAA" })).toThrow(
+      "integration user",
+    );
+  });
+});

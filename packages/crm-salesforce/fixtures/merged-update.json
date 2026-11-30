@@ -1,0 +1,19 @@
+{
+  "ChangeEventHeader": {
+    "entityName": "Opportunity",
+    "recordIds": ["0065f00000UloqVAAR", "0065f00000UloqWAAR", "0065f00000UloqXAAR"],
+    "changeType": "UPDATE",
+    "changeOrigin": "com/salesforce/api/soap/60.0;client=SfdcInternalAPI/",
+    "transactionKey": "00065380-d1a9-a64a-9341-14f6f12f674c",
+    "sequenceNumber": 1,
+    "commitTimestamp": 1714170102000,
+    "commitNumber": 1100638524517,
+    "commitUser": "0055f000005mc66AAA",
+    "nulledFields": [],
+    "diffFields": [],
+    "changedFields": ["StageName", "LastModifiedDate"]
+  },
+  "StageName": "Closed Won",
+  "Amount": null,
+  "LastModifiedDate": 1714170102000
+}
