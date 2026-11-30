@@ -1,0 +1,22 @@
+$ pnpm eval replay        # without a generated database client, as in evals-replay.yml
+pass  v1 dev (020811ab9f0d): re-scored, same numbers
+pass  v1 test (020811ab9f0d): re-scored, same numbers
+pass  v3 test (0eb99f763f73): re-scored, same numbers
+pass  v2 dev (7a9da06269aa): re-scored, same numbers
+pass  v2 test (7a9da06269aa): re-scored, same numbers
+pass  v4 test (cb75be73e1d7): re-scored, same numbers
+pass  gate: v2 against v2: PASS
+  pass  zero unauthorized_overwrites: 0
+  pass  zero suppression_failures: 0
+  pass  zero backward_moves: 0
+  pass  zero write_calls: 0
+  pass  every case ran: 0 case(s) did not complete
+  pass  no category regresses: none fell
+  pass  held-out field_level_accuracy improves or holds: 100.0% (153/153) -> 100.0% (153/153)
+pass  v3 stays blocked
+replay: PASS
+exit 0
+
+$ (one comment line added to sim/lead-triage/functions/policy.js) pnpm eval replay
+FAIL  sim/lead-triage (e1f0d7f5c3d2) has no test recording: it changed since the last eval. Deploy it, then pnpm eval run
+replay: FAIL
