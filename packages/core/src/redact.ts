@@ -20,7 +20,7 @@ const sensitive = (key: string) => SENSITIVE_KEYS.has(key.toLowerCase().replace(
 
 /** `key: "value"` or `"key":"value"` inside text: a JSON body or a printed object in an error message. */
 const KEYED_IN_TEXT =
-  /(["']?\b([A-Za-z][A-Za-z_-]*)\b["']?\s*[:=]\s*)(["'])(?:\\.|(?!\3)[^\\])*\3/g;
+  /(["']?(?<![A-Za-z_-])([A-Za-z][A-Za-z_-]*)\b["']?\s*[:=]\s*)(["'])(?:\\.|(?!\3)[^\\])*\3/g;
 
 const PATTERNS: readonly [RegExp, string][] = [
   // Before emails: `user:password@host` looks like one.
@@ -30,7 +30,7 @@ const PATTERNS: readonly [RegExp, string][] = [
   [/\bAIza[0-9A-Za-z_-]{20,}/g, REDACTED],
   [/\b(?:EAA[A-Za-z0-9]{20,}|ya29\.[\w-]+|GOCSPX-[\w-]+|sk-[\w-]{16,})/g, REDACTED],
   [/\b1\/\/[\w-]{20,}/g, REDACTED],
-  [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, REDACTED],
+  [/(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+/g, REDACTED],
   [
     /\b(gclid|gbraid|wbraid|fbclid|fbc|fbp|access_token|refresh_token|client_secret|passcode|password|api_?key|token)=[^&\s"'<>]+/gi,
     `$1=${REDACTED}`,
@@ -38,7 +38,11 @@ const PATTERNS: readonly [RegExp, string][] = [
   // An OAuth authorization code, only as a query parameter: elsewhere "code=" is an error code.
   [/([?&]code=)[^&\s"'<>]+/g, `$1${REDACTED}`],
   [/\bfb\.\d\.\d{6,}\.[\w-]+/g, "[click-id]"],
-  [/[^\s"'<>()[\]{},;:=/?&\\]+(?:@|%40)(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}/gu, "[email]"],
+  // Starts only where a token starts, so a long run of text is scanned once, not once per character.
+  [
+    /(?<![^\s"'<>()[\]{},;:=/?&\\@])[^\s"'<>()[\]{},;:=/?&\\@]+(?:@|%40)(?:[\p{L}\p{N}-]+\.)+\p{L}{2,}/gu,
+    "[email]",
+  ],
   [/(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\.?\d)/g, "[ip]"],
   [/(?<![\w:.])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\w:])/gi, "[ip]"],
   [

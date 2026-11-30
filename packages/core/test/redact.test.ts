@@ -26,6 +26,16 @@ describe("redactText", () => {
     expect(redactText(text)).not.toContain(secret);
   });
 
+  // Text a caller sends can end up in an error message: matching it must not take quadratic time.
+  it.each(["a", "a.", "a@", "a-", "eyJ-", "%40", "+1 "])(
+    "stays fast on a long run of %j",
+    (unit) => {
+      const started = performance.now();
+      redactText(unit.repeat(100_000 / unit.length));
+      expect(performance.now() - started).toBeLessThan(1_000);
+    },
+  );
+
   it("leaves IDs, times, versions, codes and reasons alone", () => {
     const text =
       "run 6f1d2c3b-5550-4143-9a1b-0123456789ab contact 5530001 at 2026-12-01T10:00:00.000Z (12:00:00+0000) " +
