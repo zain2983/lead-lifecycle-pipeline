@@ -1,5 +1,4 @@
-import type { CaseScore } from "./case.ts";
-import type { Metrics, Scored } from "./metrics.ts";
+import type { MetricsLike, ScoreLike, SuiteScored } from "../src/suite.ts";
 
 /**
  * One version's repeated runs of one split, read together (ADR 0009, variance-aware gate): a case passes, and
@@ -30,13 +29,13 @@ export interface MajorityCase {
 
 export const majorityOf = (runs: number) => Math.floor(runs / 2) + 1;
 
-export function majorityCases(runs: Scored[]): MajorityCase[] {
+export function majorityCases(runs: SuiteScored[]): MajorityCase[] {
   const [first] = runs;
   if (!first) return [];
   const need = majorityOf(runs.length);
   const byRun = runs.map((r) => new Map(r.scores.map((s) => [s.key, s])));
   return first.scores.map(({ key, category, expectedDisposition }) => {
-    const scores = byRun.map((m): CaseScore => {
+    const scores = byRun.map((m): ScoreLike => {
       const found = m.get(key);
       if (!found) throw new Error(`a run is missing case ${key}`);
       return found;
@@ -80,7 +79,7 @@ export function majorityCategories(cases: MajorityCase[]) {
  * denominator and the pooled rate is the mean.
  */
 export function meanRate(
-  runs: Metrics[],
+  runs: MetricsLike[],
   pick: "field_level_accuracy" | "case_pass_rate" | "disposition_accuracy",
 ) {
   const n = runs.reduce((total, m) => total + m[pick].n, 0);

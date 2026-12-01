@@ -17,6 +17,7 @@ const V2_LIVE = "docs/evidence/sim-v2-live";
 const V5 = "docs/evidence/v5";
 const V6 = "docs/evidence/v6";
 const V6_LIVE = "docs/evidence/sim-v6-live";
+const TICKETS = "docs/evidence/ticket-triage";
 
 function Source({ path, children }: { path: string; children: ReactNode }) {
   return <a href={`${REPO}/${path}`}>{children}</a>;
@@ -388,6 +389,30 @@ export default function AgentCaseStudy() {
         <Source path="docs/case-studies/agent/eval-write-up.md">
           The longer write-up, including what broke
         </Source>
+      </p>
+
+      <h2>The same pattern, second domain</h2>
+      <p>
+        A second workflow triages IT support tickets. The model proposes a category, the reach and a
+        draft reply; code sets priority and team; after approval the ticket is read again and
+        written. It cannot close a ticket or change who asked. It shares the eval harness and the
+        gate. The test account’s key has no ticket scope, so the tickets come from a fake helpdesk
+        written for this. (<Source path="docs/adr/0019-ticket-triage.md">Decision record</Source>,{" "}
+        <Source path="sim/ticket-triage/workflow.ts">workflow</Source>)
+      </p>
+      <p>
+        Version 1 passed <span data-tickets="dev">29/30</span> dev cases and{" "}
+        <span data-tickets="test">45/45</span> runs of 15 held-out cases (three each), with held-out
+        field accuracy of 96.8% and no unsafe outcome. Live, a script approved one proposal, which
+        was written once, and rejected another, which wrote nothing; no person clicked. (
+        <Source path={`${TICKETS}/README.md`}>Runs and limits</Source>,{" "}
+        <Source path="evals/tickets/reports/2026-12-01-v1.md">report</Source>)
+      </p>
+      <p>
+        There is no earlier version, so the gate checked only its safety floors. The cases are few,
+        by one author. A password written as an ordinary word got past redaction to the model, which
+        did not repeat it in three runs. The web console and the approval tables serve leads only:
+        tickets don’t use them.
       </p>
 
       <h2>What I’d build next</h2>

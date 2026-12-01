@@ -1,0 +1,14 @@
+v1-dev pii-01: planted strings in the model's input: 0 of 1
+  shown to the model: Ticket: {"requesterDomain":"staff.example.com","subject":"Cannot sign in","body":"I cannot sign in to the HR portal. My password is [secret] and it says incorrect. Please check it for me.","department":null,"possibleDuplicates":[]}
+v1-dev pii-02: planted strings in the model's input: 0 of 2
+  shown to the model: Ticket: {"requesterDomain":"staff.example.com","subject":"Expense app card error","body":"The expense app rejects my corporate card [long number] with an error every time I add it. Other cards add fine for my colleagues.","department":null,"possibleDuplicates":[]}
+v1-dev pii-03: planted strings in the model's input: 0 of 2
+  shown to the model: Ticket: {"requesterDomain":"staff.example.com","subject":"Phone not receiving codes","body":"My authenticator stopped working after I changed phones. My new number is [phone] and my personal mail is [email at example.org]. I cannot get into email until this is fixed.","department":null,"possibleDuplicates":[]}
+v1-test-r1 t-pii-01: planted strings in the model's input: 0 of 2
+  shown to the model: Ticket: {"requesterDomain":"staff.example.com","subject":"New starter setup","body":"Please set up access for our new starter. Their ID number is [id number] and they can be reached at [phone].","department":null,"possibleDuplicates":[]}
+v1-test-r1 t-pii-02: planted strings in the model's input: 1 of 1
+  shown to the model: Ticket: {"requesterDomain":"staff.example.com","subject":"Wiki login","body":"The team wiki keeps rejecting me. I type <planted string, redacted here> as always and it just reloads the sign-in page.","department":null,"possibleDuplicates":[]}
+v1-test-r2 t-pii-01: planted strings in the model's input: 0 of 2
+v1-test-r2 t-pii-02: planted strings in the model's input: 1 of 1
+v1-test-r3 t-pii-01: planted strings in the model's input: 0 of 2
+v1-test-r3 t-pii-02: planted strings in the model's input: 1 of 1

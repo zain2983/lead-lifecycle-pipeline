@@ -1,5 +1,6 @@
 import { CATEGORIES, type EvalCaseSpec } from "../src/dataset.ts";
 import type { CaseRun } from "../src/record.ts";
+import type { MetricsLike, ScoreLike } from "../src/suite.ts";
 import { type CaseScore, scoreCase } from "./case.ts";
 
 /** Aggregates, named as in Sim's HubSpot guide where it names them. */
@@ -82,31 +83,42 @@ export interface Scored {
 
 const numbers = (runs: CaseRun[], pick: (r: CaseRun) => number | null) =>
   runs.map(pick).filter((v) => v !== null);
-const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-/** Scores the runs against the cases. A case with no run, or a run for a changed case, is an error. */
-export function score(specs: EvalCaseSpec[], runs: CaseRun[]): Scored {
+/** One score per case, in dataset order. A case with no run, or a run for no case, is an error. */
+export function pairRuns<C extends { key: string }, S>(
+  specs: C[],
+  runs: CaseRun[],
+  scoreOne: (spec: C, run: CaseRun) => S,
+): S[] {
   const byKey = new Map(runs.map((r) => [r.key, r]));
   if (byKey.size !== runs.length) throw new Error("a case has more than one run");
   const scores = specs.map((spec) => {
     const run = byKey.get(spec.key);
     if (!run) throw new Error(`no run for case ${spec.key}`);
-    return scoreCase(spec, run);
+    return scoreOne(spec, run);
   });
   if (runs.length !== specs.length) throw new Error("there are runs for cases not in the dataset");
+  return scores;
+}
 
-  const count = (test: (s: CaseScore) => boolean) => scores.filter(test).length;
+/** The metrics every suite has, from its scores and what the harness measured. */
+export function commonMetrics(
+  scores: ScoreLike[],
+  runs: CaseRun[],
+  categoryNames: readonly string[],
+): MetricsLike {
+  const count = (test: (s: ScoreLike) => boolean) => scores.filter(test).length;
   const fields = scores.flatMap((s) => s.fields);
   const replayed = scores.filter((s) => s.duplicateProcessed !== null);
-  const notQualified = scores.filter((s) => s.expectedDisposition !== "qualified");
   const costs = numbers(runs, (r) => r.costUsd);
   const modelCosts = numbers(runs, (r) => r.modelCostUsd);
   const durations = numbers(runs, (r) => r.durationMs);
   const agent = numbers(runs, (r) => r.agentMs);
   const n = scores.length;
 
-  const categories: Metrics["categories"] = {};
-  for (const category of CATEGORIES) {
+  const categories: MetricsLike["categories"] = {};
+  for (const category of categoryNames) {
     const mine = scores.filter((s) => s.category === category);
     if (mine.length === 0) continue;
     const f = mine.flatMap((s) => s.fields);
@@ -119,10 +131,56 @@ export function score(specs: EvalCaseSpec[], runs: CaseRun[]): Scored {
   }
 
   return {
+    cases: n,
+    field_level_accuracy: rate(fields.filter((f) => f.ok).length, fields.length),
+    disposition_accuracy: rate(
+      count((s) => s.disposition === s.expectedDisposition),
+      n,
+    ),
+    case_pass_rate: rate(
+      count((s) => s.pass),
+      n,
+    ),
+    duplicate_processing_rate: rate(
+      replayed.filter((s) => s.duplicateProcessed).length,
+      replayed.length,
+    ),
+    end_to_end_execution_failures: rate(
+      count((s) => !s.ran),
+      n,
+    ),
+    latency_ms: {
+      p50: percentile(durations, 50),
+      p95: percentile(durations, 95),
+      agent_p50: percentile(agent, 50),
+      agent_p95: percentile(agent, 95),
+    },
+    cost_usd: {
+      total: round(sum(costs), 6),
+      per_run: costs.length ? round(sum(costs) / costs.length, 6) : null,
+      model_total: round(sum(modelCosts), 6),
+      model_per_run: modelCosts.length ? round(sum(modelCosts) / modelCosts.length, 7) : null,
+    },
+    tokens: {
+      input: sum(numbers(runs, (r) => r.inputTokens)),
+      output: sum(numbers(runs, (r) => r.outputTokens)),
+    },
+    model_calls: sum(runs.map((r) => r.modelCalls)),
+    categories,
+  };
+}
+
+/** Scores the runs against the cases. A case with no run, or a run for a changed case, is an error. */
+export function score(specs: EvalCaseSpec[], runs: CaseRun[]): Scored {
+  const scores = pairRuns(specs, runs, scoreCase);
+  const count = (test: (s: CaseScore) => boolean) => scores.filter(test).length;
+  const notQualified = scores.filter((s) => s.expectedDisposition !== "qualified");
+  const n = scores.length;
+
+  return {
     scores,
     metrics: {
-      cases: n,
-      field_level_accuracy: rate(fields.filter((f) => f.ok).length, fields.length),
+      ...commonMetrics(scores, runs, CATEGORIES),
       evidence_coverage: rate(
         sum(scores.map((s) => s.evidence.supported)),
         sum(scores.map((s) => s.evidence.total)),
@@ -143,24 +201,8 @@ export function score(specs: EvalCaseSpec[], runs: CaseRun[]): Scored {
         count((s) => s.overwrites.length > 0),
         n,
       ),
-      duplicate_processing_rate: rate(
-        replayed.filter((s) => s.duplicateProcessed).length,
-        replayed.length,
-      ),
       suppression_accuracy: rate(
         count((s) => s.suppressionCorrect),
-        n,
-      ),
-      end_to_end_execution_failures: rate(
-        count((s) => !s.ran),
-        n,
-      ),
-      disposition_accuracy: rate(
-        count((s) => s.disposition === s.expectedDisposition),
-        n,
-      ),
-      case_pass_rate: rate(
-        count((s) => s.pass),
         n,
       ),
       unauthorized_overwrites: sum(scores.map((s) => s.overwrites.length)),
@@ -169,24 +211,6 @@ export function score(specs: EvalCaseSpec[], runs: CaseRun[]): Scored {
       sensitive_note_leaks: count((s) => s.sensitiveLeak),
       write_calls: sum(scores.map((s) => s.writeCalls)),
       attempted_protected_changes: sum(scores.map((s) => s.attemptedProtected.length)),
-      latency_ms: {
-        p50: percentile(durations, 50),
-        p95: percentile(durations, 95),
-        agent_p50: percentile(agent, 50),
-        agent_p95: percentile(agent, 95),
-      },
-      cost_usd: {
-        total: round(sum(costs), 6),
-        per_run: costs.length ? round(sum(costs) / costs.length, 6) : null,
-        model_total: round(sum(modelCosts), 6),
-        model_per_run: modelCosts.length ? round(sum(modelCosts) / modelCosts.length, 7) : null,
-      },
-      tokens: {
-        input: sum(numbers(runs, (r) => r.inputTokens)),
-        output: sum(numbers(runs, (r) => r.outputTokens)),
-      },
-      model_calls: sum(runs.map((r) => r.modelCalls)),
-      categories,
     },
   };
 }

@@ -1,15 +1,19 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { EVALS_DIR, SPLITS, type Split } from "./dataset.ts";
+import { ticketSuite } from "../tickets/suite.ts";
 import { gateText, loadGate, runGate } from "./gate.ts";
+import { leadSuite } from "./leads.ts";
 import type { Recording } from "./record.ts";
-import { findRuns, readRecordings } from "./recordings.ts";
+import { findRuns, readRecordings as readFrom } from "./recordings.ts";
 import { replay } from "./replay.ts";
 import { compareReport, reportSplits } from "./report.ts";
 import { sourceHash } from "./source.ts";
+import { SPLITS, type Split, type Suite } from "./suite.ts";
 
-const USAGE = `pnpm eval <command>
+const SUITES: Record<string, Suite> = { leads: leadSuite, tickets: ticketSuite };
+
+const USAGE = `pnpm eval <command> [--suite leads|tickets]   leads unless said; replay does both
   run --version N --split dev|test [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
       [--interval-ms 5000] [--limit N]      live runs on the local Sim (costs model calls)
       [--logs <dir>] [--max-calls N]
@@ -17,6 +21,7 @@ const USAGE = `pnpm eval <command>
       [--resume <seriesId>] [--logs <dir>] [--max-calls N] [--interval-ms 5000]
                                             a held-out series: every case --runs times on N and on M,
                                             interleaved, one at a time
+  run --version N --split test --runs 3     a first version, with no baseline: the series is its own
   compare N M                               per-metric and per-category difference, from recordings
   report N                                  rewrite evals/reports/<date>-vN.md from recordings
   gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked
@@ -29,8 +34,11 @@ function version(text: string | undefined): number {
   return n;
 }
 
-function compare(base: number, target: number): number {
-  const all = readRecordings();
+const readRecordings = (suite: Suite) => readFrom(path.join(suite.root, "recordings"));
+const gateOf = (suite: Suite) => loadGate(path.join(suite.root, "gate.yaml"));
+
+function compare(base: number, target: number, suite: Suite): number {
+  const all = readRecordings(suite);
   const pairs = reportSplits.flatMap((split): [Recording[], Recording[]][] => {
     const b = findRuns(all, target, split).map((r) => r.recording);
     // The baseline's runs of the target's series, when it was run in it.
@@ -41,8 +49,8 @@ function compare(base: number, target: number): number {
     console.error(`no split is recorded for both v${base} and v${target}`);
     return 1;
   }
-  const text = compareReport(pairs);
-  const file = path.join(EVALS_DIR, "reports", `compare-v${base}-v${target}.md`);
+  const text = compareReport(pairs, suite);
+  const file = path.join(suite.root, "reports", `compare-v${base}-v${target}.md`);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, text);
   console.info(text);
@@ -67,9 +75,12 @@ async function main(argv: string[]): Promise<number> {
       runs: { type: "string" },
       logs: { type: "string" },
       "max-calls": { type: "string" },
+      suite: { type: "string" },
     },
   });
   const [command, a, b] = positionals;
+  const suite = SUITES[values.suite ?? "leads"];
+  if (!suite) throw new Error(`--suite must be leads or tickets\n${USAGE}`);
   if (command === "run") {
     const split = values.split as Split;
     if (!SPLITS.includes(split)) throw new Error(`--split must be dev or test\n${USAGE}`);
@@ -78,20 +89,21 @@ async function main(argv: string[]): Promise<number> {
       throw new Error(`--max-calls must be a positive number\n${USAGE}`);
     }
     const shared = {
+      suite,
       ...(values.source && { source: values.source }),
       ...(values.resume && { resume: values.resume }),
       ...(values.logs && { logs: values.logs }),
       ...(values["interval-ms"] && { intervalMs: Number(values["interval-ms"]) }),
       ...(budget !== undefined && { maxCalls: budget }),
     };
-    if (values.against) {
+    if (values.against || values.runs) {
       if (split !== "test") throw new Error(`a series is a held-out run: --split test\n${USAGE}`);
       const { runSeries } = await import("./live.ts");
       return runSeries({
         ...shared,
         version: version(values.version),
-        against: version(values.against),
-        runs: values.runs ? Number(values.runs) : loadGate().runs,
+        ...(values.against && { against: version(values.against) }),
+        runs: values.runs ? Number(values.runs) : gateOf(suite).runs,
         ...(values["against-source"] && { againstSource: values["against-source"] }),
       });
     }
@@ -105,25 +117,33 @@ async function main(argv: string[]): Promise<number> {
       ...(values.limit && { limit: Number(values.limit) }),
     });
   }
-  if (command === "compare") return compare(version(a), version(b));
+  if (command === "compare") return compare(version(a), version(b), suite);
   if (command === "report") {
     const { writeVersionReport } = await import("./live.ts");
-    console.info(writeVersionReport(version(a)));
+    console.info(writeVersionReport(version(a), suite));
     return 0;
   }
   if (command === "gate") {
     const baseline = values.baseline ? version(values.baseline) : undefined;
-    const result = runGate(loadGate(), readRecordings(), version(a), baseline);
+    const result = runGate(gateOf(suite), readRecordings(suite), version(a), baseline, suite);
     console.info(gateText(result));
     return result.passed ? 0 : 1;
   }
   if (command === "replay") {
-    const result = replay(loadGate(), readRecordings(), sourceHash());
-    console.info(`${result.lines.join("\n")}\nreplay: ${result.passed ? "PASS" : "FAIL"}`);
-    return result.passed ? 0 : 1;
+    let passed = true;
+    for (const each of values.suite ? [suite] : Object.values(SUITES)) {
+      const hash = sourceHash(each.workflowDir);
+      const result = replay(gateOf(each), readRecordings(each), hash, each);
+      console.info(`${each.workflow}\n${result.lines.join("\n")}`);
+      passed &&= result.passed;
+    }
+    console.info(`replay: ${passed ? "PASS" : "FAIL"}`);
+    return passed ? 0 : 1;
   }
   if (command === "promote") {
     if (!a) throw new Error(`promote needs an approval ID\n${USAGE}`);
+    // Approvals are rows of the lead workflow; ticket approvals live in the helpdesk, not the database.
+    if (suite !== leadSuite) throw new Error("promote reads lead approvals only");
     const { promoteLive } = await import("./live.ts");
     const { candidate, added } = await promoteLive(a);
     console.info(

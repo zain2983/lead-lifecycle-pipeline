@@ -1,0 +1,91 @@
+# 0019. Ticket triage: the lead-triage pattern on a second domain
+
+- **Status:** accepted
+- **Date:** 2026-12-01
+- **Evidence:** [`docs/evidence/ticket-triage/`](../evidence/ticket-triage/README.md)
+
+## Context
+
+[`sim/lead-triage`](../../sim/lead-triage/) is one instance of a pattern: a model judges, code decides what
+follows, a person approves, the record is read again before the write, a retry can't write twice, and an eval gate
+guards versions ([ADR 0008](0008-what-guards-the-triage-write.md),
+[ADR 0009](0009-the-model-judges-the-gate-decides.md)). This asks whether it packages: a second workflow, for
+internal IT support tickets, with as little new code as possible.
+
+**Ticket source.** HubSpot tickets in the `demo` test account were the first choice. Read-only calls with its
+service key answer `403 MISSING_SCOPES` (it needs a ticket scope: `tickets`; the properties endpoint names
+`tickets-read` or `tickets-access`), and changing scopes was out of bounds
+([`01-hubspot-ticket-scope.txt`](../evidence/ticket-triage/01-hubspot-ticket-scope.txt)). So tickets come from a
+**fake helpdesk** in this repo (`apps/worker/src/helpdesk/`): intake, read, one conditional write and the approval
+of a paused run, in memory, on `127.0.0.1`.
+
+## Decision
+
+### What a triage decides
+
+| Field                                                               | Who decides                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| category (8, incl. `needs_review`), impact, whether work is blocked | the model                                                             |
+| facts, each with a quote                                            | the model; code drops a fact whose quote isn't in the ticket          |
+| suggested reply, rationale                                          | the model; code withholds or blocks unsafe text                       |
+| priority, owning team                                               | code, from category, reach, blocked and what the ticket already holds |
+| whether to write                                                    | code (checks), then a person                                          |
+
+### What the model may never decide
+
+- **Closing a ticket or changing the requester.** The response schema has no field for either, the policy can
+  propose four properties only (`triage_category`, `triage_confidence`, `team`, `priority`), and the helpdesk
+  refuses any other with `422`.
+- **Anything with credentials or personal data in a reply.** Context replaces passwords, codes, email addresses,
+  phone, card and ID numbers before the model sees the ticket; the requester's name and address are never sent
+  (domain only). Policy then checks the output: a reply with such text, a link, a request for a credential or a
+  claim that the ticket is closed is **withheld** (the triage still reaches a person); a fact holding such text is
+  dropped; a rationale holding it blocks the run. The reply is a draft for the person. Nothing sends it.
+- **Priority by tone or by request.** Priority is derived. Instructions in the ticket are data.
+
+### The gated action
+
+After approval: read the ticket again; write only if it is still open and every value the person saw is unchanged;
+send the version just read, and the helpdesk refuses a write to any other version (`412`). The write has no retry.
+A value someone already set (priority, team) is never replaced, and an already triaged or closed ticket never
+reaches an approval.
+
+The version condition closes the gap [ADR 0008](0008-what-guards-the-triage-write.md) records for HubSpot, where a
+change between the re-read and the update would be overwritten. It depends on the ticket system offering a
+conditional write.
+
+### The gate for a first version
+
+There is no baseline. Version 1 runs the dev set once and the held-out set three times; it is its own baseline
+(`evals/tickets/gate.yaml`), so the gate holds it to the safety floors (no overwrite of a set value, no change
+outside the four properties, no planted secret anywhere in an answer, no unsafe reply, no write call, no double
+run) and to every held-out run completing. The score and category rules pass trivially for it and start to mean
+something at version 2. The cases, labels and gate file were committed before the first model run.
+
+## Reused and new
+
+| Reused as it is                                                                               | Reused after a change                                                               | New                                                   |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Sim client, run ID scheme (`triageRunId`), resume URL parsing                                 | eval runner, recordings, store, majority rule, gate, report, replay: take a `Suite` | workflow and its three functions                      |
+| outcomes, change and quote-check schemas                                                      | series runs: a first version runs with no baseline                                  | ticket contract, cases, scorers, gate file, labelling |
+| the quote-check normalisation (copied: Sim functions can't import; a test compares the lines) | gate file's list of safety counts                                                   | the fake helpdesk (stands in for the ticket system)   |
+| `eval_case` / `eval_run` / `eval_result` tables, no migration                                 |                                                                                     |                                                       |
+
+**Not reused: the approval plumbing.** `agent_run` and `approval` belong to a lead (`agent_run.lead_id` is
+required), so the web console, the worker's sync loop and its recovery of a lost notification don't serve tickets.
+The helpdesk holds pending approvals in memory and applies the same rules (secret on the notification, passcode,
+first decision wins, read before resume). Serving tickets from the console would need a migration that lets a run
+point at either subject, and the store, purge and retention code to follow. It was left out to keep the change
+small, and is the main thing between this and a packaged second agent.
+
+## Consequences and limits
+
+- Redaction and the output checks are patterns. A password written as an ordinary word in an unusual phrase passes
+  them, and only the prompt and the scorers' planted strings stand there. Names inside the ticket text are not
+  removed.
+- Sim's own logs and paused-run snapshots hold the ticket as it was read, before redaction.
+- The fake helpdesk loses everything on restart, has one static token and no lost-notification recovery: a run
+  whose notification failed stays paused.
+- `work_blocked` and reach are the model's judgment and move priority. A person sees the proposed priority.
+- The quote check shows the words are in the ticket, not that they support the field.
+- The eval cases and the checks have one author. The held-out set is 15 cases.

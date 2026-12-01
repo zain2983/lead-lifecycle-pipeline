@@ -15,6 +15,13 @@ pnpm eval replay                                             # what CI runs: no 
 pnpm eval promote <approvalId>                               # a rejected approval becomes a candidate case
 ```
 
+## Suites
+
+The harness serves one suite per workflow ([`src/suite.ts`](src/suite.ts)): `leads` (the default, described here) and
+`tickets` (`--suite tickets`; datasets, labelling, scorers, gate, recordings and reports under [`tickets/`](tickets/),
+[ADR 0019](../docs/adr/0019-ticket-triage.md)). `pnpm eval replay` checks both. A first version has no baseline:
+`pnpm eval run --suite tickets --version 1 --split test --runs 3`.
+
 ## Shipping a change to the workflow
 
 1. Edit `sim/lead-triage`, then `sim workflows source apply --yes --deploy` (version N).

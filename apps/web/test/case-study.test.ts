@@ -30,11 +30,20 @@ describe("/case-studies/agent", () => {
       "Version 6: three runs a side",
       "The model swap",
       "Read this before quoting version 2",
+      "The same pattern, second domain",
       "What I’d build next",
     ]) {
       expect(html).toContain(`<h2>${heading}</h2>`);
     }
     expect(html).toContain("The customer is invented and all data is synthetic.");
+  });
+
+  it("states the ticket runs as the report does", () => {
+    const report = readFileSync(path.join(root, "evals/tickets/reports/2026-12-01-v1.md"), "utf8");
+    expect(report).toContain("| case_pass_rate | 96.7% (29/30) |");
+    expect(report).toContain("| v1 | mean | 100.0% (45/45) | 96.8% (212/219) |");
+    expect(html).toContain('<span data-tickets="dev">29/30</span>');
+    expect(html).toContain('<span data-tickets="test">45/45</span>');
   });
 
   it("says who decided the live runs and what they did not cover", () => {

@@ -1,0 +1,48 @@
+$ tsx src/helpdesk/server.ts
+{"msg":"fake helpdesk listening","port":3110}
+{"msg":"ticket intake","ticketId":"T-1001","created":true,"run":"started"}
+{"msg":"request","method":"POST","path":"/tickets","status":201}
+{"msg":"ticket intake","ticketId":"T-1001","created":false,"run":"already_started"}
+{"msg":"request","method":"POST","path":"/tickets","status":200}
+{"msg":"request","method":"GET","path":"/tickets/T-1001","status":200}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"approval pending","approvalId":"01d24bcf-49a1-4f7d-ab38-71cb2b45a54f","ticketId":"T-1001"}
+{"msg":"request","method":"POST","path":"/approvals","status":201}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"request","method":"GET","path":"/tickets/T-1001","status":200}
+{"msg":"request","method":"POST","path":"/approvals/01d24bcf-49a1-4f7d-ab38-71cb2b45a54f/decision","status":401}
+{"msg":"approval decision","approvalId":"01d24bcf-49a1-4f7d-ab38-71cb2b45a54f","first":true,"decision":"approve"}
+{"msg":"request","method":"POST","path":"/approvals/01d24bcf-49a1-4f7d-ab38-71cb2b45a54f/decision","status":200}
+{"msg":"approval decision","approvalId":"01d24bcf-49a1-4f7d-ab38-71cb2b45a54f","first":false,"decision":"approve"}
+{"msg":"request","method":"POST","path":"/approvals/01d24bcf-49a1-4f7d-ab38-71cb2b45a54f/decision","status":409}
+{"msg":"approval decision","approvalId":"01d24bcf-49a1-4f7d-ab38-71cb2b45a54f","first":false,"decision":"reject"}
+{"msg":"request","method":"POST","path":"/approvals/01d24bcf-49a1-4f7d-ab38-71cb2b45a54f/decision","status":409}
+{"msg":"request","method":"GET","path":"/tickets/T-1001","status":200}
+{"msg":"ticket written","ticketId":"T-1001","version":2}
+{"msg":"request","method":"PATCH","path":"/tickets/T-1001","status":200}
+{"msg":"request","method":"GET","path":"/tickets/T-1001","status":200}
+{"msg":"ticket intake","ticketId":"T-1002","created":true,"run":"started"}
+{"msg":"request","method":"POST","path":"/tickets","status":201}
+{"msg":"ticket intake","ticketId":"T-1002","created":false,"run":"already_started"}
+{"msg":"request","method":"POST","path":"/tickets","status":200}
+{"msg":"request","method":"GET","path":"/tickets/T-1002","status":200}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"approval pending","approvalId":"12c00e6c-2928-4ff8-bac3-b9e1b0f829ba","ticketId":"T-1002"}
+{"msg":"request","method":"POST","path":"/approvals","status":201}
+{"msg":"request","method":"GET","path":"/approvals","status":200}
+{"msg":"request","method":"GET","path":"/tickets/T-1002","status":200}
+{"msg":"request","method":"POST","path":"/approvals/12c00e6c-2928-4ff8-bac3-b9e1b0f829ba/decision","status":401}
+{"msg":"approval decision","approvalId":"12c00e6c-2928-4ff8-bac3-b9e1b0f829ba","first":true,"decision":"reject"}
+{"msg":"request","method":"POST","path":"/approvals/12c00e6c-2928-4ff8-bac3-b9e1b0f829ba/decision","status":200}
+{"msg":"approval decision","approvalId":"12c00e6c-2928-4ff8-bac3-b9e1b0f829ba","first":false,"decision":"reject"}
+{"msg":"request","method":"POST","path":"/approvals/12c00e6c-2928-4ff8-bac3-b9e1b0f829ba/decision","status":409}
+{"msg":"approval decision","approvalId":"12c00e6c-2928-4ff8-bac3-b9e1b0f829ba","first":false,"decision":"approve"}
+{"msg":"request","method":"POST","path":"/approvals/12c00e6c-2928-4ff8-bac3-b9e1b0f829ba/decision","status":409}
+{"msg":"request","method":"GET","path":"/tickets/T-1002","status":200}
+{"msg":"request","method":"PATCH","path":"/tickets/T-1001","status":412}
+{"msg":"request","method":"PATCH","path":"/tickets/T-1001","status":422}
+{"msg":"request","method":"GET","path":"/tickets/T-1001","status":200}
+{"msg":"request","method":"GET","path":"/tickets/T-1002","status":200}

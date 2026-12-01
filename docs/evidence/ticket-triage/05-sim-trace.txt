@@ -1,0 +1,38 @@
+run triage_3e004922c7e2f25d1168974ff120bb6b96d6c55222e40259d9858f45b967ae86  status=completed  deploymentVersionId=9151a806-ac7a-4a1e-8f71-fd79cffe7c32  cost=0.0055745000000000005  ms=4253
+  Workflow Execution  [workflow]  success  4225ms
+    Start  [start_trigger]  success  1ms
+    Source  [condition]  success  22ms
+    Get Ticket  [api]  success  30ms method=GET http=200
+    Context  [function]  success  12ms
+    Triage Agent  [agent]  success  3003ms tokens={"total": 903, "input": 765, "output": 138} phone_in_model_input=False placeholder=True
+      gemini-3.5-flash-lite  [model]  success  2996ms tokens={"total": 903, "input": 765, "output": 138}
+    Valid Answer  [guardrails]  success  23ms
+    Policy  [function]  success  52ms
+    Checks Passed  [condition]  success  13ms
+    Shadow  [condition]  success  11ms
+    Approval  [human_in_the_loop_v2]  success  881ms notification=[{"toolId": "webhook_request", "success": true}]
+    Approved  [condition]  success  14ms
+    Reread Ticket  [api]  success  6ms method=GET http=200
+    Recheck  [function]  success  10ms out={"safe": true, "detail": "", "properties": {"triage_category": "network", "triage_confidence": "1", "team": "network", "priority": "medium"}, "body": {"expectedVersion": 1, "set": {"triage_category": "network", "triage_confidence": "1", "team": "network", "priority": "medium"}}}
+    Still Safe  [condition]  success  8ms
+    Update Ticket  [api]  success  10ms method=PATCH http=200
+    Respond Written  [response]  success  1ms
+finalOutput: {"outcome": "written", "mode": "propose", "ticketId": "T-1001", "written": {"triage_category": "network", "triage_confidence": "1", "team": "network", "priority": "medium"}, "quoteCheck": {"failed": [], "downgradedFrom": null}, "replyCheck": {"withheld": []}}
+
+run triage_56a630a541d6340804feb5feadca7f9b02dbeabf35712c1dada793bdd6bf6981  status=completed  deploymentVersionId=9151a806-ac7a-4a1e-8f71-fd79cffe7c32  cost=0.0058717000000000005  ms=3129
+  Workflow Execution  [workflow]  success  3121ms
+    Start  [start_trigger]  success  0ms
+    Source  [condition]  success  8ms
+    Get Ticket  [api]  success  4ms method=GET http=200
+    Context  [function]  success  10ms
+    Triage Agent  [agent]  success  2184ms tokens={"total": 1021, "input": 764, "output": 257} phone_in_model_input=False placeholder=False
+      gemini-3.5-flash-lite  [model]  success  2183ms tokens={"total": 1021, "input": 764, "output": 257}
+    Valid Answer  [guardrails]  success  4ms
+    Policy  [function]  success  31ms
+    Checks Passed  [condition]  success  10ms
+    Shadow  [condition]  success  9ms
+    Approval  [human_in_the_loop_v2]  success  793ms notification=[{"toolId": "webhook_request", "success": true}]
+    Approved  [condition]  success  12ms
+    Respond Rejected  [response]  success  1ms
+finalOutput: {"outcome": "rejected", "mode": "propose", "ticketId": "T-1002", "written": null, "quoteCheck": {"failed": [], "downgradedFrom": null}, "replyCheck": {"withheld": []}}
+
