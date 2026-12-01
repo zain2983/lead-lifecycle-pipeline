@@ -1,6 +1,6 @@
 # 0013. How the reconciliation counts
 
-- **Status:** accepted (Phase 13). Rule version `recon-2` in `@repo/reconciliation`
+- **Status:** accepted (Phase 13). Rule version `recon-4` in `@repo/reconciliation`
 - **Date:** 2026-12-01
 
 ## Context
@@ -11,7 +11,8 @@ gap to be something other than 0.
 
 ## Decisions
 
-1. **One unit per hop.** A visit, a lead, a lead with a contact, a CRM change (HubSpot or Salesforce), then one conversion at one
+1. **One unit per hop.** A visit, a lead, a lead with a contact, a CRM change (HubSpot, Salesforce or
+   GoHighLevel), then one conversion at one
    destination for the last three hops. A row answers "did it go on to the next step?". Units are never mixed
    inside a hop, so counts can be added and checked.
 2. **Three buckets, one reason each:** passed, excluded by policy (with the rule version), lost or pending. No
@@ -34,6 +35,13 @@ gap to be something other than 0.
    is dated by its commit time and appears only in an unscoped run. The stage settings (`SALESFORCE_*`) are needed
    to explain a change that was never queued; without them it is unexplained. `ops trace` walks these changes as
    it does HubSpot's; their records in Salesforce aren't read.
+
+9. **GoHighLevel changes count the same way** (`recon-4`, [ADR 0018](0018-gohighlevel.md)). Every stored
+   opportunity event counts; contact events don't. A conversion passes once, whichever CRMs point at it. A skipped
+   one carries the worker's reason: `own_change` and `not_a_sales_pipeline` are policy; an unlinked contact
+   (`gohighlevel_contact_not_linked`) and a webhook that didn't say what changed (`gohighlevel_field_missing`)
+   are lost. The settings (`GHL_*`) are needed to explain a change that was never queued. As for Salesforce, an
+   unlinked row appears only in an unscoped run.
 
 ## Retention periods (decided 2026-12-01)
 

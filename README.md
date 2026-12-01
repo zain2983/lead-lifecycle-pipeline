@@ -58,7 +58,7 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   the project's author. Each version ran once per case. Version 2's live check is one approved write and one
 >   rejection, both decided by a script with no person reviewing, from trigger events a script built.
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
->   Salesforce is built offline with no live client.
+>   Salesforce is built offline with no live client, and GoHighLevel offline with no account.
 > - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.
 
 ## Screenshots
@@ -131,8 +131,8 @@ wrong. Decisions are recorded in [`docs/adr/`](docs/adr/); the security model is
 ```
 apps/web        Next.js: overview, demo sites, public status, API routes, operator console, case studies (port 3100)
 apps/worker     local worker and operations CLIs
-packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforce, agent-runtime (Sim v2 API client),
-                synthetic, capture, identity, destinations/*, corrections, reconciliation
+packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforce, crm-gohighlevel, agent-runtime
+                (Sim v2 API client), synthetic, capture, identity, destinations/*, corrections, reconciliation
 sim/            the triage workflow as code (Sim CLI source directory)
 evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
