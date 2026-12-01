@@ -32,6 +32,8 @@ export {
   GOOGLE_CLICK_WINDOW_MS,
   GOOGLE_MIN_CLICK_AGE_MS,
   META_MAX_EVENT_AGE_MS,
+  MICROSOFT_CLICK_WINDOW_MS,
+  MICROSOFT_MIN_CLICK_AGE_MS,
   NO_CONSENT_RECORD,
   ROUTING_RULE_VERSION,
   type RouteDecision,
@@ -41,6 +43,8 @@ export {
   routeToDestination,
   type SensitiveGoogleOffline,
   sensitiveGoogleOffline,
+  sensitiveMicrosoftOffline,
+  TIKTOK_MAX_EVENT_AGE_MS,
   type WaitReason,
   type WithholdReason,
 } from "./routing.ts";

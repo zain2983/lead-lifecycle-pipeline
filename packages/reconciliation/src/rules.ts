@@ -5,7 +5,7 @@ import type { ErrorClass } from "@repo/core";
  * "immature" flag, and every gap reason in plain English with what to do about it. A change to a counting
  * rule is a new version.
  */
-export const RECONCILIATION_RULE_VERSION = "recon-2";
+export const RECONCILIATION_RULE_VERSION = "recon-3";
 
 export const HOPS = [
   "sessions",
@@ -149,6 +149,18 @@ export const REASONS: Record<string, ReasonInfo> = {
     "A sensitive site sends Google nothing unless its click-ID-only offline imports are switched on.",
     "Leave it off until Google's customer data policy is confirmed to cover them (docs/qa/launch-readiness.md).",
   ),
+  sensitive_microsoft_offline_off: info(
+    "A sensitive site sends Microsoft nothing unless its click-ID-only offline conversions are switched on.",
+    "Leave it off until Microsoft's policy is confirmed to cover them (ADR 0015).",
+  ),
+  crm_stage_unsupported: info(
+    "TikTok has no documented way to take a website lead's CRM stage with its click ID.",
+    NOTHING,
+  ),
+  recorded_before_destination: info(
+    "The conversion was recorded before this destination existed here, and was never queued for it.",
+    NOTHING,
+  ),
   consent_denied: info("The visitor refused ad data sharing.", NOTHING),
   consent_unspecified: info(
     "No consent answer is on record.",
@@ -156,6 +168,10 @@ export const REASONS: Record<string, ReasonInfo> = {
   ),
   gpc_no_location: info(
     "The browser sent Global Privacy Control and we store no location, so nothing is sent.",
+    NOTHING,
+  ),
+  gpc_opt_out: info(
+    "The browser sent Global Privacy Control and this platform has no way to be told, so nothing is sent.",
     NOTHING,
   ),
   too_old: info(
@@ -227,7 +243,10 @@ export const REASONS: Record<string, ReasonInfo> = {
     "The ad account isn't connected, so the event waits.",
     "Add the destination's credentials.",
   ),
-  waiting_click_too_recent: info("Google needs the click to be 6 hours old.", "Wait."),
+  waiting_click_too_recent: info(
+    "The platform needs the click to be some hours old (Google 6, Microsoft 5).",
+    "Wait.",
+  ),
   waiting_event_in_future: info("The event time is in the future.", "Check the CRM's clock."),
   local_validation: info(
     "Our own check refused the event before sending: a required field is missing or malformed.",

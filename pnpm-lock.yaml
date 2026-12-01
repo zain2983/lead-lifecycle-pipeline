@@ -177,6 +177,12 @@ importers:
       '@repo/dest-meta-capi':
         specifier: workspace:*
         version: link:../../packages/destinations/meta-capi
+      '@repo/dest-microsoft-ads':
+        specifier: workspace:*
+        version: link:../../packages/destinations/microsoft-ads
+      '@repo/dest-tiktok-events':
+        specifier: workspace:*
+        version: link:../../packages/destinations/tiktok-events
       '@repo/identity':
         specifier: workspace:*
         version: link:../../packages/identity
@@ -438,6 +444,12 @@ importers:
       '@repo/dest-meta-capi':
         specifier: workspace:*
         version: link:../meta-capi
+      '@repo/dest-microsoft-ads':
+        specifier: workspace:*
+        version: link:../microsoft-ads
+      '@repo/dest-tiktok-events':
+        specifier: workspace:*
+        version: link:../tiktok-events
       '@repo/identity':
         specifier: workspace:*
         version: link:../../identity

@@ -23,9 +23,33 @@ import {
   scrubGoogleResponse,
 } from "@repo/dest-google-datamanager";
 import { buildMetaEvent, redactMetaRequest, scrubMetaResponse } from "@repo/dest-meta-capi";
-import { CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE } from "@repo/queue";
-import type { DeliveryDeps, GoogleDelivery, MetaDelivery } from "./deps.ts";
-import { destinationRef } from "./destination-ref.ts";
+import {
+  buildApplyRequest,
+  MicrosoftAuthError,
+  microsoftGoalName,
+  redactMicrosoftRequest,
+  scrubMicrosoftResponse,
+} from "@repo/dest-microsoft-ads";
+import {
+  buildTikTokEvent,
+  redactTikTokRequest,
+  scrubTikTokResponse,
+  TIKTOK_DEDUP_WINDOW_MS,
+} from "@repo/dest-tiktok-events";
+import {
+  CONVERSION_GOOGLE_QUEUE,
+  CONVERSION_META_QUEUE,
+  CONVERSION_MICROSOFT_QUEUE,
+  CONVERSION_TIKTOK_QUEUE,
+} from "@repo/queue";
+import type {
+  DeliveryDeps,
+  GoogleDelivery,
+  MetaDelivery,
+  MicrosoftDelivery,
+  TikTokDelivery,
+} from "./deps.ts";
+import { destinationRef, microsoftDestinationRef } from "./destination-ref.ts";
 import { type LeadFacts, leadFacts, siteSendsTo } from "./facts.ts";
 import { pollJob, sendJob } from "./jobs.ts";
 import {
@@ -57,7 +81,12 @@ export const DEFER_MS = 6 * 60 * 60_000;
 export const QUEUE_OF: Record<AdDestinationName, string> = {
   google: CONVERSION_GOOGLE_QUEUE,
   meta: CONVERSION_META_QUEUE,
+  microsoft: CONVERSION_MICROSOFT_QUEUE,
+  tiktok: CONVERSION_TIKTOK_QUEUE,
 };
+
+/** Optional destinations: without credentials their events are withheld, not left waiting (ADR 0015). */
+const OFF_UNLESS_CONFIGURED: readonly AdDestinationName[] = ["microsoft", "tiktok"];
 
 /** How often a row without credentials is looked at again. */
 export const CREDENTIAL_RECHECK_MS = 60 * 60_000;
@@ -216,7 +245,7 @@ export async function deliver(
     }
   }
   const facts = await leadFacts(prisma, lead, contact, now());
-  const delivery = destination === "google" ? deps.google : deps.meta;
+  const delivery = deps[destination];
   // With credentials but no conversion action of that name, the account isn't set up for this event.
   const actionMissing =
     destination === "google" &&
@@ -225,7 +254,10 @@ export async function deliver(
   const websiteEvent = event.action === "lead" && event.recordedBy === "website";
   const decision = routeToDestination(destination, {
     site,
-    destinationConfigured: siteSendsTo(site, destination) && !actionMissing,
+    destinationConfigured:
+      siteSendsTo(site, destination) &&
+      !actionMissing &&
+      !(OFF_UNLESS_CONFIGURED.includes(destination) && !delivery),
     websiteEvent,
     repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),
     eventTime: event.eventTime,
@@ -239,6 +271,12 @@ export async function deliver(
   });
   if (decision.outcome === "withhold") return withheld(decision.reason);
 
+  /** The row stays `unknown`: only the reason says why it isn't tried again. */
+  async function withheldUnanswered(reason: string) {
+    await ledger.withhold(row, reason, now());
+    return { state: "unknown", reason: `unknown; retry withheld: ${reason}` };
+  }
+
   const later = async (reason: string, until: Date) => {
     await ledger.hold(row, reason, now());
     await deps.schedule(sendJob(QUEUE_OF[destination], conversionEventId, until));
@@ -247,6 +285,17 @@ export async function deliver(
   if (decision.outcome === "wait") return later(decision.reason, decision.until);
   if (!delivery) {
     return later(WAITING_FOR_CREDENTIALS, new Date(now().getTime() + CREDENTIAL_RECHECK_MS));
+  }
+
+  // TikTok drops a repeat for 48 hours only: after that, an unanswered send could count twice.
+  if (destination === "tiktok" && standing.unanswered) {
+    const first = await prisma.deliveryAttempt.findFirst({
+      where: { ...row },
+      orderBy: { attemptNumber: "asc" },
+    });
+    if (first && now().getTime() - first.startedAt.getTime() >= TIKTOK_DEDUP_WINDOW_MS) {
+      return withheldUnanswered("dedup_window_passed");
+    }
   }
 
   const claim = await ledger.claim(row, now());
@@ -264,21 +313,92 @@ export async function deliver(
     unanswered: claim.unanswered,
     now,
   };
-  return destination === "google"
-    ? sendGoogle(context, delivery as GoogleDelivery)
-    : sendMeta(context, delivery as MetaDelivery);
+  switch (destination) {
+    case "google":
+      return sendGoogle(context, delivery as GoogleDelivery);
+    case "meta":
+      return sendMeta(context, delivery as MetaDelivery);
+    case "microsoft":
+      return sendMicrosoft(context, delivery as MicrosoftDelivery);
+    case "tiktok":
+      return sendTikTok(context, delivery as TikTokDelivery);
+  }
+}
+
+/** The lead's hashes made by one destination's rules. */
+async function hashesFor({ deps, lead }: Context, normalizedFor: "meta" | "tiktok") {
+  const hashes = await deps.prisma.identifier.findMany({
+    where: { leadId: lead.id, normalizedFor },
+    orderBy: { id: "asc" },
+  });
+  return (type: "email" | "phone") => hashes.filter((h) => h.type === type).map((h) => h.sha256);
+}
+
+const pageUrlOf = ({ lead, facts }: Context) =>
+  (lead.submission as { pageUrl?: string } | null)?.pageUrl ?? facts.landingUrl;
+
+/** Our own check refused it before anything was sent. */
+async function refusedLocally({ ledger, row, now }: Context, problems: readonly string[]) {
+  const reason = `local_validation: ${problems.join("; ")}`;
+  await ledger.close(row, "rejected", reason, now());
+  return { state: "rejected", reason };
+}
+
+/** Record the one answered request of a platform that answers at once, and say what follows. */
+async function recordSend(
+  context: Context,
+  mode: "test_event" | "ingest",
+  startedAt: Date,
+  sent: {
+    request: object;
+    response: unknown;
+    httpStatus: number | null;
+  } & (
+    | { status: "accepted" }
+    | { status: "partial"; reason: string }
+    | { status: "rejected" | "unknown"; errorClass: ErrorClass; reason: string }
+  ),
+): Promise<DeliveryResult> {
+  const { ledger, row, now } = context;
+  const failure = sent.status === "rejected" || sent.status === "unknown" ? sent : null;
+  const decided = failure ? afterFailure(context, failure) : null;
+  const next = decided
+    ? decided.next
+    : {
+        state: sent.status as "accepted" | "partial",
+        reason: "reason" in sent ? sent.reason : null,
+      };
+  await ledger.attempt(
+    row,
+    {
+      attemptNumber: context.attempts + 1,
+      mode,
+      request: sent.request,
+      response: sent.response,
+      httpStatus: sent.httpStatus,
+      // The attempt keeps what the platform answered; the row keeps what we know of the event.
+      status: decided?.next.state === "duplicate" ? "duplicate" : sent.status,
+      errorClass: failure?.errorClass ?? null,
+      startedAt,
+      finishedAt: now(),
+    },
+    next,
+  );
+  if (failure && decided) {
+    await retryAs(
+      context,
+      decided.retry,
+      failure.errorClass,
+      `${row.destination}: ${failure.reason}`,
+    );
+  }
+  return next;
 }
 
 async function sendMeta(context: Context, meta: MetaDelivery): Promise<DeliveryResult> {
-  const { deps, ledger, row, event, lead, site, facts, decision, now } = context;
-  const hashes = await deps.prisma.identifier.findMany({
-    where: { leadId: lead.id, normalizedFor: "meta" },
-    orderBy: { id: "asc" },
-  });
-  const of = (type: "email" | "phone") =>
-    hashes.filter((h) => h.type === type).map((h) => h.sha256);
+  const { event, site, facts, decision, now } = context;
+  const of = await hashesFor(context, "meta");
   const websiteEvent = event.action === "lead" && event.recordedBy === "website";
-  const submission = lead.submission as { pageUrl?: string } | null;
   const built = buildMetaEvent({
     eventId: event.eventId,
     action: event.action,
@@ -287,7 +407,7 @@ async function sendMeta(context: Context, meta: MetaDelivery): Promise<DeliveryR
     eventTime: event.eventTime,
     value: event.value === null ? null : Number(event.value),
     limitedDataUse: decision.limitedDataUse,
-    eventSourceUrl: submission?.pageUrl ?? facts.landingUrl,
+    eventSourceUrl: pageUrlOf(context),
     user: {
       emailSha256: of("email"),
       phoneSha256: of("phone"),
@@ -298,43 +418,94 @@ async function sendMeta(context: Context, meta: MetaDelivery): Promise<DeliveryR
       clientUserAgent: facts.userAgent,
     },
   });
-  if (!built.ok) {
-    const reason = `local_validation: ${built.problems.join("; ")}`;
-    await ledger.close(row, "rejected", reason, now());
-    return { state: "rejected", reason };
-  }
+  if (!built.ok) return refusedLocally(context, built.problems);
   const startedAt = now();
   const outcome = await meta.client.send([built.event]);
-  const failure =
-    outcome.status === "rejected" || outcome.status === "unknown"
-      ? afterFailure(context, outcome)
-      : null;
-  const next = failure
-    ? failure.next
-    : {
-        state: outcome.status as "accepted" | "partial",
-        reason: "reason" in outcome ? outcome.reason : null,
-      };
-  await ledger.attempt(
-    row,
+  return recordSend(context, "test_event", startedAt, {
+    ...outcome,
+    request: { endpoint: new URL(meta.client.url).origin, ...redactMetaRequest(outcome.request) },
+    response: scrubMetaResponse(outcome.response, outcome.request),
+  });
+}
+
+async function sendMicrosoft(
+  context: Context,
+  microsoft: MicrosoftDelivery,
+): Promise<DeliveryResult> {
+  const { ledger, row, event, site, facts, now } = context;
+  const built = buildApplyRequest(
     {
-      attemptNumber: context.attempts + 1,
-      mode: "test_event",
-      request: { endpoint: new URL(meta.client.url).origin, ...redactMetaRequest(outcome.request) },
-      response: scrubMetaResponse(outcome.response, outcome.request),
-      httpStatus: outcome.httpStatus,
-      // The attempt keeps what the platform answered; the row keeps what we know of the event.
-      status: failure?.next.state === "duplicate" ? "duplicate" : outcome.status,
-      errorClass: "errorClass" in outcome ? outcome.errorClass : null,
-      startedAt,
-      finishedAt: now(),
+      action: event.action,
+      sensitive: site.sensitive,
+      eventTime: event.eventTime,
+      value: event.value === null ? null : Number(event.value),
+      msclkid: facts.clickIds.msclkid,
     },
-    next,
+    now(),
   );
-  if (failure && "errorClass" in outcome) {
-    await retryAs(context, failure.retry, outcome.errorClass, `meta: ${outcome.reason}`);
+  if (!built.ok) return refusedLocally(context, built.problems);
+  const startedAt = now();
+  let outcome: Awaited<ReturnType<typeof microsoft.client.apply>>;
+  try {
+    outcome = await microsoft.client.apply(built.request);
+  } catch (error) {
+    if (!(error instanceof MicrosoftAuthError)) throw error;
+    // No access token, so the request never left.
+    const retry = isRetryable(error.errorClass);
+    const reason = `${error.errorClass}: ${error.message}`;
+    const state = await ledger.release(
+      row,
+      retry ? "pending" : "rejected",
+      reason,
+      context.unanswered,
+      now(),
+    );
+    if (retry) throw new RetryableDeliveryError(`microsoft: ${error.message}`, error.errorClass);
+    return { state, reason };
   }
-  return next;
+  if (outcome.status === "invalid") return refusedLocally(context, outcome.problems);
+  const goal = microsoftGoalName(event.action, site.sensitive);
+  return recordSend(context, "ingest", startedAt, {
+    ...outcome,
+    request: {
+      endpoint: new URL(microsoft.client.url).origin,
+      destinationRef: microsoftDestinationRef(microsoft.customerAccountId, goal),
+      ...redactMicrosoftRequest(outcome.request),
+    },
+    response: scrubMicrosoftResponse(outcome.response, outcome.request),
+  });
+}
+
+async function sendTikTok(context: Context, tiktok: TikTokDelivery): Promise<DeliveryResult> {
+  const { event, site, facts, now } = context;
+  const of = await hashesFor(context, "tiktok");
+  const built = buildTikTokEvent({
+    eventId: event.eventId,
+    action: event.action,
+    sensitive: site.sensitive,
+    websiteEvent: event.action === "lead" && event.recordedBy === "website",
+    eventTime: event.eventTime,
+    value: event.value === null ? null : Number(event.value),
+    pageUrl: pageUrlOf(context),
+    user: {
+      ttclid: facts.clickIds.ttclid,
+      emailSha256: of("email"),
+      phoneSha256: of("phone"),
+      userAgent: facts.userAgent,
+    },
+  });
+  if (!built.ok) return refusedLocally(context, built.problems);
+  const startedAt = now();
+  const outcome = await tiktok.client.send([built.event]);
+  if (outcome.status === "invalid") return refusedLocally(context, outcome.problems);
+  return recordSend(context, "test_event", startedAt, {
+    ...outcome,
+    request: {
+      endpoint: new URL(tiktok.client.url).origin,
+      ...redactTikTokRequest(outcome.request),
+    },
+    response: scrubTikTokResponse(outcome.response, outcome.request),
+  });
 }
 
 async function sendGoogle(context: Context, google: GoogleDelivery): Promise<DeliveryResult> {

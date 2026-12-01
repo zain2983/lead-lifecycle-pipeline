@@ -20,10 +20,27 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 const first = (value: unknown) => record(Array.isArray(value) ? value[0] : undefined);
 
+/** The name of each platform's click ID in a sent request. */
+const CLICK_ID_SENT: Record<AdDestinationName, readonly string[]> = {
+  google: ["gclid", "gbraid", "wbraid"],
+  meta: ["fbc"],
+  microsoft: ["msclkid"],
+  tiktok: ["ttclid"],
+};
+
 /** The identifier names one redacted request held. The values are masked; the names are what was sent. */
 export function identifiersSent(destination: AdDestinationName, request: unknown): Set<string> {
   const body = record(request);
   if (destination === "meta") return new Set(Object.keys(record(first(body.data).user_data)));
+  if (destination === "microsoft") {
+    const row = first(body.OfflineConversions);
+    return new Set(row.MicrosoftClickId ? ["msclkid"] : []);
+  }
+  if (destination === "tiktok") {
+    // TikTok calls them `email` and `phone`; the report uses one name for each.
+    const short: Record<string, string> = { email: "em", phone: "ph" };
+    return new Set(Object.keys(record(first(body.data).user)).map((k) => short[k] ?? k));
+  }
   const event = first(body.events);
   const names = Object.keys(record(event.adIdentifiers));
   // ADR 0004: we never send userData to Google (ADR 0004); counted anyway, so a change would show.
@@ -48,7 +65,7 @@ export function matchCoverage(events: readonly EventFact[]): MatchCoverage[] {
       destination,
       conversions: events.length,
       sent: sets.length,
-      withClickId: destination === "google" ? having("gclid", "gbraid", "wbraid") : having("fbc"),
+      withClickId: having(...CLICK_ID_SENT[destination]),
       withFbc: having("fbc"),
       withFbp: having("fbp"),
       withEmail: having("em"),

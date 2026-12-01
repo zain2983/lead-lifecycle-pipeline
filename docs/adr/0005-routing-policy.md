@@ -3,7 +3,9 @@
 - **Status:** accepted for building Phase 10, with one rule **provisional until Spike D** (consent, R3).
   Built in Phase 10 (`routing-1` in `@repo/core`); nothing has been sent to a platform
 - **Date:** 2026-11-29. Platform pages read the same day. Amended 2026-12-01 (R6, R10)
-- **Rule version:** `routing-2`. Any change to a rule below is a new version, and every decision stores the version
+- **Rule version:** `routing-3`, which adds Microsoft and TikTok under these rules plus their own
+  ([ADR 0015](0015-microsoft-ads-and-tiktok.md#rules-for-both-routing-3)); nothing changed for Google or Meta
+  since `routing-2`. Any change to a rule below is a new version, and every decision stores the version
   that made it
 
 ## Context

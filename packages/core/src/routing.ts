@@ -1,13 +1,14 @@
 /**
- * The routing policy of docs/adr/0005-routing-policy.md: per destination, whether a conversion event is
+ * The routing policy of docs/adr/0005-routing-policy.md, and docs/adr/0015-microsoft-ads-and-tiktok.md for
+ * Microsoft and TikTok: per destination, whether a conversion event is
  * sent, withheld (a policy outcome, with one reason code) or has to wait. Pure: every fact is passed in, so
  * the same facts always give the same decision. Every decision carries the rule version that made it.
  *
  * Any change to a rule here is a new version.
  */
-export const ROUTING_RULE_VERSION = "routing-2";
+export const ROUTING_RULE_VERSION = "routing-3";
 
-export const AD_DESTINATIONS = ["google", "meta"] as const;
+export const AD_DESTINATIONS = ["google", "meta", "microsoft", "tiktok"] as const;
 export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
 
 export type ConsentValue = "granted" | "denied" | "unspecified";
@@ -28,6 +29,8 @@ export type ClickIds = Partial<Record<ClickIdName, string>>;
 const OWN_CLICK_IDS: Record<AdDestinationName, readonly ClickIdName[]> = {
   google: ["gclid", "gbraid", "wbraid"],
   meta: ["fbc", "fbclid"],
+  microsoft: ["msclkid"],
+  tiktok: ["ttclid"],
 };
 
 const clean = (value: unknown): string | undefined =>
@@ -87,6 +90,13 @@ export function sensitiveGoogleOffline(routingConfig: unknown): SensitiveGoogleO
   return value === "click_id_only" ? value : "off";
 }
 
+/** The same switch for Microsoft (`site.routing_config.sensitiveMicrosoftOffline`, ADR 0015). */
+export function sensitiveMicrosoftOffline(routingConfig: unknown): SensitiveGoogleOffline {
+  const value = (routingConfig as { sensitiveMicrosoftOffline?: unknown } | null | undefined)
+    ?.sensitiveMicrosoftOffline;
+  return value === "click_id_only" ? value : "off";
+}
+
 export interface RoutingFacts {
   site: { sensitive: boolean; routingConfig?: unknown };
   /** False when the site, or this destination's account, isn't set up to receive this event. */
@@ -116,10 +126,13 @@ export type WithholdReason =
   | "no_own_click_id"
   | "sensitive_website_event"
   | "sensitive_google_offline_off"
+  | "sensitive_microsoft_offline_off"
+  | "crm_stage_unsupported"
   | "repeat_submission"
   | "consent_denied"
   | "consent_unspecified"
   | "gpc_no_location"
+  | "gpc_opt_out"
   | "too_old"
   | "click_expired"
   | "event_before_click";
@@ -145,6 +158,11 @@ export const META_MAX_EVENT_AGE_MS = 7 * DAY;
 /** Google keeps click IDs 90 days, and the demo's offline actions use a 90-day window. */
 export const GOOGLE_CLICK_WINDOW_MS = 90 * DAY;
 export const GOOGLE_MIN_CLICK_AGE_MS = 6 * HOUR;
+/** Microsoft refuses a conversion older than this, and a goal's window is at most as long (ADR 0015). */
+export const MICROSOFT_CLICK_WINDOW_MS = 90 * DAY;
+export const MICROSOFT_MIN_CLICK_AGE_MS = 5 * HOUR;
+/** Ours: no maximum age was found for TikTok (ADR 0015). */
+export const TIKTOK_MAX_EVENT_AGE_MS = 7 * DAY;
 
 export function routeToDestination(
   destination: AdDestinationName,
@@ -171,7 +189,11 @@ export function routeToDestination(
     return withhold(anyClick ? "no_own_click_id" : "no_click_id");
   }
 
-  if (destination === "meta" && facts.site.sensitive && facts.websiteEvent) {
+  if (
+    (destination === "meta" || destination === "tiktok") &&
+    facts.site.sensitive &&
+    facts.websiteEvent
+  ) {
     return withhold("sensitive_website_event");
   }
 
@@ -182,6 +204,17 @@ export function routeToDestination(
   ) {
     return withhold("sensitive_google_offline_off");
   }
+
+  if (
+    destination === "microsoft" &&
+    facts.site.sensitive &&
+    sensitiveMicrosoftOffline(facts.site.routingConfig) === "off"
+  ) {
+    return withhold("sensitive_microsoft_offline_off");
+  }
+
+  // TikTok takes `ttclid` on web events only, and the website lead is the one web event (ADR 0015).
+  if (destination === "tiktok" && !facts.websiteEvent) return withhold("crm_stage_unsupported");
 
   if (facts.repeatSubmission) return withhold("repeat_submission");
 
@@ -195,23 +228,29 @@ export function routeToDestination(
     return withhold("gpc_no_location");
   }
 
+  // No Microsoft field carries an opt-out; TikTok's needs an IP address, which isn't stored (ADR 0015).
+  if (gpc && destination === "microsoft") return withhold("gpc_opt_out");
+  if (gpc && destination === "tiktok") return withhold("gpc_no_location");
+
   const now = facts.now.getTime();
   const eventTime = facts.eventTime.getTime();
   if (destination === "meta") {
     if (now - eventTime > META_MAX_EVENT_AGE_MS) return withhold("too_old");
+  } else if (destination === "tiktok") {
+    if (now - eventTime > TIKTOK_MAX_EVENT_AGE_MS) return withhold("too_old");
   } else {
+    const window = destination === "google" ? GOOGLE_CLICK_WINDOW_MS : MICROSOFT_CLICK_WINDOW_MS;
+    const minAge = destination === "google" ? GOOGLE_MIN_CLICK_AGE_MS : MICROSOFT_MIN_CLICK_AGE_MS;
+    if (destination === "microsoft" && now - eventTime > window) return withhold("too_old");
     const clickAt = facts.clickAt?.getTime();
     // An upper bound that is already too old proves the click is; one that is recent may only delay.
     const latest = clickAt ?? facts.clickNotAfter?.getTime();
-    if (
-      latest !== undefined &&
-      (now - latest > GOOGLE_CLICK_WINDOW_MS || eventTime - latest > GOOGLE_CLICK_WINDOW_MS)
-    ) {
+    if (latest !== undefined && (now - latest > window || eventTime - latest > window)) {
       return withhold("click_expired");
     }
     if (clickAt !== undefined && eventTime < clickAt) return withhold("event_before_click");
-    if (latest !== undefined && now - latest < GOOGLE_MIN_CLICK_AGE_MS) {
-      return wait("click_too_recent", new Date(latest + GOOGLE_MIN_CLICK_AGE_MS));
+    if (latest !== undefined && now - latest < minAge) {
+      return wait("click_too_recent", new Date(latest + minAge));
     }
   }
   // An event time is never rewritten to pass a check.

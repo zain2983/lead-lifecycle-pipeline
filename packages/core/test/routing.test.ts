@@ -32,7 +32,7 @@ const reason = (destination: "google" | "meta", over: Partial<RoutingFacts> = {}
   return decision.outcome === "send" ? "send" : decision.reason;
 };
 
-describe("routeToDestination (ADR 0005, routing-2)", () => {
+describe("routeToDestination (ADR 0005, routing-3)", () => {
   it("sends to both when both click IDs and consent are there, and records the rule version", () => {
     for (const destination of ["google", "meta"] as const) {
       expect(routeToDestination(destination, facts())).toMatchObject({
@@ -84,7 +84,7 @@ describe("routeToDestination (ADR 0005, routing-2)", () => {
   });
 
   it("withholds a repeat submission, after the click rules and before consent (R10)", () => {
-    expect(ROUTING_RULE_VERSION).toBe("routing-2");
+    expect(ROUTING_RULE_VERSION).toBe("routing-3");
     for (const destination of ["google", "meta"] as const) {
       const repeat = { websiteEvent: true, repeatSubmission: true };
       expect(reason(destination, repeat)).toBe("repeat_submission");
@@ -214,5 +214,85 @@ describe("names and values (signal design)", () => {
     expect(
       conversionValue({ vertical: "rehab", sensitive: true, action: "admit", dealAmount: 9000 }),
     ).toBe(400);
+  });
+});
+
+describe("Microsoft and TikTok (ADR 0015)", () => {
+  const clicks = { msclkid: "synthetic-msclkid-1", ttclid: "synthetic-ttclid-1" };
+  const route = (destination: "microsoft" | "tiktok", over: Partial<RoutingFacts> = {}) => {
+    const decision = routeToDestination(destination, facts({ clickIds: clicks, ...over }));
+    return decision.outcome === "send" ? "send" : decision.reason;
+  };
+  const web = { websiteEvent: true };
+  const sensitive = { site: { sensitive: true } };
+  const on = {
+    site: { sensitive: true, routingConfig: { sensitiveMicrosoftOffline: "click_id_only" } },
+  };
+
+  it("claims only on its own click ID", () => {
+    expect(route("microsoft")).toBe("send");
+    expect(route("tiktok", web)).toBe("send");
+    for (const destination of ["microsoft", "tiktok"] as const) {
+      expect(route(destination, { ...web, clickIds: { gclid: "x" } })).toBe("no_own_click_id");
+      expect(route(destination, { ...web, clickIds: {} })).toBe("no_click_id");
+      expect(route(destination, { ...web, destinationConfigured: false })).toBe(
+        "destination_not_configured",
+      );
+    }
+  });
+
+  it("sends TikTok the website lead only", () => {
+    expect(route("tiktok")).toBe("crm_stage_unsupported");
+  });
+
+  it("applies consent and repeat as everywhere", () => {
+    const denied = { adUserData: "denied", adPersonalization: "denied", gpc: false } as const;
+    for (const destination of ["microsoft", "tiktok"] as const) {
+      expect(route(destination, { ...web, consent: denied })).toBe("consent_denied");
+      expect(route(destination, { ...web, consent: NO_CONSENT_RECORD })).toBe(
+        "consent_unspecified",
+      );
+      expect(route(destination, { ...web, repeatSubmission: true })).toBe("repeat_submission");
+    }
+  });
+
+  it("withholds a sensitive site unless Microsoft is switched on, and TikTok always", () => {
+    expect(route("microsoft", sensitive)).toBe("sensitive_microsoft_offline_off");
+    expect(route("microsoft", on)).toBe("send");
+    // Google's switch says nothing about Microsoft.
+    expect(
+      route("microsoft", {
+        site: { sensitive: true, routingConfig: { sensitiveGoogleOffline: "click_id_only" } },
+      }),
+    ).toBe("sensitive_microsoft_offline_off");
+    expect(route("tiktok", { ...on, ...web })).toBe("sensitive_website_event");
+    expect(route("tiktok", on)).toBe("crm_stage_unsupported");
+  });
+
+  it("withholds under Global Privacy Control, by name", () => {
+    const consent = { adUserData: "granted", adPersonalization: "granted", gpc: true } as const;
+    expect(route("microsoft", { consent })).toBe("gpc_opt_out");
+    expect(route("tiktok", { ...web, consent, hasClientIp: true })).toBe("gpc_no_location");
+  });
+
+  it("keeps each platform's time limits", () => {
+    expect(route("microsoft", { eventTime: ago(91 * DAY), clickAt: ago(92 * DAY) })).toBe(
+      "too_old",
+    );
+    expect(route("microsoft", { clickAt: ago(91 * DAY) })).toBe("click_expired");
+    expect(route("microsoft", { eventTime: ago(2 * DAY), clickAt: ago(DAY) })).toBe(
+      "event_before_click",
+    );
+    const young = routeToDestination(
+      "microsoft",
+      facts({ clickIds: clicks, eventTime: ago(0), clickAt: ago(HOUR) }),
+    );
+    expect(young).toMatchObject({
+      outcome: "wait",
+      reason: "click_too_recent",
+      until: new Date(ago(HOUR).getTime() + 5 * HOUR),
+    });
+    expect(route("tiktok", { ...web, eventTime: ago(8 * DAY) })).toBe("too_old");
+    expect(route("tiktok", { ...web, eventTime: ago(6 * DAY) })).toBe("send");
   });
 });

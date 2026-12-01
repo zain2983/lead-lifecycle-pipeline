@@ -110,7 +110,7 @@ describe("one approval gives exactly one triage run", () => {
       event({ propertyName, propertyValue, changeSource: "INTEGRATION", sourceId: "64126410" }),
     );
     logged = [];
-    expect(await deliver(writeBack)).toMatchObject({ stored: 3, enqueued: 6 });
+    expect(await deliver(writeBack)).toMatchObject({ stored: 3, enqueued: 12 });
     await deliver(writeBack.map((e) => ({ ...e, attemptNumber: 1 })));
 
     expect(logged).toHaveLength(3);
@@ -118,7 +118,12 @@ describe("one approval gives exactly one triage run", () => {
       expect(line).toMatchObject({
         decision: "enqueue_conversion",
         ownChange: true,
-        queues: ["conversion-google", "conversion-meta"],
+        queues: [
+          "conversion-google",
+          "conversion-meta",
+          "conversion-microsoft",
+          "conversion-tiktok",
+        ],
       });
     }
     await runTriage();
@@ -128,6 +133,8 @@ describe("one approval gives exactly one triage run", () => {
       triage: 1,
       "conversion-google": 3,
       "conversion-meta": 3,
+      "conversion-microsoft": 3,
+      "conversion-tiktok": 3,
       "hubspot-upsert": 0,
     });
   });

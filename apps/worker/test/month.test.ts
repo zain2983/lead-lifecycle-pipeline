@@ -86,13 +86,16 @@ describe("a seeded month", () => {
       await prisma.crmEvent.count({ where: { portalId: world.portalId } }),
     );
     const events = await prisma.conversionEvent.count({ where: { lead: inScope } });
-    for (const destination of ["google", "meta"]) {
+    for (const destination of ["google", "meta", "microsoft", "tiktok"]) {
       expect(total("conversion_events", destination)?.total).toBe(events);
-      // The chain holds: what passed one delivery hop is exactly what reaches the next.
-      expect(total("sent", destination)?.total).toBe(
+      // The chain holds: what passed one delivery hop is exactly what reaches the next. A hop nothing
+      // reached has no total.
+      expect(total("sent", destination)?.total ?? 0).toBe(
         total("conversion_events", destination)?.passed,
       );
-      expect(total("platform_status", destination)?.total).toBe(total("sent", destination)?.passed);
+      expect(total("platform_status", destination)?.total ?? 0).toBe(
+        total("sent", destination)?.passed ?? 0,
+      );
     }
   });
 
@@ -140,7 +143,7 @@ describe("a seeded month", () => {
       where: { id: report.runId as string },
       include: { rows: true },
     });
-    expect(run).toMatchObject({ status: "completed", unexplainedGap: 0, ruleVersion: "recon-2" });
+    expect(run).toMatchObject({ status: "completed", unexplainedGap: 0, ruleVersion: "recon-3" });
     expect(run.rows.length).toBe(report.rows.length);
     expect(run.rows.reduce((n, r) => n + r.count, 0)).toBe(
       report.rows.reduce((n, r) => n + r.count, 0),

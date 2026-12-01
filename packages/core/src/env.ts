@@ -187,6 +187,29 @@ export const envGroups = {
     /** Override only to point at a local fake. */
     META_GRAPH_BASE_URL: optional,
   }),
+  /**
+   * Conversion delivery to Microsoft Advertising (local worker, Actions; ADR 0015). All optional: with a
+   * value missing, its conversions are withheld as `destination_not_configured`.
+   */
+  microsoftAds: z.object({
+    MSADS_CUSTOMER_ID: optional,
+    MSADS_ACCOUNT_ID: optional,
+    MSADS_DEVELOPER_TOKEN: optional,
+    MSADS_CLIENT_ID: optional,
+    MSADS_CLIENT_SECRET: optional,
+    MSADS_REFRESH_TOKEN: optional,
+    /** Overrides only to point at a local fake. */
+    MSADS_TOKEN_URL: optional,
+    MSADS_API_BASE_URL: optional,
+  }),
+  /** Conversion delivery to TikTok. Same rule as `microsoftAds`. A demo-only pixel, never a real one. */
+  tiktokEvents: z.object({
+    TIKTOK_PIXEL_CODE: optional,
+    TIKTOK_ACCESS_TOKEN: optional,
+    TIKTOK_TEST_EVENT_CODE: optional,
+    /** Override only to point at a local fake. */
+    TIKTOK_API_BASE_URL: optional,
+  }),
   /** Conversion delivery to Google (local worker, Actions). Same rule as `metaCapi`. */
   googleDataManager: z.object({
     GADS_MANAGER_ID: optional,

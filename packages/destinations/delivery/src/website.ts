@@ -9,7 +9,7 @@ import {
 import type { ConversionEvent, Lead, Prisma, Site } from "@repo/db";
 import { CONVERSION_QUEUES, type PgBoss, prismaTxDb } from "@repo/queue";
 import { decisionsAtRecording } from "./events.ts";
-import { leadFacts } from "./facts.ts";
+import { leadFacts, reportedClickAt } from "./facts.ts";
 import { sendJob } from "./jobs.ts";
 import { isRepeatSubmission } from "./repeat.ts";
 
@@ -61,7 +61,7 @@ export async function recordWebsiteLead(input: WebsiteLeadInput): Promise<Websit
       tier: "secondary",
       recordedBy: "website",
       eventTime: lead.submittedAt,
-      clickAt: facts.clickAt.google ?? facts.clickAt.meta,
+      clickAt: reportedClickAt(facts),
       value: amount,
       currency: amount === null ? null : CURRENCY,
       routingDecision: JSON.parse(JSON.stringify(decisions)),

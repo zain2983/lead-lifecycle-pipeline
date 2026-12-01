@@ -2,7 +2,16 @@ import type { Env } from "@repo/core";
 import { salesforceConfig } from "@repo/crm-salesforce";
 import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-datamanager";
 import { createMetaClient } from "@repo/dest-meta-capi";
-import type { GoogleDelivery, MetaDelivery, PortalMapping, SalesforceDelivery } from "./deps.ts";
+import { createMicrosoftAdsClient, microsoftTokenSource } from "@repo/dest-microsoft-ads";
+import { createTikTokClient } from "@repo/dest-tiktok-events";
+import type {
+  GoogleDelivery,
+  MetaDelivery,
+  MicrosoftDelivery,
+  PortalMapping,
+  SalesforceDelivery,
+  TikTokDelivery,
+} from "./deps.ts";
 
 /** `portalId:value,…` → portal → values. Throws on anything else. */
 export function parsePortalPairs(name: string, raw: string | undefined): Map<string, string[]> {
@@ -93,6 +102,48 @@ export function googleFromEnv(env: Env<"googleDataManager">): GoogleDelivery | u
         refreshToken,
         tokenUrl: env.GOOGLE_OAUTH_TOKEN_URL,
       }),
+    }),
+  };
+}
+
+export function microsoftFromEnv(env: Env<"microsoftAds">): MicrosoftDelivery | undefined {
+  const {
+    MSADS_CUSTOMER_ID: customerId,
+    MSADS_ACCOUNT_ID: customerAccountId,
+    MSADS_DEVELOPER_TOKEN: developerToken,
+    MSADS_CLIENT_ID: clientId,
+    MSADS_CLIENT_SECRET: clientSecret,
+    MSADS_REFRESH_TOKEN: refreshToken,
+  } = env;
+  if (!customerId || !customerAccountId || !developerToken) return undefined;
+  if (!clientId || !clientSecret || !refreshToken) return undefined;
+  return {
+    customerAccountId,
+    client: createMicrosoftAdsClient({
+      customerId,
+      customerAccountId,
+      developerToken,
+      baseUrl: env.MSADS_API_BASE_URL,
+      tokens: microsoftTokenSource({
+        clientId,
+        clientSecret,
+        refreshToken,
+        tokenUrl: env.MSADS_TOKEN_URL,
+      }),
+    }),
+  };
+}
+
+export function tiktokFromEnv(env: Env<"tiktokEvents">): TikTokDelivery | undefined {
+  const { TIKTOK_PIXEL_CODE: pixelCode, TIKTOK_ACCESS_TOKEN: accessToken } = env;
+  const testEventCode = env.TIKTOK_TEST_EVENT_CODE;
+  if (!pixelCode || !accessToken || !testEventCode) return undefined;
+  return {
+    client: createTikTokClient({
+      pixelCode,
+      accessToken,
+      testEventCode,
+      baseUrl: env.TIKTOK_API_BASE_URL,
     }),
   };
 }

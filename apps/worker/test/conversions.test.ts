@@ -19,17 +19,24 @@ describe("conversion wiring", () => {
     expect(logged.at(-1)?.msg).toContain("not consumed");
   });
 
-  it("consumes both queues, each destination waiting until it has credentials", () => {
+  it("consumes every conversion queue, and says what each destination has", () => {
     const handlers = wiring({
       HUBSPOT_CLIENT_ID: "id",
       HUBSPOT_CLIENT_SECRET: "secret",
       TOKEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
       META_DATASET_ID: "",
     });
-    expect(Object.keys(handlers)).toEqual(["conversion-google", "conversion-meta"]);
+    expect(Object.keys(handlers)).toEqual([
+      "conversion-google",
+      "conversion-meta",
+      "conversion-microsoft",
+      "conversion-tiktok",
+    ]);
     expect(logged.at(-1)).toMatchObject({
       google: "waiting for credentials",
       meta: "waiting for credentials",
+      microsoft: "off",
+      tiktok: "off",
     });
   });
 });

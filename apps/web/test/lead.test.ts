@@ -5,8 +5,7 @@ import { type FakeHubSpot, startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { createConversionHandler } from "@repo/delivery";
 import {
-  CONVERSION_GOOGLE_QUEUE,
-  CONVERSION_META_QUEUE,
+  CONVERSION_QUEUES,
   ensureQueues,
   HUBSPOT_UPSERT_QUEUE,
   type Job,
@@ -151,10 +150,10 @@ describe("POST /api/lead", () => {
       action: "lead",
       tier: "secondary",
       recordedBy: "website",
-      ruleVersion: "routing-2",
+      ruleVersion: "routing-3",
       currency: "USD",
     });
-    for (const queue of [CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE]) {
+    for (const queue of CONVERSION_QUEUES) {
       const jobs = await boss.findJobs(queue, { data: { conversionEventId: event?.id } });
       expect(jobs).toMatchObject([{ data: { kind: "send", conversionEventId: event?.id } }]);
     }
@@ -224,7 +223,7 @@ describe("POST /api/lead", () => {
     expect(both.map((r) => r.status).sort()).toEqual([200, 201]);
   });
 
-  it("stores a repeat submission and withholds its conversion from both platforms (R10)", async () => {
+  it("stores a repeat submission and withholds its conversion from the platforms (R10)", async () => {
     const first = form();
     await submit(first, { hubspot: undefined });
     const again = form({ email: String(first.email).toUpperCase() });
@@ -235,7 +234,7 @@ describe("POST /api/lead", () => {
     });
     const event = (await leadOf(again.event_id))?.conversionEvents[0];
     expect(event?.routingDecision).toMatchObject({
-      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-2" },
+      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-3" },
       meta: { outcome: "withhold", reason: "repeat_submission" },
     });
     const send = async (destination: "google" | "meta", conversionEventId?: string) =>

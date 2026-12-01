@@ -32,7 +32,7 @@ const PLAIN_NAME = ["lead", "mql", "sql_accepted", "showed", "closed_won"] as co
  * health information on a sensitive site.
  */
 export function platformEventName(
-  destination: AdDestinationName | "microsoft" | "tiktok",
+  destination: AdDestinationName,
   action: ConversionActionName,
   sensitive: boolean,
 ): string {

@@ -15,7 +15,7 @@ const SENSITIVE_KEYS = new Set([
   ...["gclid", "gbraid", "wbraid", "fbclid", "fbc", "fbp", "msclkid", "ttclid"],
   ...["microsoftclickid", "developertoken"],
   ...["token", "accesstoken", "refreshtoken", "idtoken", "clientsecret", "secret", "apikey"],
-  ...["password", "passcode", "authorization", "cookie"],
+  ...["password", "passcode", "authorization", "cookie", "testeventcode"],
 ]);
 const sensitive = (key: string) => SENSITIVE_KEYS.has(key.toLowerCase().replace(/[_-]/g, ""));
 

@@ -60,7 +60,13 @@ describe("the local worker", () => {
     });
     expect(logged.find((l) => l.msg === "worker ready")).toMatchObject({
       consuming: [TRIAGE_QUEUE],
-      noHandlerYet: ["conversion-google", "conversion-meta", "hubspot-upsert"],
+      noHandlerYet: [
+        "conversion-google",
+        "conversion-meta",
+        "conversion-microsoft",
+        "conversion-tiktok",
+        "hubspot-upsert",
+      ],
       listening: true,
     });
     const poison = await send({ poison: true });

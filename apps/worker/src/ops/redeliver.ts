@@ -11,7 +11,7 @@ import { ensureQueues } from "@repo/queue";
 import { withOpsDb } from "./db.ts";
 import { parseSince } from "./replay.ts";
 
-export const REDELIVER_USAGE = `usage: pnpm ops redeliver --destination google|meta --since <time> [--class <error class>]
+export const REDELIVER_USAGE = `usage: pnpm ops redeliver --destination google|meta|microsoft|tiktok --since <time> [--class <error class>]
                           [--event <conversion event id>] [--include-unknown] [--apply]
 
   redeliver      send rejected rows again after their cause was fixed, under the same event ID. --since

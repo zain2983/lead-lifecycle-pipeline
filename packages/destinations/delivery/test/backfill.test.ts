@@ -7,9 +7,11 @@ import {
   CONVERSION_GOOGLE_QUEUE as GOOGLE,
   listDeadLettered,
   CONVERSION_META_QUEUE as META,
+  CONVERSION_MICROSOFT_QUEUE as MICROSOFT,
   type PgBoss,
   poolDb,
   queueDefinitions,
+  CONVERSION_TIKTOK_QUEUE as TIKTOK,
 } from "@repo/queue";
 import { createIsolatedSchema, type IsolatedSchema, immediateRetries } from "@repo/queue/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -49,14 +51,13 @@ describe("backfill", () => {
     expect(dry.map((i) => [i.queue, i.action])).toEqual([
       [GOOGLE, "would_send"],
       [META, "would_send"],
+      [MICROSOFT, "would_send"],
+      [TIKTOK, "would_send"],
     ]);
     expect(await boss.findJobs(META)).toEqual([]);
 
-    expect((await run(true)).map((i) => i.action)).toEqual(["sent", "sent"]);
-    expect((await run(true)).map((i) => i.why)).toEqual([
-      "its job is created",
-      "its job is created",
-    ]);
+    expect((await run(true)).map((i) => i.action)).toEqual(["sent", "sent", "sent", "sent"]);
+    expect((await run(true)).map((i) => i.why)).toEqual(Array(4).fill("its job is created"));
     await drainQueues(boss, handlers(), { timeoutSeconds: 20 });
     expect(await run(true)).toEqual([]);
     expect(world.meta.requests).toHaveLength(1);
@@ -69,13 +70,14 @@ describe("backfill", () => {
     // Only Meta's job ran.
     const done = await world.run("meta", job);
     const items = await run(true);
-    expect(items).toMatchObject([
-      { queue: GOOGLE, source: "conversion_event", sourceId: done.conversionEventId },
-    ]);
+    const missing = { source: "conversion_event", sourceId: done.conversionEventId };
+    expect(items).toMatchObject(
+      [GOOGLE, MICROSOFT, TIKTOK].map((queue) => ({ queue, ...missing })),
+    );
     await drainQueues(boss, handlers(), { timeoutSeconds: 20 });
     expect(await run(true)).toEqual([]);
     const { status } = await world.rows(done.conversionEventId as string);
-    expect(status.map((s) => s.destination)).toEqual(["google", "meta"]);
+    expect(status.map((s) => s.destination)).toEqual(["google", "meta", "microsoft", "tiktok"]);
   });
 
   it("leaves a failed job to replay, and the console's list shows why it failed", async () => {
