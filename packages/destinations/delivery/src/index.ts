@@ -2,6 +2,8 @@
 // handlers of `conversion-record` and the destinations' queues.
 export { type BackfillItem, type BackfillOptions, backfill } from "./backfill.ts";
 export {
+  type GoHighLevelInstall,
+  gohighlevelFromEnv,
   googleFromEnv,
   metaFromEnv,
   microsoftFromEnv,
@@ -25,6 +27,7 @@ export {
 export type {
   DeliveryDeps,
   FollowUp,
+  GoHighLevelDelivery,
   GoogleDelivery,
   MetaDelivery,
   MicrosoftDelivery,
@@ -36,6 +39,12 @@ export { destinationRef, microsoftDestinationRef } from "./destination-ref.ts";
 export { type RecordOutcome, recordConversion, syntheticLead } from "./events.ts";
 export { type LeadFacts, leadFacts } from "./facts.ts";
 export { type FanOut, type FanOutSource, fanOut } from "./fan-out.ts";
+export { recordGoHighLevelConversion } from "./gohighlevel.ts";
+export {
+  type GoHighLevelIntakeDeps,
+  type GoHighLevelIntakeResult,
+  ingestGoHighLevelEvent,
+} from "./gohighlevel-intake.ts";
 export {
   conversionHandlers,
   createConversionHandler,
@@ -44,6 +53,8 @@ export {
 export {
   type DeliveryJobData,
   fanOutJob,
+  type GoHighLevelChangeJobData,
+  gohighlevelJobKey,
   parseDeliveryJob,
   pollJob,
   type SalesforceChangeJobData,

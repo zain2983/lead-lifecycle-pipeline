@@ -15,6 +15,8 @@ export const RATE_LIMITS = {
   oauth: { limit: 10, windowSeconds: 60 },
   /** Wrong passcodes on the console pages' Basic auth; right ones are given back. */
   console_auth: { limit: 20, windowSeconds: 5 * 60 },
+  /** Refused GoHighLevel deliveries; a good signature is given back. */
+  gohighlevel: { limit: 300, windowSeconds: 60 },
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

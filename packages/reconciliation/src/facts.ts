@@ -1,4 +1,5 @@
 import { CLICK_ID_NAMES, resolveClickIds } from "@repo/core";
+import { OPPORTUNITY_EVENT_TYPES } from "@repo/crm-gohighlevel";
 import type { Prisma, PrismaClient } from "@repo/db";
 import {
   CONVERSION_QUEUES,
@@ -89,6 +90,20 @@ export interface SalesforceChangeFact {
   rereadStatus: string | null;
 }
 
+/** A GoHighLevel opportunity event: it may have moved a stage. No names, no amount. */
+export interface GoHighLevelChangeFact {
+  id: bigint;
+  eventType: string;
+  pipelineId: string | null;
+  pipelineStageId: string | null;
+  status: string | null;
+  occurredAt: Date;
+  leadId: string | null;
+  /** What the recording worker made of it. */
+  outcome: string | null;
+  conversionEventId: string | null;
+}
+
 /** A conversion and its ledger, without the JSON nothing here reads (it is most of the memory). */
 const EVENT_ROWS = {
   omit: { routingDecision: true, crmClicks: true },
@@ -115,6 +130,7 @@ export interface Facts {
   changes: CrmChangeFact[];
   events: EventFact[];
   salesforce: SalesforceChangeFact[];
+  gohighlevel: GoHighLevelChangeFact[];
   jobs: JobFact[];
   /** Counted by the database separately from the records above: the check that nothing was dropped. */
   counts: {
@@ -122,6 +138,7 @@ export interface Facts {
     leads: number;
     changes: number;
     salesforce: number;
+    gohighlevel: number;
     events: number;
   };
   /** False when the database has no pg-boss tables: then no queued job can explain anything. */
@@ -331,8 +348,31 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     };
   });
 
+  // Every opportunity event, as for the others: whether it set a stage is the mapping's question.
+  const gohighlevelWhere: Prisma.GoHighLevelEventWhereInput = {
+    occurredAt: { gte: start },
+    eventType: { in: [...OPPORTUNITY_EVENT_TYPES] },
+    OR: [{ lead: { is: leadWhere } }, ...(scoped ? [] : [{ leadId: null }])],
+  };
+  const gohighlevel: GoHighLevelChangeFact[] = await prisma.goHighLevelEvent.findMany({
+    where: gohighlevelWhere,
+    select: {
+      id: true,
+      eventType: true,
+      pipelineId: true,
+      pipelineStageId: true,
+      status: true,
+      occurredAt: true,
+      leadId: true,
+      outcome: true,
+      conversionEventId: true,
+    },
+    orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
+  });
+
   const { jobs, available } = await loadJobs(prisma, {
     changeIds: salesforce.map((row) => row.id.toString()),
+    ghlChangeIds: gohighlevel.map((row) => row.id.toString()),
     schema: options.pgBossSchema ?? "pgboss",
     portalIds: [...new Set(changeRows.map((c) => c.portalId.toString()))].concat(
       (portalIds ?? []).map(String),
@@ -391,6 +431,7 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     leads: await prisma.lead.count({ where: leadWhere }),
     changes: (await prisma.crmEvent.count({ where: changeWhere })) - elsewhere.size,
     salesforce: await prisma.salesforceChangeEvent.count({ where: salesforceWhere }),
+    gohighlevel: await prisma.goHighLevelEvent.count({ where: gohighlevelWhere }),
     events: await prisma.conversionEvent.count({ where: { lead: leadWhere } }),
   };
 
@@ -408,6 +449,7 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     changes,
     events,
     salesforce,
+    gohighlevel,
     jobs,
     counts,
     jobsAvailable: available,
@@ -477,6 +519,8 @@ async function loadJobs(
     leadIds: string[];
     /** Salesforce change rows. */
     changeIds: string[];
+    /** GoHighLevel event rows. */
+    ghlChangeIds: string[];
   },
 ): Promise<{ jobs: JobFact[]; available: boolean }> {
   const { schema } = input;
@@ -497,7 +541,8 @@ async function loadJobs(
     `SELECT name, state::text AS state,
             jsonb_strip_nulls(jsonb_build_object(
               'crmEventId', data->'crmEventId', 'conversionEventId', data->'conversionEventId',
-              'leadId', data->'leadId', 'changeId', data->'changeId')) AS data,
+              'leadId', data->'leadId', 'changeId', data->'changeId',
+              'ghlChangeId', data->'ghlChangeId')) AS data,
             jsonb_strip_nulls(jsonb_build_object(
               'outcome', output->'outcome', 'reason', output->'reason',
               'conversionEventId', output->'conversionEventId', 'errorClass', output->'errorClass')) AS output
@@ -506,13 +551,15 @@ async function loadJobs(
         AND (data->>'portalId' = ANY($2::text[])
           OR data->>'conversionEventId' = ANY($3::text[])
           OR data->>'leadId' = ANY($4::text[])
-          OR data->>'changeId' = ANY($5::text[]))
+          OR data->>'changeId' = ANY($5::text[])
+          OR data->>'ghlChangeId' = ANY($6::text[]))
       ORDER BY created_on, id`,
     queues,
     input.portalIds,
     input.eventIds,
     input.leadIds,
     input.changeIds,
+    input.ghlChangeIds,
   );
   return {
     available: true,

@@ -19,6 +19,7 @@
     "@repo/capture": "workspace:*",
     "@repo/core": "workspace:*",
     "@repo/corrections": "workspace:*",
+    "@repo/crm-gohighlevel": "workspace:*",
     "@repo/crm-hubspot": "workspace:*",
     "@repo/crm-salesforce": "workspace:*",
     "@repo/db": "workspace:*",

@@ -4,7 +4,7 @@ Both items below are ideas for Sim. The first exists nowhere in this project. A 
 
 ## 1. A webhook trigger for HubSpot
 
-Sim's HubSpot trigger polls. A new contact waits until the next poll before a workflow starts, so a lead can sit for the full polling interval. I did not find the polling cadence in the code I read.
+Sim's HubSpot trigger polls. A new contact waits until the next poll before a workflow starts, so a lead can sit for the full polling interval. Self-hosted deployments poll every minute: the public repository sets `*/1 * * * *` for the HubSpot poll in [`docker/crontab`](https://github.com/simstudioai/sim/blob/1f1651b8/docker/crontab) and in the Helm values, [`helm/sim/values.yaml`](https://github.com/simstudioai/sim/blob/1f1651b8/helm/sim/values.yaml) (`hubspotWebhookPoll`), at commit `1f1651b8`. I did not check the hosted service's cadence.
 
 A webhook trigger would let HubSpot push the event as it happens. Two problems need a design first:
 

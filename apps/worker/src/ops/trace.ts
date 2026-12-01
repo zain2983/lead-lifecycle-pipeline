@@ -10,7 +10,13 @@ import {
   prismaOAuthTokenStore,
 } from "@repo/crm-hubspot";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
-import { destinationRef, googleFromEnv, parsePortalPairs, salesforceFromEnv } from "@repo/delivery";
+import {
+  destinationRef,
+  gohighlevelFromEnv,
+  googleFromEnv,
+  parsePortalPairs,
+  salesforceFromEnv,
+} from "@repo/delivery";
 import { type CrmReader, formatTrace, trace } from "@repo/reconciliation";
 import { drillDir, readDrillManifest } from "./drill-scope.ts";
 import { parseReconcileArgs, reconcileOptions } from "./reconcile.ts";
@@ -98,7 +104,13 @@ function hubspotReader(prisma: PrismaClient): CrmReader {
 
 export async function runTrace(args: ReturnType<typeof parseTraceArgs>): Promise<boolean> {
   loadRootEnvFile();
-  const env = loadEnv(["database", "conversionMapping", "salesforceMapping", "googleDataManager"]);
+  const env = loadEnv([
+    "database",
+    "conversionMapping",
+    "salesforceMapping",
+    "gohighlevelMapping",
+    "googleDataManager",
+  ]);
   const prisma = createPrismaClient(env.DATABASE_URL);
   try {
     const { drill } = args.range;
@@ -113,6 +125,7 @@ export async function runTrace(args: ReturnType<typeof parseTraceArgs>): Promise
     const result = await trace(prisma, {
       ...options,
       salesforce: salesforceFromEnv(env)?.config,
+      gohighlevel: gohighlevelFromEnv(env)?.config,
       sample: args.sample,
       seed: args.seed,
       simulatorSourceIds: simulator,

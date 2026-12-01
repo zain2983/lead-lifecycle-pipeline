@@ -59,6 +59,14 @@ jobs:
           SALESFORCE_SQL_LEAD_STATUSES: ${{ vars.SALESFORCE_SQL_LEAD_STATUSES }}
           SALESFORCE_SHOWED_STAGES: ${{ vars.SALESFORCE_SHOWED_STAGES }}
           SALESFORCE_WON_STAGES: ${{ vars.SALESFORCE_WON_STAGES }}
+          # GoHighLevel, the same way.
+          GHL_LOCATION_IDS: ${{ vars.GHL_LOCATION_IDS }}
+          GHL_SALES_PIPELINE_IDS: ${{ vars.GHL_SALES_PIPELINE_IDS }}
+          GHL_SIM_PIPELINE_IDS: ${{ vars.GHL_SIM_PIPELINE_IDS }}
+          GHL_MQL_STAGE_IDS: ${{ vars.GHL_MQL_STAGE_IDS }}
+          GHL_SQL_STAGE_IDS: ${{ vars.GHL_SQL_STAGE_IDS }}
+          GHL_SHOWED_STAGE_IDS: ${{ vars.GHL_SHOWED_STAGE_IDS }}
+          GHL_WON_STAGE_IDS: ${{ vars.GHL_WON_STAGE_IDS }}
           # Both optional: unset, the check-in and the message are skipped.
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           SENTRY_CRON_URL: ${{ secrets.SENTRY_CRON_URL }}

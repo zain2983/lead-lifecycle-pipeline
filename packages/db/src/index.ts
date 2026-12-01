@@ -10,6 +10,7 @@ export {
   type Approval,
   type AttributionSession,
   type ConversionEvent,
+  type GoHighLevelEvent,
   type Lead,
   Prisma,
   type SalesforceChangeEvent,

@@ -1,8 +1,10 @@
+import { gohighlevelConfig } from "@repo/crm-gohighlevel";
 import { describe, expect, it } from "vitest";
 import {
   aggregate,
   classify,
   type Facts,
+  type GoHighLevelChangeFact,
   isDate,
   isImmature,
   reasonInfo,
@@ -19,8 +21,9 @@ const EMPTY: Facts = {
   changes: [],
   events: [],
   salesforce: [],
+  gohighlevel: [],
   jobs: [],
-  counts: { sessions: 0, leads: 0, changes: 0, salesforce: 0, events: 0 },
+  counts: { sessions: 0, leads: 0, changes: 0, salesforce: 0, gohighlevel: 0, events: 0 },
   jobsAvailable: true,
 };
 
@@ -178,6 +181,85 @@ describe("where a delivery stops", () => {
     const facts = { ...EMPTY, counts: { ...EMPTY.counts, leads: 2 } };
     const result = classify(facts, { timeZone: "UTC", now: NOW });
     expect(unaccountedRecords(facts, result)).toEqual({ leads: 2 });
+  });
+});
+
+describe("a GoHighLevel change with no conversion", () => {
+  const config = gohighlevelConfig({ locationIds: "loc", sqlStageIds: "s-sql" });
+  const change = (over: Partial<GoHighLevelChangeFact> = {}): Facts => ({
+    ...EMPTY,
+    gohighlevel: [
+      {
+        id: 7n,
+        eventType: "OpportunityStageUpdate",
+        pipelineId: "p",
+        pipelineStageId: "s-sql",
+        status: "open",
+        occurredAt: earlier,
+        leadId: null,
+        outcome: null,
+        conversionEventId: null,
+        ...over,
+      },
+    ],
+    counts: { ...EMPTY.counts, gohighlevel: 1 },
+  });
+  const run = (facts: Facts, options: { config?: typeof config } = { config }) =>
+    classify(facts, { timeZone: "UTC", now: NOW, gohighlevel: options.config });
+  const placed = (facts: Facts) => {
+    const [p] = run(facts).placements;
+    return [p?.recordId, p?.bucket, p?.reason];
+  };
+
+  it("puts each recorded outcome in its bucket", () => {
+    for (const [outcome, bucket, reason] of [
+      ["own_change", "excluded_by_policy", "own_change"],
+      ["not_a_sales_pipeline", "excluded_by_policy", "not_a_sales_pipeline"],
+      ["no_stage_change", "excluded_by_policy", "no_rule_for_change"],
+      ["privacy_deleted", "excluded_by_policy", "privacy_deleted"],
+      ["not_linked", "lost_or_pending", "gohighlevel_contact_not_linked"],
+      ["field_missing", "lost_or_pending", "gohighlevel_field_missing"],
+      ["no_site", "lost_or_pending", "no_site"],
+    ] as const) {
+      expect(placed(change({ outcome }))).toEqual(["ghl:7", bucket, reason]);
+      expect(reasonInfo(reason).todo, reason).toBeTruthy();
+    }
+  });
+
+  it("takes the job's word before the row has one, and shows a dead-lettered job", () => {
+    const job = (state: string, output: Record<string, unknown> | null = null) => ({
+      ...change(),
+      jobs: [
+        {
+          queue: "conversion-record",
+          state,
+          deadLetter: false,
+          data: { ghlChangeId: "7" },
+          output,
+        },
+      ],
+    });
+    expect(placed(job("created"))[2]).toBe("recording_pending");
+    expect(placed(job("failed", { errorClass: "auth" }))[2]).toBe("recording_dead_lettered:auth");
+    // A Salesforce job with the same number explains nothing here.
+    const foreign = job("created");
+    foreign.jobs = foreign.jobs.map((j) => ({ ...j, data: { changeId: "7" } as never }));
+    expect(run(foreign).unexplained).toHaveLength(1);
+  });
+
+  it("reports a stage change nothing explains, with or without the settings", () => {
+    expect(run(change()).unexplained).toMatchObject([{ recordId: "ghl:7" }]);
+    expect(run(change(), {}).unexplained[0]?.why).toContain("no GoHighLevel settings");
+    // A change that sets no stage is explained by the settings; one that lacks the field is not.
+    expect(placed(change({ pipelineStageId: "other" }))[2]).toBe("no_rule_for_change");
+    expect(run(change({ pipelineStageId: null })).unexplained).toHaveLength(1);
+  });
+
+  it("is counted against the database's count", () => {
+    const facts = change({ outcome: "own_change" });
+    expect(unaccountedRecords(facts, run(facts))).toEqual({});
+    const short = { ...facts, counts: { ...facts.counts, gohighlevel: 2 } };
+    expect(unaccountedRecords(short, run(short))).toEqual({ stage_events: 1 });
   });
 });
 

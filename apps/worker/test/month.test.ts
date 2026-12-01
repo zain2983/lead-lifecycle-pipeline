@@ -143,7 +143,7 @@ describe("a seeded month", () => {
       where: { id: report.runId as string },
       include: { rows: true },
     });
-    expect(run).toMatchObject({ status: "completed", unexplainedGap: 0, ruleVersion: "recon-3" });
+    expect(run).toMatchObject({ status: "completed", unexplainedGap: 0, ruleVersion: "recon-4" });
     expect(run.rows.length).toBe(report.rows.length);
     expect(run.rows.reduce((n, r) => n + r.count, 0)).toBe(
       report.rows.reduce((n, r) => n + r.count, 0),

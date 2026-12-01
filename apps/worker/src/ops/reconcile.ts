@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient } from "@repo/db";
-import { parsePortalPairs, salesforceFromEnv } from "@repo/delivery";
+import { gohighlevelFromEnv, parsePortalPairs, salesforceFromEnv } from "@repo/delivery";
 import {
   addDays,
   type Delivery,
@@ -132,7 +132,13 @@ export function reconcileOptions(
 
 export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
   loadRootEnvFile();
-  const env = loadEnv(["database", "conversionMapping", "salesforceMapping", "alerts"]);
+  const env = loadEnv([
+    "database",
+    "conversionMapping",
+    "salesforceMapping",
+    "gohighlevelMapping",
+    "alerts",
+  ]);
   const prisma = createPrismaClient(env.DATABASE_URL);
   const monitor = args.alert ? env.SENTRY_CRON_URL : undefined;
   /** One line per outside call, without its URL. */
@@ -144,6 +150,7 @@ export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
     const report = await reconcile(prisma, {
       ...reconcileOptions(args, env),
       salesforce: salesforceFromEnv(env)?.config,
+      gohighlevel: gohighlevelFromEnv(env)?.config,
     });
     const output = args.json
       ? `${JSON.stringify(report, null, 2)}\n`

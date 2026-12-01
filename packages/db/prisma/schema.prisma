@@ -320,7 +320,7 @@ model Lead {
   createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  site              Site?                   @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  site              Site?                    @relation(fields: [siteId], references: [id], onDelete: Restrict)
   crmEvents         CrmEvent[]
   agentRuns         AgentRun[]
   consentRecords    ConsentRecord[]
@@ -328,6 +328,8 @@ model Lead {
   conversionEvents  ConversionEvent[]
   salesforceChanges SalesforceChangeEvent[]
   salesforceLinks   SalesforceRecordLink[]
+  gohighlevelEvents GoHighLevelEvent[]
+  gohighlevelLinks  GoHighLevelContactLink[]
 
   @@unique([hubspotPortalId, hubspotContactId])
   @@unique([hubspotPortalId, syntheticKey])
@@ -610,6 +612,94 @@ model SalesforceReplayCursor {
 
 // --- Attribution, consent and identity (Phase 8) ------------------------------------------------------
 
+/// One verified GoHighLevel webhook delivery (docs/adr/0018-gohighlevel.md). IDs, the stage and the amount
+/// only: no name, email or phone.
+model GoHighLevelEvent {
+  id                BigInt    @id @default(autoincrement())
+  /// `ghl1:` + sha256 hex of [locationId, webhookId].
+  dedupeKey         String    @unique @map("dedupe_key")
+  locationId        String    @map("location_id")
+  webhookId         String    @map("webhook_id")
+  /// One of the five handled types (checked in SQL).
+  eventType         String    @map("event_type")
+  /// The contact's or opportunity's ID, by the event type.
+  objectId          String    @map("object_id")
+  contactId         String?   @map("contact_id")
+  pipelineId        String?   @map("pipeline_id")
+  pipelineStageId   String?   @map("pipeline_stage_id")
+  status            String?
+  monetaryValue     Float?    @map("monetary_value")
+  /// The signed body's `timestamp`. Order by this, never by id.
+  occurredAt        DateTime  @map("occurred_at") @db.Timestamptz(3)
+  receivedAt        DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  leadId            String?   @map("lead_id") @db.Uuid
+  /// What the worker last made of it: `converted`, or why not. Null until a worker has looked.
+  outcome           String?
+  /// The stage mapping version behind `outcome`.
+  mappingVersion    String?   @map("mapping_version")
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz(3)
+  conversionEventId String?   @map("conversion_event_id") @db.Uuid
+
+  lead            Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  conversionEvent ConversionEvent? @relation(fields: [conversionEventId], references: [id], onDelete: Restrict)
+
+  @@index([locationId, contactId])
+  @@index([occurredAt])
+  @@index([leadId])
+  @@index([conversionEventId])
+  @@map("gohighlevel_event")
+}
+
+/// A GoHighLevel contact and the one lead of ours it is. Never moved.
+model GoHighLevelContactLink {
+  locationId String   @map("location_id")
+  contactId  String   @map("contact_id")
+  leadId     String   @map("lead_id") @db.Uuid
+  /// Ours, checked in SQL: email, contact_read, manual.
+  matchedBy  String   @map("matched_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@id([locationId, contactId])
+  @@index([leadId])
+  @@map("gohighlevel_contact_link")
+}
+
+/// A stage or status this project wrote to an opportunity, registered before the call, so that the webhook
+/// it causes isn't counted. Nothing writes to GoHighLevel yet.
+model GoHighLevelOwnWrite {
+  id            BigInt   @id @default(autoincrement())
+  locationId    String   @map("location_id")
+  opportunityId String   @map("opportunity_id")
+  /// `stage` or `status` (checked in SQL).
+  field         String
+  value         String
+  writtenAt     DateTime @map("written_at") @db.Timestamptz(3)
+
+  @@index([locationId, opportunityId, writtenAt])
+  @@map("gohighlevel_own_write")
+}
+
+/// A sub-account's OAuth install: the refresh token encrypted, never the access token.
+model GoHighLevelOAuthToken {
+  locationId             String    @id @map("location_id")
+  companyId              String?   @map("company_id")
+  refreshTokenCiphertext Bytes     @map("refresh_token_ciphertext")
+  refreshTokenIv         Bytes     @map("refresh_token_iv")
+  refreshTokenAuthTag    Bytes     @map("refresh_token_auth_tag")
+  scopes                 String[]
+  accessTokenExpiresAt   DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  lastRefreshedAt        DateTime? @map("last_refreshed_at") @db.Timestamptz(3)
+  /// The last failed refresh, never a token: `{kind, status?, message}`. Cleared by the next success.
+  lastRefreshError       Json?     @map("last_refresh_error")
+  lastRefreshErrorAt     DateTime? @map("last_refresh_error_at") @db.Timestamptz(3)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("gohighlevel_oauth_token")
+}
+
 /// One first-party session on a demo site. The collector only fills gaps: a value that is already set is
 /// never overwritten, and a session never overwrites a value the form supplied. A purged lead's session has
 /// its identifying columns cleared by a database trigger.
@@ -733,6 +823,7 @@ model ConversionEvent {
   deliveryChecks    DeliveryCheck[]
   correctionItems   CorrectionItem[]
   salesforceChanges SalesforceChangeEvent[]
+  gohighlevelEvents GoHighLevelEvent[]
 
   @@unique([leadId, action, occurrenceKey])
   @@index([crmEventId])

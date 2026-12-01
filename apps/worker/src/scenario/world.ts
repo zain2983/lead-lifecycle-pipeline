@@ -85,6 +85,8 @@ export interface WorldOptions {
    * simulated traffic is Google's and Meta's only and the other two aren't configured.
    */
   moreDestinations?: boolean;
+  /** Set up GoHighLevel as a second source. The world itself sends it nothing: a test delivers the webhooks. */
+  gohighlevel?: DeliveryDeps["gohighlevel"];
 }
 
 type Channel = "google" | "meta" | "microsoft" | "tiktok" | "none";
@@ -260,6 +262,7 @@ export async function startWorld(options: WorldOptions) {
           },
         }
       : {}),
+    gohighlevel: options.gohighlevel,
     // pg-boss only knows the real clock, so a follow-up is stored as a job that isn't due for a day, and
     // released when the simulated clock reaches its time. The database shows it waiting all along.
     schedule: async (followUp) => {

@@ -5,7 +5,7 @@ import type { ErrorClass } from "@repo/core";
  * "immature" flag, and every gap reason in plain English with what to do about it. A change to a counting
  * rule is a new version.
  */
-export const RECONCILIATION_RULE_VERSION = "recon-3";
+export const RECONCILIATION_RULE_VERSION = "recon-4";
 
 export const HOPS = [
   "sessions",
@@ -101,7 +101,19 @@ export const REASONS: Record<string, ReasonInfo> = {
     "'Qualified' was written through the API without a recorded approval.",
     "Check who writes triage_disposition.",
   ),
-  own_change: info("This project's own write to Salesforce: it never counts.", NOTHING),
+  own_change: info("This project's own write to the CRM: it never counts.", NOTHING),
+  not_a_sales_pipeline: info(
+    "The GoHighLevel pipeline isn't one declared as changed only by sales people (or the simulator).",
+    "If salespeople work this pipeline, and nothing else moves its opportunities, list it.",
+  ),
+  gohighlevel_contact_not_linked: info(
+    "The GoHighLevel contact is linked to no lead of ours, so the stage can't be attributed.",
+    "Check that the contact's email matches the lead's; the change is queued again when a link appears.",
+  ),
+  gohighlevel_field_missing: info(
+    "The GoHighLevel webhook didn't say what changed, or whose opportunity it was.",
+    "Compare the opportunity in GoHighLevel with what was recorded.",
+  ),
   not_a_sales_user: info(
     "The Salesforce stage was changed by someone who isn't a listed sales user, or by software.",
     "If a salesperson's changes show here, check the sales user list and their change origin.",

@@ -1,15 +1,4 @@
-import {
-  CURRENCY,
-  conversionEventId,
-  conversionValue,
-  errorText,
-  ROUTING_RULE_VERSION,
-} from "@repo/core";
-import {
-  type ConversionContact,
-  getConversionContact,
-  HubSpotNotInstalledError,
-} from "@repo/crm-hubspot";
+import { errorText } from "@repo/core";
 import {
   mapSalesforceChange,
   parseRecord,
@@ -17,13 +6,12 @@ import {
   SALESFORCE_MAPPING_VERSION,
   type SalesforceChange,
 } from "@repo/crm-salesforce";
-import type { Lead, SalesforceChangeEvent } from "@repo/db";
+import type { SalesforceChangeEvent } from "@repo/db";
 import { PermanentJobError } from "@repo/queue";
-import { storeCrmClicks } from "./crm-clicks.ts";
+import { createCrmConversion } from "./crm-conversion.ts";
 import { RetryableDeliveryError } from "./deliver.ts";
 import type { DeliveryDeps, SalesforceDelivery } from "./deps.ts";
-import { decisionsAtRecording, type RecordOutcome, siteOf, storeIdentifiers } from "./events.ts";
-import { leadFacts, reportedClickAt } from "./facts.ts";
+import { type RecordOutcome, siteOf } from "./events.ts";
 import type { SalesforceChangeJobData } from "./jobs.ts";
 
 /**
@@ -75,56 +63,21 @@ export async function recordSalesforceConversion(
   if (mapping.type === "none") return skip(mapping.reason);
 
   const { action, tier, repeatable, recordedBy } = mapping;
-  const occurrenceKey = repeatable ? row.recordId : "";
-  const where = { leadId_action_occurrenceKey: { leadId: lead.id, action, occurrenceKey } };
-  let event = await prisma.conversionEvent.findUnique({ where });
-  let created = false;
-  if (!event) {
-    await storeIdentifiers(prisma, lead);
-    const contact = await hubSpotContact(deps, lead);
-    const facts = await leadFacts(prisma, lead, contact, now);
-    // Only a won deal on a site that isn't sensitive takes its value from the record.
-    const wantsAmount =
-      (action === "closed_won" || action === "admit") &&
-      !site.sensitive &&
-      site.vertical !== "rehab";
-    const value = conversionValue({
-      vertical: site.vertical,
-      sensitive: site.sensitive,
+  const { event, created } = await createCrmConversion(
+    deps,
+    {
+      lead,
+      site,
       action,
-      dealAmount: wantsAmount ? await amountOf(salesforce, row) : null,
-    });
-    const { count } = await prisma.conversionEvent.createMany({
-      data: [
-        {
-          leadId: lead.id,
-          eventId: conversionEventId({
-            leadId: lead.id,
-            action,
-            occurrenceKey: occurrenceKey || undefined,
-          }),
-          action,
-          occurrenceKey,
-          tier,
-          recordedBy,
-          // When it was committed in Salesforce, never when we heard of it.
-          eventTime: row.commitTimestamp,
-          clickAt: reportedClickAt(facts),
-          value,
-          currency: value === null ? null : CURRENCY,
-          routingDecision: JSON.parse(
-            JSON.stringify(decisionsAtRecording(site, action, row.commitTimestamp, facts, now)),
-          ),
-          ruleVersion: ROUTING_RULE_VERSION,
-        },
-      ],
-      skipDuplicates: true,
-    });
-    created = count === 1;
-    event = await prisma.conversionEvent.findUniqueOrThrow({ where });
-    await storeCrmClicks(prisma, event.id, contact, now);
-    event = await prisma.conversionEvent.findUniqueOrThrow({ where });
-  }
+      tier,
+      recordedBy,
+      occurrenceKey: repeatable ? row.recordId : "",
+      // When it was committed in Salesforce, never when we heard of it.
+      eventTime: row.commitTimestamp,
+      amount: () => amountOf(salesforce, row),
+    },
+    now,
+  );
   await prisma.salesforceChangeEvent.update({
     where: { id: row.id },
     data: {
@@ -157,16 +110,5 @@ async function amountOf(
     return record === null ? null : (parseRecord("Opportunity", record).fields.Amount ?? null);
   } catch (error) {
     throw new RetryableDeliveryError(`salesforce read: ${errorText(error)}`, "transient");
-  }
-}
-
-/** A lead that is also a HubSpot contact keeps that record's click IDs, as at delivery. */
-async function hubSpotContact(deps: DeliveryDeps, lead: Lead): Promise<ConversionContact | null> {
-  if (!lead.hubspotPortalId || !lead.hubspotContactId) return null;
-  try {
-    return await getConversionContact(deps.clientFor(lead.hubspotPortalId), lead.hubspotContactId);
-  } catch (error) {
-    if (error instanceof HubSpotNotInstalledError) return null;
-    throw error;
   }
 }
