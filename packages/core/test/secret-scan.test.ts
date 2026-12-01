@@ -22,6 +22,14 @@ describe("findSecrets", () => {
     expect(findSecrets(`first\nvalue = "${secret}"`)).toEqual([{ line: 2, rule }]);
   });
 
+  it("flags a local home path but not a CI runner's", () => {
+    const local = ["/", "Users/someone/projects/repo/evals:"].join("");
+    expect(findSecrets(`x\n${local}\n`).map((f) => f.rule)).toContain("local home path");
+    expect(findSecrets("/home/runner/work/repo/repo/apps\n").map((f) => f.rule)).not.toContain(
+      "local home path",
+    );
+  });
+
   it("skips a line marked as a fixture, and only that line", () => {
     const secret = postgres("hunter2", "pooler.supabase.com");
     expect(findSecrets(`"${secret}" // secrets-check: fake\n"${secret}"`)).toEqual([

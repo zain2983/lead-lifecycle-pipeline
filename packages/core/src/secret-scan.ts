@@ -10,6 +10,9 @@ const RULES: readonly { name: string; pattern: RegExp }[] = [
   { name: "Meta access token", pattern: /\bEAA[A-Za-z0-9]{60,}/ },
   { name: "Sim API key", pattern: /\bsk-sim-[\w-]{20,}/ },
   { name: "private key", pattern: /-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY( BLOCK)?-----/ },
+  // Tool output pasted into evidence can carry the author's machine paths (folder names say more than they should).
+  // A CI runner's home is not personal, so it is allowed.
+  { name: "local home path", pattern: /(?:\/Users|\/home)\/(?!runner\/)[A-Za-z0-9._-]+\// },
 ];
 
 const POSTGRES_URL = /\bpostgres(?:ql)?:\/\/[^\s:/@"'`]*:([^\s"'`/]+)@([^\s/:?"'`,)]+)/gi;
