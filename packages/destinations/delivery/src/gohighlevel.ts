@@ -135,12 +135,11 @@ async function linkFor(deps: DeliveryDeps, row: GoHighLevelEvent, contactId: str
   if (known || !reader) return known;
   const email = (await reading(() => reader.contact(locationId, contactId)))?.email;
   if (!email) return null;
-  const outcome = await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx) => {
     await lockGoHighLevelContact(tx, locationId, contactId);
-    return linkContactByEmail(tx, { locationId, contactId, email, matchedBy: "contact_read" });
-  }, deps.transaction);
-  if (outcome === "linked") {
-    const waiting = await prisma.goHighLevelEvent.findMany({
+    const link = { locationId, contactId, email, matchedBy: "contact_read" } as const;
+    if ((await linkContactByEmail(tx, link)) !== "linked") return;
+    const waiting = await tx.goHighLevelEvent.findMany({
       where: {
         locationId,
         contactId,
@@ -151,6 +150,8 @@ async function linkFor(deps: DeliveryDeps, row: GoHighLevelEvent, contactId: str
       },
       orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
     });
+    // Queued before the commit: if queueing fails the link isn't made, and the retry does both. A job
+    // that runs early finds no link and waits for this lock to make its own.
     for (const change of waiting) {
       await deps.schedule({
         queue: CONVERSION_RECORD_QUEUE,
@@ -160,7 +161,7 @@ async function linkFor(deps: DeliveryDeps, row: GoHighLevelEvent, contactId: str
         startAfter: now,
       });
     }
-  }
+  }, deps.transaction);
   return prisma.goHighLevelContactLink.findUnique({ where });
 }
 

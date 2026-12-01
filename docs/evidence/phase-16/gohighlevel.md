@@ -58,6 +58,7 @@ TEST_REPORT_FILE=<file> TEST_TRACE_FILE=<file> pnpm --filter @repo/worker exec v
  ✓ test/gohighlevel.test.ts > an opportunity's change > records nothing for a deleted person
  ✓ test/gohighlevel.test.ts > linking and reading back > waits for a link, and records the change when a contact event makes it
  ✓ test/gohighlevel.test.ts > linking and reading back > reads the contact to link it, and queues the changes that were waiting
+ ✓ test/gohighlevel.test.ts > linking and reading back > makes no link when the waiting changes can't be queued, so the retry does both
  ✓ test/gohighlevel.test.ts > linking and reading back > reads the opportunity for a missing contact and amount
  ✓ test/gohighlevel.test.ts > linking and reading back > records no value rather than inventing one
  ✓ test/gohighlevel.test.ts > linking and reading back > never takes a missing stage from a read
@@ -70,7 +71,7 @@ TEST_REPORT_FILE=<file> TEST_TRACE_FILE=<file> pnpm --filter @repo/worker exec v
  ✓ test/month-gohighlevel.test.ts > a seeded month with GoHighLevel changes > traces HighLevel records through the seven checks
  ✓ test/month-gohighlevel.test.ts > a seeded month with GoHighLevel changes > reports a HighLevel change whose job vanished
  Test Files  2 passed (2)
-      Tests  20 passed (20)
+      Tests  21 passed (21)
 ```
 
 ## Package (`@repo/crm-gohighlevel`)

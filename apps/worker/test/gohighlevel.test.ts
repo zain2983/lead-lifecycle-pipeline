@@ -460,6 +460,31 @@ describe("linking and reading back", () => {
     expect((await world.events(lead.id)).map((e) => e.action)).toEqual(["sql_accepted", "showed"]);
   });
 
+  it("makes no link when the waiting changes can't be queued, so the retry does both", async () => {
+    const lead = await world.ourLead();
+    const o = stranger();
+    await world.deliverWebhook(world.stage(o, "stage-sql", { at: at("10:00:00") }));
+    await world.work();
+    world.reader.contacts.set(o.contactId, { email: lead.email });
+    await world.deliverWebhook(world.stage(o, "stage-showed"));
+    const down = async () => {
+      throw new Error("queue unavailable");
+    };
+    const rows = await world.rows(o.opportunity);
+    const job = {
+      id: "j",
+      data: { kind: "gohighlevel_change", ghlChangeId: `${rows.at(-1)?.id}` },
+    } as unknown as Job<unknown>;
+    await expect(createRecordHandler({ ...world.deps, schedule: down })(job)).rejects.toThrow(
+      "queue unavailable",
+    );
+    expect(await prisma.goHighLevelContactLink.count({ where: { contactId: o.contactId } })).toBe(
+      0,
+    );
+    await createRecordHandler(world.deps)(job);
+    expect(world.followUps.filter((f) => f.queue === CONVERSION_RECORD_QUEUE)).toHaveLength(1);
+  });
+
   it("reads the opportunity for a missing contact and amount", async () => {
     const lead = await world.known();
     world.reader.opportunities.set(lead.opportunity, {
