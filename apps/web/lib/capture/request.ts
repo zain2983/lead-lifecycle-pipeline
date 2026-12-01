@@ -6,6 +6,7 @@ import {
   UUID_PATTERN,
 } from "@repo/capture";
 import { z } from "zod";
+import { boundedBody } from "../bounded-body.ts";
 
 /** What `/api/collect` and `/api/lead` share: bounded JSON, and the fields `@repo/capture` sends. */
 
@@ -18,10 +19,10 @@ export async function readJson(
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return { ok: false, status: 415, error: "content_type_must_be_json" };
   }
-  const text = await request.text();
-  if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
-    return { ok: false, status: 413, error: "body_too_large" };
-  }
+  // Counted as the bytes arrive, whatever Content-Length claims.
+  const bytes = await boundedBody(request, MAX_BODY_BYTES);
+  if (!bytes) return { ok: false, status: 413, error: "body_too_large" };
+  const text = bytes.toString("utf8");
   try {
     return { ok: true, body: JSON.parse(text) };
   } catch {

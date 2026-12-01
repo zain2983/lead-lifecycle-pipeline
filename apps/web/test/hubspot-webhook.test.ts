@@ -54,6 +54,40 @@ function delivery({
 
 afterEach(() => vi.restoreAllMocks());
 
+describe("the limit on refused deliveries", () => {
+  it("answers the limiter's 429 before reading the body, and gives the count back only for a good signature", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const forgive = vi.fn(async () => {});
+    const spent = new Response(null, { status: 429 });
+    const blocked = await handleHubSpotWebhook(
+      delivery({ body: fixture("contact-creation.json") }),
+      {
+        ...config,
+        limit: async () => spent,
+        forgive,
+      },
+    );
+    expect(blocked.status).toBe(429);
+    expect(forgive).not.toHaveBeenCalled();
+
+    const forged = await handleHubSpotWebhook(
+      delivery({ body: fixture("contact-creation.json"), tamper: (b) => `${b} ` }),
+      { ...config, limit: async () => null, forgive },
+    );
+    expect(forged.status).toBe(401);
+    expect(forgive).not.toHaveBeenCalled();
+
+    const good = await handleHubSpotWebhook(delivery({ body: fixture("contact-creation.json") }), {
+      ...config,
+      limit: async () => null,
+      forgive,
+    });
+    expect(good.status).toBe(200);
+    expect(forgive).toHaveBeenCalledOnce();
+  });
+});
+
 describe("POST /api/webhooks/hubspot", () => {
   it("accepts a signed contact creation and answers with the event count", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});

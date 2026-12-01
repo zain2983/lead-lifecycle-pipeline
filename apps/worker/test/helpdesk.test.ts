@@ -463,3 +463,13 @@ describe("ticket approvals through the shared store, console decision and worker
     expect(calls.resume).toHaveLength(1);
   });
 });
+
+describe("logPath", () => {
+  it("keeps the route, drops the query and the ID", async () => {
+    const { logPath } = await import("../src/helpdesk/helpdesk.ts");
+    expect(logPath("/tickets/TCK-4821/notes?email=jane%40example.com&q=a")).toBe(
+      "/tickets/:id/notes",
+    );
+    expect(logPath(undefined)).toBe("/");
+  });
+});

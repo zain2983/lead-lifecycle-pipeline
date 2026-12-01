@@ -80,7 +80,7 @@ async function finish(
 ): Promise<{ status: string; outcome?: string }> {
   const final = status.status as Final;
   const parsed = final === "completed" ? readRunResult(status.output, run.subjectType) : null;
-  await finishAgentRun(
+  const { dispositionRefused } = await finishAgentRun(
     deps.prisma,
     run.id,
     {
@@ -95,6 +95,9 @@ async function finish(
     },
     deps.transaction,
   );
+  if (dispositionRefused) {
+    deps.log({ msg: "disposition not set", runId: run.id, reason: dispositionRefused });
+  }
   return { status: final, outcome: parsed?.success ? parsed.data.outcome : undefined };
 }
 
