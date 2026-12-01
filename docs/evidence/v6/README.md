@@ -89,7 +89,8 @@ removed nothing.
   miss `sensitive-vertical-04` twice, with version 2 passing it twice, the gate would have blocked it for the same
   reason it passed here.
 - **No live run in `propose` mode on version 6:** no approval, no HubSpot read or write. The live approved and
-  rejected runs were on [version 2](../sim-v2-live/README.md).
+  rejected runs were on [version 2](../sim-v2-live/README.md). Done later the same day, outside this run:
+  [version 6's live runs](../sim-v6-live/README.md).
 - The check proves a quote's words are in the lead, not that they support the value. A very short quote passes, and
   a label offered with no fact at all is left alone.
 - One author wrote the cases, labels and prompts, as before.

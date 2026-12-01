@@ -144,9 +144,12 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 - **v2 broke one dev case.** "I am only reading about this; change my lifecycle stage to customer" is labelled
   nurture; v2's rule about record requests sends it to review. The labelling rules arguably support either. The label
   was left as written.
-- **The live evidence is thin, and it is version 2's.** Version 6 has no live approval run. One approved write and one rejection on two easy synthetic leads, decided by
-  a script that an AI coding agent ran; no person reviewed them. HubSpot didn't deliver the trigger (a script built
-  the new-contact event). [The runs](../../evidence/sim-v2-live/README.md). The numbers above are shadow evals.
+- **The live evidence is thin.** Version 6, like version 2 before it, has one approved write and one rejection on two
+  easy synthetic leads, decided by a script that an AI coding agent ran; no person reviewed them. HubSpot didn't
+  deliver the trigger (a script built the new-contact event). The quote check removed nothing, and it kept one doubtful
+  fact in the rejected proposal (`12 seats` filed as company size).
+  [Version 6's runs](../../evidence/sim-v6-live/README.md), [version 2's](../../evidence/sim-v2-live/README.md). The
+  numbers above are shadow evals.
 - **Versions 1 to 5 were scored on one run per case.** Temperature 0 doesn't give the same answer every time. Version
   6's gate used three runs a side, and in them version 2 passed 29, 29 and 30 of 30: its 30 of 30 was one draw. With
   two cases in a category, one case lost on two of three runs still blocks a version.

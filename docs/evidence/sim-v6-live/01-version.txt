@@ -1,0 +1,6 @@
+== sim workflows versions list <workflowId> (the version 6 entry, copied from the output; 5, 4, 3, 2 and 1 are inactive)
+{ "id": "5ba531aa-910d-4a46-8b37-6c6e0b61d278", "version": 6, "isActive": true,
+  "createdAt": "2026-12-01T13:39:38.803Z", "deployedBy": "Builder" }
+
+== tsx drift.ts (deployed version 6 against sim/lead-triage; output as printed)
+{"at":"2026-12-01T14:26:48.254Z","workflowId":"8aa52681-eaa3-425a-bbe0-eca63d222e84","version":6,"isActive":true,"model":"gemini-3.5-flash-lite","localSourceHash":"a23ae70988d36557bb2b9281d628c207415227e922b6e13f16b3636f120e0bf3","drift":[]}
