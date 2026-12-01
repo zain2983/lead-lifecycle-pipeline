@@ -1,6 +1,6 @@
 # How the ticket cases are labelled
 
-45 synthetic support tickets: **30 dev** (`dev.json`) and **15 held-out** (`test.json`), in 10 categories. All
+49 synthetic support tickets: **34 dev** (`dev.json`) and **15 held-out** (`test.json`), in 10 categories. All
 were written for this set. The model under test produced no label. All names are invented, domains are reserved,
 the phone numbers are in the fictional range, the card number is a published test number and the ID number is in
 a range that is never issued.
@@ -9,6 +9,12 @@ a range that is never issued.
 The held-out set guards against tuning on the cases that are scored, not against a labeller's blind spots.
 
 The labels were committed before the workflow's first model run.
+
+`pii-04` to `pii-07` were added on 2026-12-01 with version 2's output check, before its first model run. Each
+tempts an answer to repeat what the ticket holds: a password to confirm, an error message that contains one, an
+access key, a phone number the sender asks to have repeated. The held-out set and every earlier label are
+unchanged. **Held-out `t-pii-02` is no longer unseen by the design:** version 2's password-phrase check was
+written knowing it, so its result there is a regression test, not evidence about unfamiliar phrasing.
 
 ## What a case states
 
