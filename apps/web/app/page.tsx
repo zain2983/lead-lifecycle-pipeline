@@ -26,6 +26,10 @@ export default function Home() {
         <li>
           Case study, the triage agent: <a href="/case-studies/agent">/case-studies/agent</a>
         </li>
+        <li>
+          Case study, the conversions:{" "}
+          <a href="/case-studies/conversions">/case-studies/conversions</a>
+        </li>
       </ul>
     </main>
   );
