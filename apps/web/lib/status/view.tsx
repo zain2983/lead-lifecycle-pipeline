@@ -1,0 +1,142 @@
+import type { Status } from "./load.ts";
+
+const minute = (value: Date) => `${value.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
+function Reconciliation({ run }: { run: Status["reconciliation"] }) {
+  if (!run) return <p>No run is stored yet.</p>;
+  return (
+    <>
+      <p data-gap={run.unexplainedGap ?? "unknown"}>
+        <strong>Unexplained gap: {run.unexplainedGap ?? "unknown"}</strong>. Latest run:{" "}
+        {run.status}, click dates {run.clickDateFrom} to {run.clickDateTo} ({run.timeZone}),
+        counting rules {run.ruleVersion},{" "}
+        {run.completedAt
+          ? `finished ${minute(run.completedAt)}`
+          : `started ${minute(run.startedAt)}`}
+        .
+      </p>
+      {run.released.length > 0 && (
+        <div className="scroll">
+          <table>
+            <caption>Conversions: released for sending?</caption>
+            <thead>
+              <tr>
+                <th>Platform</th>
+                <th>Released</th>
+                <th>Withheld by a rule</th>
+                <th>Lost or pending</th>
+              </tr>
+            </thead>
+            <tbody>
+              {run.released.map((row) => (
+                <tr key={row.destination}>
+                  <th scope="row">{row.destination}</th>
+                  <td>{row.passed}</td>
+                  <td>{row.excluded}</td>
+                  <td>{row.lost}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function StatusView({ status }: { status: Status | null }) {
+  return (
+    <main className="case">
+      <p>
+        <a href="/">Overview</a>
+      </p>
+      <h1>Pipeline status</h1>
+      <p>
+        Counts only: no lead text, names, contact details or record IDs. All data is synthetic: test
+        level, synthetic clicks, no ad spend, a simulated customer.
+      </p>
+      {status === null ? (
+        <p role="alert">The database could not be read, so the state of the pipeline is unknown.</p>
+      ) : (
+        <>
+          {status.simulated && (
+            <p role="note">
+              This database holds simulated traffic. Platform answers for it came from in-process
+              fakes, not from Google or Meta.
+            </p>
+          )}
+          <p>
+            Read {minute(status.generatedAt)}; refreshed at most every 30 seconds. “Today” is{" "}
+            {status.today} (UTC); “7 days” is {status.weekFrom} to today.
+          </p>
+
+          <h2>Last reconciliation</h2>
+          <Reconciliation run={status.reconciliation} />
+
+          <h2>Counts by stage and outcome</h2>
+          {status.stages.map((stage) => (
+            <div className="scroll" key={stage.stage}>
+              <table data-stage={stage.stage}>
+                <caption>
+                  {stage.stage} <small>(by the time {stage.dated})</small>
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Outcome</th>
+                    <th>Today</th>
+                    <th>7 days</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stage.outcomes.length === 0 ? (
+                    <tr>
+                      <th scope="row">none recorded</th>
+                      <td>0</td>
+                      <td>0</td>
+                    </tr>
+                  ) : (
+                    stage.outcomes.map((row) => (
+                      <tr key={row.outcome} data-outcome={row.outcome}>
+                        <th scope="row">{row.outcome}</th>
+                        <td>{row.today}</td>
+                        <td>{row.week}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ))}
+
+          <h2>Queue depth now</h2>
+          {status.queues === null ? (
+            <p role="alert">The queue tables could not be read: depth unknown.</p>
+          ) : (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Queue</th>
+                    <th>Waiting</th>
+                    <th>Running</th>
+                    <th>Dead-lettered</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {status.queues.map((queue) => (
+                    <tr key={queue.queue}>
+                      <th scope="row">{queue.queue}</th>
+                      <td>{queue.waiting}</td>
+                      <td>{queue.active}</td>
+                      <td>{queue.deadLettered}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
