@@ -30,7 +30,8 @@ const client = (over: Partial<Parameters<typeof createMicrosoftAdsClient>[0]> = 
     ...account,
     tokens: tokens(),
     baseUrl: fake.url,
-    timeoutMs: 250,
+    // Long enough for a slow CI runner; only the hang test shortens it.
+    timeoutMs: 10_000,
     ...over,
   });
 
@@ -79,7 +80,7 @@ describe("the client against the fake", () => {
 
   it("calls a timeout unknown", async () => {
     fake.failNext("hang");
-    expect(await client().apply(request())).toMatchObject({
+    expect(await client({ timeoutMs: 250 }).apply(request())).toMatchObject({
       status: "unknown",
       errorClass: "transient",
       httpStatus: null,
