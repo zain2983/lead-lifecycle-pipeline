@@ -51,7 +51,15 @@ function conversion(over: {
     ruleVersion: "routing-4",
     deliveryStatuses: [
       ...(over.status
-        ? [{ destination: "meta", reason: null, ruleVersion: null, updatedAt: earlier, ...over.status }]
+        ? [
+            {
+              destination: "meta",
+              reason: null,
+              ruleVersion: null,
+              updatedAt: earlier,
+              ...over.status,
+            },
+          ]
         : []),
       ...["google", "microsoft", "tiktok"].map((destination) => ({
         destination,
