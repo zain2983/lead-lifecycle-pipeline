@@ -118,6 +118,7 @@ async function startWorld() {
         domain: `${key}.example.com`,
         vertical,
         sensitive: vertical === "rehab",
+        routingConfig: vertical === "rehab" ? { sensitiveGoogleOffline: "click_id_only" } : {},
         timeZone: "UTC",
       },
     });

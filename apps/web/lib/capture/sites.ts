@@ -1,5 +1,5 @@
 import type { PrismaClient, Site } from "@repo/db";
-import { SITES } from "@repo/synthetic";
+import { SITES, siteRoutingConfig } from "@repo/synthetic";
 
 /** The sites that have pages: the keys `/api/collect` and `/api/lead` accept. */
 export const DEMO_SITE_KEYS = SITES.filter((site) => site.demoSite).map((site) => site.key);
@@ -13,7 +13,9 @@ export async function ensureDemoSite(prisma: PrismaClient, siteKey: string): Pro
   const { key, name, domain, vertical, timeZone, sensitive } = catalogue;
   // ON CONFLICT DO NOTHING, then read: two first requests may arrive together.
   await prisma.site.createMany({
-    data: [{ key, name, domain, vertical, timeZone, sensitive }],
+    data: [
+      { key, name, domain, vertical, timeZone, sensitive, routingConfig: siteRoutingConfig(key) },
+    ],
     skipDuplicates: true,
   });
   return prisma.site.findUniqueOrThrow({ where: { key } });

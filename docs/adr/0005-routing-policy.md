@@ -2,7 +2,7 @@
 
 - **Status:** accepted for building Phase 10, with one rule **provisional until Spike D** (consent, R3).
   Built in Phase 10 (`routing-1` in `@repo/core`); nothing has been sent to a platform
-- **Date:** 2026-11-29. Platform pages read the same day. Amended 2026-12-01 (R10)
+- **Date:** 2026-11-29. Platform pages read the same day. Amended 2026-12-01 (R6, R10)
 - **Rule version:** `routing-2`. Any change to a rule below is a new version, and every decision stores the version
   that made it
 
@@ -125,6 +125,13 @@ event.
   click-ID-only offline import. **A real health advertiser would need that answered first.** Here the data is
   synthetic and the account empty.
 - Health words never appear in a payload, an event name, a URL we send, or a ledger row.
+- **Google is a per-site switch (`routing-2`).** `site.routing_config.sensitiveGoogleOffline` is `click_id_only`
+  (the Google column above) or `off`. **Anything else, unset included, is `off`**, so a new sensitive site sends
+  Google nothing (`sensitive_google_offline_off`) until someone turns it on. The synthetic rehab site is
+  `click_id_only` (set by the catalogue, and by a migration for a row that already existed). Before a real health
+  advertiser turns it on, they confirm that Google's customer data policy covers click-ID-only offline imports
+  ([launch readiness](../qa/launch-readiness.md)). The reason is the unverified point above: the cautious
+  default is to send nothing. Meta and non-sensitive sites ignore the switch.
 
 ### R7. CRM-stage events on Meta
 
@@ -191,7 +198,7 @@ The first rule that withholds gives the reason, so each withheld event has exact
 
 1. destination configured for the site (`destination_not_configured`);
 2. own click ID (R1, R2, R5: `no_click_id`, `no_own_click_id`);
-3. sensitive mode (R6: `sensitive_website_event`);
+3. sensitive mode (R6: `sensitive_website_event`, `sensitive_google_offline_off`);
 4. repeat (R10: `repeat_submission`);
 5. consent (R3: `consent_denied`, `consent_unspecified`);
 6. GPC (R4: `gpc_no_location`);

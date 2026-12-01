@@ -95,6 +95,23 @@ describe("routeToDestination (ADR 0005, routing-2)", () => {
     }
   });
 
+  it("sends Google a sensitive site's click only where the site switched it on (R6)", () => {
+    for (const routingConfig of [
+      undefined,
+      {},
+      { sensitiveGoogleOffline: "off" },
+      { sensitiveGoogleOffline: true },
+    ]) {
+      const site = { sensitive: true, routingConfig };
+      expect(reason("google", { site })).toBe("sensitive_google_offline_off");
+      expect(reason("meta", { site })).toBe("send");
+      expect(reason("google", { site, clickIds: {} })).toBe("no_click_id");
+    }
+    const on = { sensitive: true, routingConfig: { sensitiveGoogleOffline: "click_id_only" } };
+    expect(reason("google", { site: on })).toBe("send");
+    expect(reason("google", { site: { sensitive: false, routingConfig: {} } })).toBe("send");
+  });
+
   it("never sends a sensitive website event to Meta, nor an LDU event from a sensitive site (R6)", () => {
     expect(reason("meta", { site: { sensitive: true }, websiteEvent: true })).toBe(
       "sensitive_website_event",

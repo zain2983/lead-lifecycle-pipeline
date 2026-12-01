@@ -22,7 +22,13 @@ import {
 import type { ConversionEvent, PrismaClient, Site } from "@repo/db";
 import { identifiersFor } from "@repo/identity";
 import type { ConversionCrmJobData } from "@repo/queue";
-import { demoLeads, evalFixtures, type SyntheticLead, siteByKey } from "@repo/synthetic";
+import {
+  demoLeads,
+  evalFixtures,
+  type SyntheticLead,
+  siteByKey,
+  siteRoutingConfig,
+} from "@repo/synthetic";
 import type { DeliveryDeps } from "./deps.ts";
 import { type LeadFacts, leadFacts, siteSendsTo } from "./facts.ts";
 
@@ -58,7 +64,9 @@ export async function siteOf(
   const { key, name, domain, vertical, timeZone, sensitive } = siteByKey(record.siteKey);
   // ON CONFLICT DO NOTHING, then read: both queues may do this at once.
   await prisma.site.createMany({
-    data: [{ key, name, domain, vertical, timeZone, sensitive }],
+    data: [
+      { key, name, domain, vertical, timeZone, sensitive, routingConfig: siteRoutingConfig(key) },
+    ],
     skipDuplicates: true,
   });
   const site = await prisma.site.findUniqueOrThrow({ where: { key } });

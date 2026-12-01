@@ -132,6 +132,10 @@ export const REASONS: Record<string, ReasonInfo> = {
     "A sensitive site sends no website event to this platform.",
     NOTHING,
   ),
+  sensitive_google_offline_off: info(
+    "A sensitive site sends Google nothing unless its click-ID-only offline imports are switched on.",
+    "Leave it off until Google's customer data policy is confirmed to cover them (docs/qa/launch-readiness.md).",
+  ),
   consent_denied: info("The visitor refused ad data sharing.", NOTHING),
   consent_unspecified: info(
     "No consent answer is on record.",
