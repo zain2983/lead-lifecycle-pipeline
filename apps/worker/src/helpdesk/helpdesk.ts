@@ -217,7 +217,7 @@ export function createHelpdesk(deps: HelpdeskDeps) {
   async function notified(body: unknown): Promise<Response> {
     const parsed = ticketNotificationSchema.safeParse(body);
     if (!parsed.success) return reply(400, { error: z.prettifyError(parsed.error) });
-    const { resumeEndpoint, ticketId, proposal, checks, changes } = parsed.data;
+    const { resumeEndpoint, ticketId, proposal, checks, changes, outputCheck } = parsed.data;
     const resume = parseResumeEndpoint(resumeEndpoint);
     if (!resume || resume.workflowId !== deps.workflowId) {
       return reply(422, { error: "another workflow" });
@@ -229,7 +229,7 @@ export function createHelpdesk(deps: HelpdeskDeps) {
         workflowId: resume.workflowId,
         proposalRunId: resume.runId,
         contextId: resume.contextId,
-        diff: { ticketId, proposal, checks, changes },
+        diff: { ticketId, proposal, checks, changes, ...(outputCheck ? { outputCheck } : {}) },
       },
       transaction,
     );

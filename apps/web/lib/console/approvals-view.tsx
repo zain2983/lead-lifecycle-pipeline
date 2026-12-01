@@ -111,9 +111,17 @@ function LeadProposal({ diff }: { diff: ApprovalDiff }) {
 }
 
 function TicketProposalView({ diff }: { diff: TicketApprovalDiff }) {
-  const { proposal, changes, checks } = diff;
+  const { proposal, changes, checks, outputCheck } = diff;
+  const repeated = outputCheck?.repeated ?? [];
   return (
     <>
+      {repeated.length > 0 && (
+        <p>
+          Held for review: the answer repeated data from the ticket (
+          {repeated.map(({ where, kind }) => `${kind} in ${where}`).join(", ")}). The reply was
+          withheld.
+        </p>
+      )}
       <p>
         <strong>{proposal.category}</strong> · confidence {proposal.confidence} · impact{" "}
         {proposal.impact} · work blocked {proposal.work_blocked ? "yes" : "no"} · priority{" "}

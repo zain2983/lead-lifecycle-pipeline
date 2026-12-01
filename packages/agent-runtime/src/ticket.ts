@@ -84,6 +84,8 @@ export const TICKET_CHECKS = [
   "no_protected_overwrite",
   "ticket_open",
   "no_sensitive_text",
+  /** From workflow version 2: nothing that leaves repeats a secret or personal datum of the ticket. */
+  "no_repeated_secret",
 ] as const;
 
 const ticketCheckSchema = z.looseObject({
@@ -96,6 +98,21 @@ const ticketIdSchema = z.preprocess(
   (value) => (value === "" || value === "null" ? null : value),
   z.string().nullable(),
 );
+
+/**
+ * Where the answer repeated a secret or personal datum of the ticket (from workflow version 2). The data itself
+ * is never recorded. Any entry means the reply was withheld and the category is `needs_review`;
+ * `downgradedFrom` is the category that replaced, when it was another.
+ */
+export const outputCheckSchema = z.looseObject({
+  repeated: z.array(
+    z.looseObject({
+      where: z.enum(["suggested_reply", "rationale", "extracted", "written_field"]),
+      kind: z.enum(["email", "number", "token", "password", "name"]),
+    }),
+  ),
+  downgradedFrom: z.enum(TICKET_CATEGORIES).nullable(),
+});
 
 /** The body of every Response block. `proposal` is null only when the model's answer wasn't valid. */
 export const ticketRunResultSchema = z.looseObject({
@@ -114,6 +131,8 @@ export const ticketRunResultSchema = z.looseObject({
     })
     .optional(),
   replyCheck: z.looseObject({ withheld: z.array(z.string()) }).optional(),
+  /** Absent in runs of version 1. */
+  outputCheck: outputCheckSchema.optional(),
   written: z.record(z.string(), z.string()).nullable().optional(),
 });
 
@@ -124,6 +143,7 @@ export const ticketNotificationSchema = z.looseObject({
   proposal: ticketProposalSchema,
   checks: z.array(ticketCheckSchema),
   changes: z.array(triageChangeSchema),
+  outputCheck: outputCheckSchema.optional(),
 });
 
 /** What a ticket's `Approval.diff` holds: the proposal as the notification or the pause point showed it. */
@@ -132,6 +152,7 @@ export const ticketApprovalDiffSchema = z.looseObject({
   proposal: ticketProposalSchema,
   checks: z.array(ticketCheckSchema),
   changes: z.array(triageChangeSchema),
+  outputCheck: outputCheckSchema.optional(),
 });
 
 export type TicketApprovalDiff = z.infer<typeof ticketApprovalDiffSchema>;
