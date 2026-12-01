@@ -21,7 +21,7 @@ import {
 } from "./runner.ts";
 import { agentSource, deployedModel, sourceDrift, sourceHash } from "./source.ts";
 import { createEvalStore, type RunHeader } from "./store.ts";
-import type { ScoreLike, Split, Suite } from "./suite.ts";
+import { type ScoreLike, SPLITS, type Split, type Suite } from "./suite.ts";
 import { evidenceLog } from "./trace.ts";
 
 /** `pnpm eval run`: the only part of the evals that talks to Sim, so the only part that costs model calls. */
@@ -48,9 +48,7 @@ export interface LiveOptions {
 /** `<suite>/reports/<date>-vN.md`, from every split recorded for the version. */
 export function writeVersionReport(version: number, suite: Suite = leadSuite): string {
   const all = readRecordings(recordingsDir(suite));
-  const mine = (["dev", "test"] as const).flatMap((split) =>
-    findRuns(all, version, split).map((r) => r.recording),
-  );
+  const mine = SPLITS.flatMap((split) => findRuns(all, version, split).map((r) => r.recording));
   const date = mine
     .map((r) => r.meta.completedAt.slice(0, 10))
     .sort()
@@ -218,6 +216,8 @@ export interface SeriesOptions {
   /** The baseline it is run beside. Absent: a first version has none, and its runs become the baseline. */
   against?: number;
   runs: number;
+  /** A held-out split, `test` unless named. */
+  split?: Exclude<Split, "dev">;
   source?: string;
   againstSource?: string;
   /** A series ID: carry it on. Its manifest is in the logs folder. */
@@ -246,6 +246,7 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
   if (version === against) throw new Error("a series compares two different versions");
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs must be a positive number");
   const suite = options.suite ?? leadSuite;
+  const split = options.split ?? "test";
   const { env, workflowId, sim } = connect(suite);
   const versions = against === undefined ? [version] : [version, against];
   const baseline = against ?? version;
@@ -257,7 +258,7 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
       console.error(checked);
       return 1;
     }
-    headers.set(v, { workflowId, workflowVersion: v, split: "test", ...checked });
+    headers.set(v, { workflowId, workflowVersion: v, split, ...checked });
   }
   const logs = options.logs ? path.resolve(REPO, options.logs) : suite.logsDir;
   const manifestFile = path.join(logs, "series.json");
@@ -265,8 +266,8 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
   const prisma = createPrismaClient(env.DATABASE_URL);
   try {
     const store = createEvalStore(prisma);
-    const specs = suite.loadSplit("test");
-    const caseIds = await store.upsertCases(specs, "test");
+    const specs = suite.loadSplit(split);
+    const caseIds = await store.upsertCases(specs, split);
     const numbers = Array.from({ length: runs }, (_, i) => i + 1);
     const slot = (v: number, run: number) => `v${v}-r${run}`;
     const evalRuns = new Map<string, { id: string; startedAt: Date; done: CaseRun[] }>();

@@ -627,7 +627,7 @@ Enums:
 - `AgentRunMode`: `shadow` · `propose`
 - `ApprovalDecision`: `approved` · `rejected`
 - `AgentSubject`: `lead` · `ticket`
-- `EvalSplit`: `dev` · `test`
+- `EvalSplit`: `dev` · `test` · `test_2`
 - `AdDestination`: `google` · `meta` · `microsoft` · `tiktok`
 - `ConsentState`: `granted` · `denied` · `unspecified`
 - `IdentifierType`: `email` · `phone`

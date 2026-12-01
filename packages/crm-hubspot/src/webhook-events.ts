@@ -27,6 +27,8 @@ export const webhookEventSchema = z.looseObject({
   propertyName: z.string().optional(),
   propertyValue: z.string().optional(),
   changeSource: z.string().optional(),
+  /** `CREATED` / `DELETED` on creation and deletion events (seen in a recording). */
+  changeFlag: z.string().optional(),
   sourceId: z.string().optional(),
 });
 

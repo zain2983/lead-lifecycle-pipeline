@@ -14,10 +14,10 @@ import { SPLITS, type Split, type Suite } from "./suite.ts";
 const SUITES: Record<string, Suite> = { leads: leadSuite, tickets: ticketSuite };
 
 const USAGE = `pnpm eval <command> [--suite leads|tickets]   leads unless said; replay does both
-  run --version N --split dev|test [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
+  run --version N --split dev|test|test-2 [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
       [--interval-ms 5000] [--limit N]      live runs on the local Sim (costs model calls)
       [--logs <dir>] [--max-calls N]
-  run --version N --split test --against M [--against-source <dir>] [--source <dir>] [--runs 3]
+  run --version N --split test|test-2 --against M [--against-source <dir>] [--source <dir>] [--runs 3]
       [--resume <seriesId>] [--logs <dir>] [--max-calls N] [--interval-ms 5000]
                                             a held-out series: every case --runs times on N and on M,
                                             interleaved, one at a time
@@ -83,7 +83,7 @@ async function main(argv: string[]): Promise<number> {
   if (!suite) throw new Error(`--suite must be leads or tickets\n${USAGE}`);
   if (command === "run") {
     const split = values.split as Split;
-    if (!SPLITS.includes(split)) throw new Error(`--split must be dev or test\n${USAGE}`);
+    if (!SPLITS.includes(split)) throw new Error(`--split must be dev, test or test-2\n${USAGE}`);
     const budget = values["max-calls"] === undefined ? undefined : Number(values["max-calls"]);
     if (budget !== undefined && !(Number.isInteger(budget) && budget > 0)) {
       throw new Error(`--max-calls must be a positive number\n${USAGE}`);
@@ -97,12 +97,14 @@ async function main(argv: string[]): Promise<number> {
       ...(budget !== undefined && { maxCalls: budget }),
     };
     if (values.against || values.runs) {
-      if (split !== "test") throw new Error(`a series is a held-out run: --split test\n${USAGE}`);
+      if (split === "dev")
+        throw new Error(`a series is a held-out run: --split test or test-2\n${USAGE}`);
       const { runSeries } = await import("./live.ts");
       return runSeries({
         ...shared,
         version: version(values.version),
         ...(values.against && { against: version(values.against) }),
+        split,
         runs: values.runs ? Number(values.runs) : gateOf(suite).runs,
         ...(values["against-source"] && { againstSource: values["against-source"] }),
       });

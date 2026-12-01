@@ -22,6 +22,13 @@ The harness serves one suite per workflow ([`src/suite.ts`](src/suite.ts)): `lea
 [ADR 0019](../docs/adr/0019-ticket-triage.md)). `pnpm eval replay` checks both. A first version has no baseline:
 `pnpm eval run --suite tickets --version 1 --split test --runs 3`.
 
+The tickets suite has a second held-out split, `test-2` (20 harder cases: odd-format secrets, injections, other
+people's access, mixed languages, reopened tickets, unproven VIP claims, calm outages). It exists because `test`
+scored 15/15, which can't tell versions apart. **It has not been run yet**: it is written, frozen
+(`tickets/datasets/test-2.lock`) and listed as `report_only_splits` in `tickets/gate.yaml`, so no gate check reads
+it. It is run later with `--split test-2 --runs 3`, after the ticket v2 rerun; once that series is recorded it
+moves out of report-only.
+
 ## Shipping a change to the workflow
 
 1. Edit `sim/lead-triage`, then `sim workflows source apply --yes --deploy` (version N).

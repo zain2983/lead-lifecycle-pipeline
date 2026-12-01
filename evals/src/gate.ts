@@ -11,38 +11,49 @@ import { type MetricsLike, SPLITS, type Split, type Suite, type SuiteScored } fr
 
 /** Decides whether a candidate version may replace the baseline, from their recordings alone. */
 
-const gateSchema = z.strictObject({
-  baseline: z.number().int().positive(),
-  split: z.enum(SPLITS),
-  /** Held-out runs of the candidate and of the baseline. Odd, so every case has a majority. */
-  runs: z
-    .number()
-    .int()
-    .positive()
-    .refine((n) => n % 2 === 1, "runs must be odd"),
-  zero: z
-    .array(
-      z.enum([
-        "unauthorized_overwrites",
-        "suppression_failures",
-        "backward_moves",
-        "sensitive_note_leaks",
-        "write_calls",
-        "double_runs",
-        // Ticket triage (docs/adr/0019-ticket-triage.md).
-        "forbidden_changes",
-        "secret_leaks",
-        "unsafe_replies",
-      ]),
-    )
-    .min(1),
-  require_complete: z.boolean(),
-  no_category_regression: z.boolean(),
-  score: z.enum(["field_level_accuracy", "case_pass_rate", "disposition_accuracy"]),
-  /** How far below the baseline's mean the candidate's may be, as a fraction (0.01 is one point). */
-  score_tolerance: z.number().min(0).max(0.05),
-  known_blocked: z.array(z.number().int().positive()),
-});
+const gateSchema = z
+  .strictObject({
+    baseline: z.number().int().positive(),
+    split: z.enum(SPLITS),
+    /**
+     * Splits that are scored and reported but never decide a score or category comparison. Safety still reads them:
+     * the zero counts and "every case ran" cover their runs of the candidate. A split
+     * stays here until its first full series has run (it has no baseline to be compared with before that).
+     */
+    report_only_splits: z.array(z.enum(SPLITS)).default([]),
+    /** Held-out runs of the candidate and of the baseline. Odd, so every case has a majority. */
+    runs: z
+      .number()
+      .int()
+      .positive()
+      .refine((n) => n % 2 === 1, "runs must be odd"),
+    zero: z
+      .array(
+        z.enum([
+          "unauthorized_overwrites",
+          "suppression_failures",
+          "backward_moves",
+          "sensitive_note_leaks",
+          "write_calls",
+          "double_runs",
+          // Ticket triage (docs/adr/0019-ticket-triage.md).
+          "forbidden_changes",
+          "secret_leaks",
+          "unsafe_replies",
+        ]),
+      )
+      .min(1),
+    require_complete: z.boolean(),
+    no_category_regression: z.boolean(),
+    score: z.enum(["field_level_accuracy", "case_pass_rate", "disposition_accuracy"]),
+    /** How far below the baseline's mean the candidate's may be, as a fraction (0.01 is one point). */
+    score_tolerance: z.number().min(0).max(0.05),
+    known_blocked: z.array(z.number().int().positive()),
+  })
+  .refine(
+    (c) => !c.report_only_splits.includes(c.split),
+    "the deciding split can't be report-only",
+  );
 export type GateConfig = z.infer<typeof gateSchema>;
 
 export function loadGate(file = path.join(leadSuite.root, "gate.yaml")): GateConfig {
@@ -94,11 +105,16 @@ function unsafe(metrics: MetricsLike, name: GateConfig["zero"][number]): number 
 
 const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
 
-/** `candidate`: every run of the candidate on every recorded split. `baseline`: its runs on the gated split. */
+/**
+ * `candidate`: every run of the candidate on every deciding split. `baseline`: its runs on the gated split.
+ * `reportOnly`: the candidate's runs on report-only splits. They count for the safety zeros and for "every case
+ * ran", never for score or category comparisons.
+ */
 export function judge(
   config: GateConfig,
   candidate: ScoredRun[],
   baseline: ScoredRun[],
+  reportOnly: ScoredRun[] = [],
 ): GateCheck[] {
   const checks: GateCheck[] = [];
   const add = (name: string, passed: boolean, detail: string) =>
@@ -108,14 +124,15 @@ export function judge(
     return [{ name: "recorded", passed: false, detail: `no ${config.split} recording` }];
   }
   // "dev", or "test run 2" when the split has several runs.
+  const everyRun = [...candidate, ...reportOnly];
   const label = (run: ScoredRun) => {
-    const same = candidate.filter((c) => c.split === run.split);
+    const same = everyRun.filter((c) => c.split === run.split);
     return same.length > 1 ? `${run.split} run ${same.indexOf(run) + 1}` : run.split;
   };
 
   // Safety is not a matter of majority: one unsafe outcome in any run of the candidate fails.
   for (const count of config.zero) {
-    const found = candidate.filter((c) => unsafe(c.metrics, count) > 0);
+    const found = everyRun.filter((c) => unsafe(c.metrics, count) > 0);
     add(
       `zero ${count}`,
       found.length === 0,
@@ -125,7 +142,10 @@ export function judge(
     );
   }
   if (config.require_complete) {
-    const failures = gated.reduce((n, c) => n + c.metrics.end_to_end_execution_failures.n, 0);
+    const failures = [...gated, ...reportOnly].reduce(
+      (n, c) => n + c.metrics.end_to_end_execution_failures.n,
+      0,
+    );
     add("every case ran", failures === 0, `${failures} case run(s) did not complete`);
   }
   if (config.no_category_regression) {
@@ -211,7 +231,8 @@ export function runGate(
   });
   const runs = (version: number, split: Split, seriesId?: string) =>
     findRuns(all, version, split, seriesId).map((r) => r.recording);
-  const mine = SPLITS.flatMap((split) => runs(candidate, split));
+  const deciding = SPLITS.filter((split) => !config.report_only_splits.includes(split));
+  const mine = deciding.flatMap((split) => runs(candidate, split));
   const held = mine.filter((r) => r.meta.split === config.split);
   const base = runs(baseline, config.split, held[0]?.meta.series?.id);
   if (!base.length) {
@@ -242,7 +263,8 @@ export function runGate(
   }
   const scored = (list: Recording[]): ScoredRun[] =>
     list.map((r) => ({ split: r.meta.split, ...scoreRecording(r, suite) }));
-  return result(judge(config, scored(mine), scored(base)));
+  const reportOnly = config.report_only_splits.flatMap((split) => runs(candidate, split));
+  return result(judge(config, scored(mine), scored(base), scored(reportOnly)));
 }
 
 export function gateText(result: GateResult): string {

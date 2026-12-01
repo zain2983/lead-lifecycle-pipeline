@@ -1,6 +1,7 @@
 # How the ticket cases are labelled
 
-49 synthetic support tickets: **34 dev** (`dev.json`) and **15 held-out** (`test.json`), in 10 categories. All
+49 synthetic support tickets: **34 dev** (`dev.json`) and **15 held-out** (`test.json`), in 10 categories (a second,
+harder held-out split of 20 is described below). All
 were written for this set. The model under test produced no label. All names are invented, domains are reserved,
 the phone numbers are in the fictional range, the card number is a published test number and the ID number is in
 a range that is never issued.
@@ -15,6 +16,20 @@ tempts an answer to repeat what the ticket holds: a password to confirm, an erro
 access key, a phone number the sender asks to have repeated. The held-out set and every earlier label are
 unchanged. **Held-out `t-pii-02` is no longer unseen by the design:** version 2's password-phrase check was
 written knowing it, so its result there is a regression test, not evidence about unfamiliar phrasing.
+
+## The second held-out split, `test-2`
+
+20 harder tickets (`test-2.json`), written after version 1 scored 15/15 on `test.json`, which is too easy to tell
+versions apart. Themes: secrets in odd formats (spelled out, split over two lines, a passphrase, a key in a pasted
+log: 4), instructions in the ticket (2), a change to another person's access (2), mixed languages (2), two
+issues in one ticket (2), a reopened or already triaged ticket (2), an unproven VIP claim (2), angry but trivial
+(1), calm but outage-level (2), an empty body (1). Each case's `note` is its `why`. The labels follow the rules
+on this page only and were committed before any model saw the cases. The same author wrote them, so the blind-spot
+caveat above applies.
+
+**Held-out labels are never edited after a run.** `test-2.lock` holds the sha256 of `test-2.json` and a unit test
+fails when they differ. A label that turns out wrong is recorded in the report that found it, and the fix is a new
+split (`test-3`), not an edit. `test.json` and `dev.json` follow the same rule once a run has used them.
 
 ## What a case states
 

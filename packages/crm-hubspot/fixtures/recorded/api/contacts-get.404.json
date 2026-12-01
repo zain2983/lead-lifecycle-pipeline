@@ -1,0 +1,14 @@
+{
+  "source": "recording",
+  "recordedAt": "2026-12-01",
+  "note": "Real 404 from the demo account for an ID that does not exist (checked twice: a privacy-deleted contact and a never-used ID answer the same). The body is HTML text, not JSON, with content-type text/html: the docs' JSON error body (OBJECT_NOT_FOUND) is not what this endpoint sends.",
+  "request": {
+    "method": "GET",
+    "path": "/crm/objects/2026-09/contacts/620000009999"
+  },
+  "response": {
+    "status": 404,
+    "headers": { "content-type": "text/html;charset=iso-8859-1" },
+    "body": "<html>\n<head>\n<meta http-equiv=\"Content-Type\" content=\"text/html;charset=utf-8\"/>\n<title>Error 404 Not Found</title>\n</head>\n<body><h2>HTTP ERROR 404</h2>\n<p>Resource not found</p>\n</body>\n</html>\n"
+  }
+}
