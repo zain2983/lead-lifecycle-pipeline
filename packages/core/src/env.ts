@@ -281,6 +281,15 @@ export const envGroups = {
     GHL_APP_ID: optional,
   }),
   /**
+   * Typeform's webhook receiver (web; docs/typeform.md). Without both, `/api/webhooks/typeform` answers 503.
+   */
+  typeformWebhook: z.object({
+    /** The secret set on the form's webhook: Typeform signs each delivery with it. */
+    TYPEFORM_WEBHOOK_SECRET: z.string().min(24),
+    /** JSON: Typeform form ID to `{ "site": …, "fields": { "consent": "<field ref or ID>", … } }`. */
+    TYPEFORM_FORMS: z.string().min(1),
+  }),
+  /**
    * What GoHighLevel's changes need for the conversion mapping (local worker, Actions). All optional;
    * without a location ID it isn't set up. Comma-separated IDs; a pipeline or stage is in one list only.
    */

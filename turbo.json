@@ -29,6 +29,7 @@
         "TOKEN_ENCRYPTION_KEY",
         "SIM_*",
         "GHL_*",
+        "TYPEFORM_*",
         "TURNSTILE_*",
         "LEAD_*",
         "BOOKING_*",
