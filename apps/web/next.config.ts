@@ -29,8 +29,16 @@ const config: NextConfig = {
     "@repo/identity",
     "@repo/queue",
     "@repo/synthetic",
+    "@repo/telemetry",
   ],
-  serverExternalPackages: ["pg", "pg-boss"],
+  serverExternalPackages: [
+    "pg",
+    "pg-boss",
+    "@opentelemetry/exporter-trace-otlp-http",
+    "@opentelemetry/resources",
+    "@opentelemetry/sdk-trace-base",
+    "@opentelemetry/sdk-trace-node",
+  ],
   // `next dev` only: the demo's second domain locally is this other name of the same server.
   allowedDevOrigins: ["127.0.0.1"],
   typedRoutes: true,

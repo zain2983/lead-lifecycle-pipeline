@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { retryAfterMs } from "@repo/core";
+import { withSpan } from "@repo/telemetry";
 import {
   DEFAULT_RATE_LIMIT,
   type HubSpotRateLimiter,
@@ -207,16 +208,25 @@ export class HubSpotClient {
       let response: Response;
       let text: string;
       try {
-        response = await this.#fetch(`${this.baseUrl}${init.path}`, {
-          method: init.method,
-          headers: {
-            authorization: `Bearer ${bearer}`,
-            accept: "application/json",
-            ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+        response = await withSpan(
+          "hubspot.request",
+          { "http.request.method": init.method, "url.template": pathTemplate(init.path) },
+          async (span) => {
+            const answered = await this.#fetch(`${this.baseUrl}${init.path}`, {
+              method: init.method,
+              headers: {
+                authorization: `Bearer ${bearer}`,
+                accept: "application/json",
+                ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+              },
+              body: init.body === undefined ? undefined : JSON.stringify(init.body),
+              signal: AbortSignal.timeout(this.#timeoutMs),
+            });
+            span.setAttribute("http.response.status_code", answered.status);
+            return answered;
           },
-          body: init.body === undefined ? undefined : JSON.stringify(init.body),
-          signal: AbortSignal.timeout(this.#timeoutMs),
-        });
+          { kind: "client" },
+        );
         this.#noteRateLimitHeaders(response.headers);
         text = await response.text();
       } catch (cause) {
@@ -323,4 +333,9 @@ function parseJson(text: string): unknown {
 
 function policyName(text: string): string {
   return /"policyName"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "";
+}
+
+/** A request path with its IDs and query removed: the same endpoint groups together, nothing identifies a record. */
+function pathTemplate(path: string): string {
+  return path.split("?")[0]?.replace(/\/\d+/g, "/:id") ?? "";
 }

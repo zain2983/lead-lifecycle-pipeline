@@ -33,6 +33,7 @@
     "@repo/queue": "workspace:*",
     "@repo/reconciliation": "workspace:*",
     "@repo/synthetic": "workspace:*",
+    "@repo/telemetry": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

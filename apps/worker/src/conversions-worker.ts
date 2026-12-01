@@ -5,6 +5,7 @@ import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPgPool, createPrismaClient } from "@repo/db";
 import { createBoss } from "@repo/queue";
+import { startTelemetry } from "@repo/telemetry/node";
 import { conversionHandlersFromEnv } from "./conversions.ts";
 import { startWorker, type Worker } from "./worker.ts";
 
@@ -12,6 +13,7 @@ const log = (event: Record<string, unknown>) =>
   console.info(logLine({ at: new Date().toISOString(), ...event }));
 
 loadRootEnvFile();
+const telemetry = startTelemetry({ service: "conversions-worker" });
 // Fail at start-up, with the list of what is missing: this worker has nothing else to do.
 const env = loadEnv(["database", "databaseDirect", "hubspotTokenRefresh", "hubspotApi"]);
 const pool = createPgPool(env.DATABASE_URL, { max: 3, applicationName: "conversions:prisma" });
@@ -24,6 +26,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
   log({ msg: "stopping: waiting for running jobs", signal });
   await worker?.stop();
+  await telemetry.shutdown();
   await prisma.$disconnect();
   await pool.end();
   process.exit(process.exitCode ?? 0);

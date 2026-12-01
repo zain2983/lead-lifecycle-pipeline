@@ -41,6 +41,7 @@ import {
   CONVERSION_MICROSOFT_QUEUE,
   CONVERSION_TIKTOK_QUEUE,
 } from "@repo/queue";
+import { annotate, withSpan } from "@repo/telemetry";
 import { crmClicksFor } from "./crm-clicks.ts";
 import type {
   DeliveryDeps,
@@ -224,7 +225,23 @@ async function settled(
 }
 
 /** Route one recorded event to one destination, and send it if the policy says so. */
-export async function deliver(
+export function deliver(
+  deps: DeliveryDeps,
+  destination: AdDestinationName,
+  conversionEventId: string,
+): Promise<DeliveryResult> {
+  return withSpan(
+    "delivery.deliver",
+    { destination, "conversion_event.id": conversionEventId },
+    async () => {
+      const result = await deliverOnce(deps, destination, conversionEventId);
+      annotate({ "delivery.state": result.state, "delivery.reason": result.reason });
+      return result;
+    },
+  );
+}
+
+async function deliverOnce(
   deps: DeliveryDeps,
   destination: AdDestinationName,
   conversionEventId: string,
@@ -267,21 +284,32 @@ export async function deliver(
   const facts = await leadFacts(prisma, lead, contact, now());
   const delivery = deps[destination];
   const websiteEvent = event.action === "lead" && event.recordedBy === "website";
-  const decision = routeToDestination(destination, {
-    site,
-    action: event.action,
-    destinationConfigured: true,
-    websiteEvent,
-    repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),
-    eventTime: event.eventTime,
-    now: now(),
-    clickIds: facts.clickIds,
-    clickAt: facts.clickAt[destination],
-    clickNotAfter: facts.clickNotAfter,
-    consent: facts.consent,
-    // The pipeline stores no IP address.
-    hasClientIp: false,
-  });
+  const decision = await withSpan(
+    "routing.decide",
+    { destination, action: event.action },
+    async (span) => {
+      const decided = routeToDestination(destination, {
+        site,
+        action: event.action,
+        destinationConfigured: true,
+        websiteEvent,
+        repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),
+        eventTime: event.eventTime,
+        now: now(),
+        clickIds: facts.clickIds,
+        clickAt: facts.clickAt[destination],
+        clickNotAfter: facts.clickNotAfter,
+        consent: facts.consent,
+        // The pipeline stores no IP address.
+        hasClientIp: false,
+      });
+      span.setAttributes({
+        "routing.outcome": decided.outcome,
+        ...("reason" in decided ? { "routing.reason": decided.reason } : {}),
+      });
+      return decided;
+    },
+  );
   if (decision.outcome === "withhold") return withheld(decision.reason);
 
   /** The row stays `unknown`: only the reason says why it isn't tried again. */
@@ -311,7 +339,7 @@ export async function deliver(
     }
   }
 
-  const claim = await ledger.claim(row, now());
+  const claim = await withSpan("ledger.claim", { destination }, () => ledger.claim(row, now()));
   if (claim.kind !== "open") return settled(deps, row, claim);
   const context: Context = {
     deps,
@@ -410,6 +438,27 @@ async function recordSend(
   return next;
 }
 
+/** The call to a destination's API, as a client span. IDs and the answer's status only. */
+function sendSpan<T extends { status?: string; httpStatus?: number | null }>(
+  destination: AdDestinationName,
+  { row }: Context,
+  call: () => Promise<T>,
+): Promise<T> {
+  return withSpan(
+    `destination.send ${destination}`,
+    { destination, "conversion_event.id": row.conversionEventId },
+    async (span) => {
+      const outcome = await call();
+      span.setAttributes({
+        "destination.status": outcome.status,
+        "http.response.status_code": outcome.httpStatus ?? undefined,
+      } as Record<string, string | number>);
+      return outcome;
+    },
+    { kind: "client" },
+  );
+}
+
 async function sendMeta(context: Context, meta: MetaDelivery): Promise<DeliveryResult> {
   const { event, site, facts, decision, now } = context;
   const of = await hashesFor(context, "meta");
@@ -435,7 +484,7 @@ async function sendMeta(context: Context, meta: MetaDelivery): Promise<DeliveryR
   });
   if (!built.ok) return refusedLocally(context, built.problems);
   const startedAt = now();
-  const outcome = await meta.client.send([built.event]);
+  const outcome = await sendSpan("meta", context, () => meta.client.send([built.event]));
   return recordSend(context, "test_event", startedAt, {
     ...outcome,
     request: { endpoint: new URL(meta.client.url).origin, ...redactMetaRequest(outcome.request) },
@@ -462,7 +511,7 @@ async function sendMicrosoft(
   const startedAt = now();
   let outcome: Awaited<ReturnType<typeof microsoft.client.apply>>;
   try {
-    outcome = await microsoft.client.apply(built.request);
+    outcome = await sendSpan("microsoft", context, () => microsoft.client.apply(built.request));
   } catch (error) {
     if (!(error instanceof MicrosoftAuthError)) throw error;
     // No access token, so the request never left.
@@ -514,7 +563,7 @@ async function sendTikTok(context: Context, tiktok: TikTokDelivery): Promise<Del
   });
   if (!built.ok) return refusedLocally(context, built.problems);
   const startedAt = now();
-  const outcome = await tiktok.client.send([built.event]);
+  const outcome = await sendSpan("tiktok", context, () => tiktok.client.send([built.event]));
   if (outcome.status === "invalid") return refusedLocally(context, outcome.problems);
   return recordSend(context, "test_event", startedAt, {
     ...outcome,
@@ -601,7 +650,9 @@ async function sendGoogle(context: Context, google: GoogleDelivery): Promise<Del
   /** No access token, so the request never left. */
   const ingestOnce = async (validateOnly: boolean) => {
     try {
-      return await google.client.ingest(destination, [conversion], { validateOnly });
+      return await sendSpan("google", context, () =>
+        google.client.ingest(destination, [conversion], { validateOnly }),
+      );
     } catch (error) {
       if (!(error instanceof GoogleAuthError)) throw error;
       const retry = isRetryable(error.errorClass);

@@ -9,7 +9,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "trace:sale": "tsx test/trace-sale.ts"
   },
   "dependencies": {
     "@repo/core": "workspace:*",
@@ -23,9 +24,12 @@
     "@repo/dest-tiktok-events": "workspace:*",
     "@repo/identity": "workspace:*",
     "@repo/queue": "workspace:*",
-    "@repo/synthetic": "workspace:*"
+    "@repo/synthetic": "workspace:*",
+    "@repo/telemetry": "workspace:*"
   },
   "devDependencies": {
+    "@opentelemetry/sdk-trace-base": "2.12.0",
+    "@repo/telemetry": "workspace:*",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

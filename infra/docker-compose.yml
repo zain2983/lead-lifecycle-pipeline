@@ -8,8 +8,10 @@
 #                for Supabase's transaction pooler (:6543) in local tests; see docs/evidence/spike-a.
 #                Start it next to core: docker compose -f infra/docker-compose.yml --profile core
 #                --profile pooler up -d --wait
+#   trace        An OpenTelemetry Collector (localhost:4318, OTLP/HTTP) and Jaeger (UI on localhost:16686), for
+#                local traces. `pnpm trace:up`; see docs/otel.md. Stores traces in memory only.
 # Ports in use on this machine: Sim 3000/3002, web app 3100 (WEB_PORT), app Postgres 5433
-# (POSTGRES_PORT), PgBouncer 6433.
+# (POSTGRES_PORT), PgBouncer 6433, trace collector 4318, Jaeger 16686.
 name: llp
 
 x-app: &app # Built once, by `migrate`; the other services use the same image.
@@ -95,6 +97,23 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  jaeger:
+    image: jaegertracing/jaeger:2.18.0
+    profiles: ["trace"]
+    ports:
+      - "127.0.0.1:${JAEGER_PORT-16686}:16686"
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.166.0
+    profiles: ["trace"]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:${OTEL_COLLECTOR_PORT-4318}:4318"
+    depends_on:
+      - jaeger
 
 volumes:
   pgdata:
