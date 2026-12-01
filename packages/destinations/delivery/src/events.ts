@@ -134,6 +134,7 @@ export function decisionsAtRecording(
       destination,
       routeToDestination(destination, {
         site,
+        action,
         destinationConfigured: siteSendsTo(site, destination),
         websiteEvent: action === "lead",
         repeatSubmission: repeats[destination],

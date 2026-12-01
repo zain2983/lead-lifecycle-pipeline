@@ -19,6 +19,18 @@ export {
   conversionEventId,
 } from "./events.ts";
 export { deterministicJobId, ID_NAMESPACE, uuidV5 } from "./ids.ts";
+export {
+  type ActionMeasurement,
+  type AttributionWindow,
+  type Counting,
+  MEASUREMENT,
+  MEASUREMENT_VERSION,
+  PLATFORM_MEASUREMENT,
+  type PlatformMeasurement,
+  type PlatformSource,
+  type ValueRule,
+  type VolumeGuidance,
+} from "./measurement.ts";
 export { errorText, logLine, redact, redactText } from "./redact.ts";
 export { isReservedEmail, RESERVED_EMAIL } from "./reserved.ts";
 export { MAX_RETRY_AFTER_MS, retryAfterMs, retryAfterOf } from "./retry-after.ts";

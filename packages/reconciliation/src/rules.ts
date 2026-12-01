@@ -169,6 +169,10 @@ export const REASONS: Record<string, ReasonInfo> = {
     "TikTok has no documented way to take a website lead's CRM stage with its click ID.",
     NOTHING,
   ),
+  measurement_not_sent: info(
+    "The measurement plan says this destination is never sent this action (ADR 0021).",
+    NOTHING,
+  ),
   recorded_before_destination: info(
     "The conversion was recorded before this destination existed here, and was never queued for it.",
     NOTHING,

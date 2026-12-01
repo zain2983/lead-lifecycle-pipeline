@@ -322,7 +322,7 @@ describe("an opportunity's change", () => {
       occurrenceKey: lead.opportunity,
       tier: "primary",
       recordedBy: "person",
-      ruleVersion: "routing-3",
+      ruleVersion: "routing-4",
       currency: "USD",
       crmEventId: null,
       routingDecision: { google: { outcome: "send" }, meta: { outcome: "send" } },

@@ -151,7 +151,7 @@ describe("POST /api/lead", () => {
       action: "lead",
       tier: "secondary",
       recordedBy: "website",
-      ruleVersion: "routing-3",
+      ruleVersion: "routing-4",
       currency: "USD",
     });
     // One job fans the website lead out; the destinations' queues are the worker's to fill.
@@ -239,7 +239,7 @@ describe("POST /api/lead", () => {
     });
     const event = (await leadOf(again.event_id))?.conversionEvents[0];
     expect(event?.routingDecision).toMatchObject({
-      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-3" },
+      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-4" },
       meta: { outcome: "withhold", reason: "repeat_submission" },
     });
     const send = async (destination: "google" | "meta", conversionEventId?: string) =>

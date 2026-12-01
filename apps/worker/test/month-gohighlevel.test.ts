@@ -170,7 +170,7 @@ describe("a seeded month with GoHighLevel changes", () => {
     expect(report.unexplained).toEqual([]);
     expect(report.unaccounted).toEqual({});
     expect(report.unexplainedGap).toBe(0);
-    expect(report.ruleVersions).toEqual({ reconciliation: "recon-4", routing: "routing-3" });
+    expect(report.ruleVersions).toEqual({ reconciliation: "recon-4", routing: "routing-4" });
   });
 
   it("counts every HighLevel change beside HubSpot's", async () => {
