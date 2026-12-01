@@ -9,6 +9,7 @@
     "start": "node --import tsx src/index.ts",
     "start:conversions": "node --import tsx src/conversions-worker.ts",
     "ops": "tsx src/cli/ops.ts",
+    "demo:seed": "tsx src/cli/demo-seed.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "scenario": "tsx src/cli/scenario.ts"

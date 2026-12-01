@@ -37,7 +37,7 @@ export async function exportBatch(
 
 /**
  * Record that a person uploaded an approved file. A row whose 54 days ran out before the upload is
- * quarantined instead of counted as submitted. What Google then did with a row is not known here.
+ * quarantined instead of counted as submitted. What Google then did with a row comes back separately (`upload-results.ts`).
  */
 export async function recordUpload(
   prisma: PrismaClient,

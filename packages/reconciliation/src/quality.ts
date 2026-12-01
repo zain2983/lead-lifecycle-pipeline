@@ -26,7 +26,7 @@ export function identifiersSent(destination: AdDestinationName, request: unknown
   if (destination === "meta") return new Set(Object.keys(record(first(body.data).user_data)));
   const event = first(body.events);
   const names = Object.keys(record(event.adIdentifiers));
-  // routing-1 never sends userData to Google (ADR 0004); counted anyway, so a change would show.
+  // ADR 0004: we never send userData to Google (ADR 0004); counted anyway, so a change would show.
   for (const identifier of (record(event.userData).userIdentifiers as unknown[]) ?? []) {
     const keys = record(identifier);
     if (keys.emailAddress) names.push("em");

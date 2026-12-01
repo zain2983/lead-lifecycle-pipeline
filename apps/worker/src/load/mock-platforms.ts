@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { errorText } from "@repo/core";
 import { startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { startFakeMeta } from "@repo/dest-meta-capi/testing";
@@ -207,7 +208,7 @@ export async function startMockPlatforms(options: MockOptions) {
           });
         }
         handle(platform, req, res).catch((error: unknown) => {
-          console.error(`mock ${platform}: ${error instanceof Error ? error.message : "failed"}`);
+          console.error(`mock ${platform}: ${errorText(error)}`);
           res.destroy();
         });
       });

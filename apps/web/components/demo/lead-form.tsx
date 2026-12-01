@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { testLead } from "../../lib/demo/test-lead.ts";
 import { useCapture } from "./capture-provider.tsx";
 import { Turnstile } from "./turnstile.tsx";
 
@@ -20,6 +21,8 @@ export interface LeadFormProps {
   /** Scenario pages only: a stand-in for an ad pixel, on this origin. Nothing goes to an ad platform. */
   pixelStub?: boolean;
   button?: string;
+  /** The demo sites: a button that fills the form with made-up details and sends it. */
+  generator?: boolean;
 }
 
 const VISIBLE = ["first_name", "last_name", "email", "phone", "company", "message"] as const;
@@ -104,6 +107,17 @@ export function LeadForm(props: LeadFormProps) {
     setRound((n) => n + 1);
   }
 
+  /** Fill the fields this form has, then submit it as the visitor's own press of Send would. */
+  function generate(form: HTMLFormElement) {
+    for (const [name, value] of Object.entries(testLead())) {
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.value = value;
+      }
+    }
+    form.requestSubmit();
+  }
+
   return (
     <>
       <form method="post" data-llp-form={formId} onSubmit={submit} className="lead">
@@ -150,6 +164,18 @@ export function LeadForm(props: LeadFormProps) {
         <button type="submit" disabled={!capture || !token || sending}>
           {sending ? "Sending…" : (props.button ?? "Send")}
         </button>
+        {props.generator && (
+          <button
+            type="button"
+            disabled={!capture || !token || sending}
+            onClick={(event) => {
+              const { form } = event.currentTarget;
+              if (form) generate(form);
+            }}
+          >
+            Generate a test lead
+          </button>
+        )}
         {problem && <p role="alert">{problem}</p>}
       </form>
       {answer && <Result answer={answer} />}

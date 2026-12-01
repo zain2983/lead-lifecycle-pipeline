@@ -13,6 +13,8 @@ export const RATE_LIMITS = {
   /** Approve and Reject: bounds passcode guesses. */
   console: { limit: 10, windowSeconds: 60 },
   oauth: { limit: 10, windowSeconds: 60 },
+  /** Wrong passcodes on the console pages' Basic auth; right ones are given back. */
+  console_auth: { limit: 20, windowSeconds: 5 * 60 },
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;
@@ -48,6 +50,32 @@ export function clientAddress(headers: Headers, onVercel: boolean): string {
     .join(":")}::/64`;
 }
 
+function countedIn(request: Request, route: RateLimitedRoute, options: RateLimitOptions) {
+  const env = options.env ?? process.env;
+  const now = options.now?.() ?? Date.now();
+  const windowMs = RATE_LIMITS[route].windowSeconds * 1000;
+  const start = now - (now % windowMs);
+  // Keyed by a secret every instance already has, so the hash of an IPv4 address can't be searched.
+  const hash = createHmac("sha256", `rate-limit:v1:${env.DATABASE_URL ?? ""}`)
+    .update(`${route}\n${start}\n${clientAddress(request.headers, Boolean(env.VERCEL))}`)
+    .digest("hex");
+  return { env, now, windowMs, start, hash };
+}
+
+/** Take back one count, in the window `options.now` falls in. */
+export async function forgiveRateLimit(
+  prisma: PrismaClient,
+  request: Request,
+  route: RateLimitedRoute,
+  options: RateLimitOptions = {},
+): Promise<void> {
+  const { start, hash } = countedIn(request, route, options);
+  await prisma.$executeRaw`
+    UPDATE rate_limit_window SET count = GREATEST(count - 1, 0)
+    WHERE route = ${route} AND client_hash = ${hash}
+      AND window_start = to_timestamp(${start / 1000}::double precision)`;
+}
+
 /** Count this request. Returns the 429 to answer with when it is over the limit, otherwise null. */
 export async function rateLimit(
   prisma: PrismaClient,
@@ -55,17 +83,10 @@ export async function rateLimit(
   route: RateLimitedRoute,
   options: RateLimitOptions = {},
 ): Promise<Response | null> {
-  const env = options.env ?? process.env;
-  const now = options.now?.() ?? Date.now();
-  const { limit, windowSeconds } = RATE_LIMITS[route];
+  const { env, now, windowMs, start, hash } = countedIn(request, route, options);
+  const { limit } = RATE_LIMITS[route];
   // Local runs only (the browser tests all come from one address); ignored on Vercel.
   const scale = env.VERCEL ? 1 : Math.max(1, Number(env.RATE_LIMIT_SCALE) || 1);
-  const windowMs = windowSeconds * 1000;
-  const start = now - (now % windowMs);
-  // Keyed by a secret every instance already has, so the hash of an IPv4 address can't be searched.
-  const hash = createHmac("sha256", `rate-limit:v1:${env.DATABASE_URL ?? ""}`)
-    .update(`${route}\n${start}\n${clientAddress(request.headers, Boolean(env.VERCEL))}`)
-    .digest("hex");
   const [row] = await prisma.$queryRaw<{ count: number }[]>`
     INSERT INTO rate_limit_window (route, client_hash, window_start, count)
     VALUES (${route}, ${hash}, to_timestamp(${start / 1000}::double precision), 1)

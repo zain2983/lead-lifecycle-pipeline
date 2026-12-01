@@ -39,6 +39,8 @@ export {
   type RoutingFacts,
   resolveClickIds,
   routeToDestination,
+  type SensitiveGoogleOffline,
+  sensitiveGoogleOffline,
   type WaitReason,
   type WithholdReason,
 } from "./routing.ts";

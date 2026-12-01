@@ -1,6 +1,12 @@
 import { AD_DESTINATIONS, ROUTING_RULE_VERSION } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
-import { type Classified, classify, type Placement, type Unexplained } from "./classify.ts";
+import {
+  type Classified,
+  type ClassifyOptions,
+  classify,
+  type Placement,
+  type Unexplained,
+} from "./classify.ts";
 import { dateInZone, isDate, isImmature } from "./dates.ts";
 import { type Facts, inChunks, loadFacts, type Scope } from "./facts.ts";
 import { type MatchCoverage, matchCoverage, type StageLag, stageLags } from "./quality.ts";
@@ -22,6 +28,8 @@ export interface ReconcileOptions {
   scope?: Scope;
   pgBossSchema?: string;
   showedStageIds?: ReadonlyMap<string, string>;
+  /** Salesforce's stage mapping settings, where it is set up. */
+  salesforce?: ClassifyOptions["salesforce"];
   /** False: count and report, store nothing. */
   write?: boolean;
 }
@@ -62,7 +70,7 @@ export function unaccountedRecords(facts: Facts, result: Classified) {
   const gaps: [Hop, number][] = [
     ["sessions", facts.counts.sessions - looked("sessions")],
     ["leads", facts.counts.leads - looked("leads")],
-    ["stage_events", facts.counts.changes - looked("stage_events")],
+    ["stage_events", facts.counts.changes + facts.counts.salesforce - looked("stage_events")],
     [
       "conversion_events",
       facts.counts.events * AD_DESTINATIONS.length -
@@ -160,7 +168,12 @@ export async function reconcile(prisma: PrismaClient, options: ReconcileOptions)
       scope: options.scope,
       pgBossSchema: options.pgBossSchema,
     });
-    const result = classify(facts, { timeZone, now, showedStageIds: options.showedStageIds });
+    const result = classify(facts, {
+      timeZone,
+      now,
+      showedStageIds: options.showedStageIds,
+      salesforce: options.salesforce,
+    });
     const unaccounted = unaccountedRecords(facts, result);
     const inRange = (date: string) => date >= from && date <= to;
     const rows = aggregate(

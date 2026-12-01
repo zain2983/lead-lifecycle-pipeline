@@ -1,7 +1,7 @@
 // What the retention rules leave of a load run, on the load run's own database: apply them with the clock
 // moved forward, then compare sizes. **Deletes rows**; local databases only.
 // `node --import tsx src/load/after-retention.ts <days ahead>...`
-import { loadEnv } from "@repo/core";
+import { loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient } from "@repo/db";
 import { assertLocalDatabase } from "@repo/queue";
@@ -44,7 +44,7 @@ for (const days of process.argv.slice(2).map(Number)) {
   console.log(
     `\nRetention as of ${days} days later took ${((Date.now() - began) / 1000).toFixed(1)} s:`,
   );
-  console.log(`\`${JSON.stringify(result)}\``);
+  console.log(`\`${logLine({ retention: result })}\``);
   await measure(`${days} days later`);
 }
 await prisma.$disconnect();

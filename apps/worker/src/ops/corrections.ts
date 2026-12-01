@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadEnv, redactText } from "@repo/core";
@@ -6,14 +7,19 @@ import {
   checkRestatements,
   decideBatch,
   exportBatch,
+  fileSha256,
   listBatches,
   type ManualDisposition,
   type PrepareResult,
+  parseUploadResults,
   parseUtcOffset,
   prepareCorrections,
   type RestateDeps,
   recordUpload,
+  recordUploadResults,
+  recordUploadStatus,
   submitRestatements,
+  type UploadOutcome,
 } from "@repo/corrections";
 import { HubSpotTokenManager, parseEncryptionKey, prismaOAuthTokenStore } from "@repo/crm-hubspot";
 import type { PrismaClient } from "@repo/db";
@@ -32,7 +38,12 @@ export const CORRECTIONS_USAGE = `usage: pnpm ops corrections <command>
   approve --batch <id> --by <name> --fingerprint <hex> [--reject]
                  the same decision as the console's Corrections page.
   export --batch <id>      write an approved batch's upload file again and check it is unchanged.
-  uploaded --batch <id>    record that a person uploaded the file in the Google Ads UI.
+  uploaded --batch <id>    record that a person uploaded the file in the Google Ads UI. Run it again with
+                 Google's answer, either:
+                 --results <file.csv|tsv> [--success-text <text>]  the downloaded result file. Rows whose
+                 Results text equals --success-text become applied, other text rejected; without it the text
+                 is kept and the status stays. The format is UNVERIFIED (ADR 0011).
+                 --event <conversion event id> --status applied|rejected --note <what Google showed>
   submit --batch <id>      send an approved restatement batch through Data Manager.
   check --batch <id>       ask Google what became of submitted restatements.`;
 
@@ -52,7 +63,13 @@ export type CorrectionsArgs =
       fingerprint: string;
       approved: boolean;
     }
-  | { command: "export" | "uploaded" | "submit" | "check"; batchId: string };
+  | { command: "export" | "submit" | "check"; batchId: string }
+  | {
+      command: "uploaded";
+      batchId: string;
+      results?: { file: string; successText?: string };
+      row?: { conversionEventId: string; status: UploadOutcome; note: string };
+    };
 
 const DEFAULT_OUT = resolve(import.meta.dirname, "../../../../corrections-out");
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -76,6 +93,10 @@ export function parseCorrectionsArgs(argv: readonly string[]): CorrectionsArgs {
       by: { type: "string" },
       fingerprint: { type: "string" },
       reject: { type: "boolean" },
+      results: { type: "string" },
+      "success-text": { type: "string" },
+      status: { type: "string" },
+      note: { type: "string" },
     },
   });
   const fail = (problem: string) => new Error(`${problem}\n\n${CORRECTIONS_USAGE}`);
@@ -131,12 +152,27 @@ export function parseCorrectionsArgs(argv: readonly string[]): CorrectionsArgs {
       approved: !values.reject,
     };
   }
-  if (
-    command === "export" ||
-    command === "uploaded" ||
-    command === "submit" ||
-    command === "check"
-  ) {
+  if (command === "uploaded") {
+    const batchId = id("batch");
+    const { results, status, note, event } = values;
+    const successText = values["success-text"];
+    const oneRow = event !== undefined || status !== undefined || note !== undefined;
+    if (results !== undefined && oneRow) throw fail("--results or one row, not both");
+    if (successText !== undefined && results === undefined) {
+      throw fail("--success-text goes with --results");
+    }
+    if (results !== undefined) {
+      const file = resolve(results);
+      return { command, batchId, results: { file, ...(successText ? { successText } : {}) } };
+    }
+    if (!oneRow) return { command, batchId };
+    if (status !== "applied" && status !== "rejected") {
+      throw fail("--status must be applied or rejected");
+    }
+    if (!note?.trim()) throw fail("--note is required: what Google showed");
+    return { command, batchId, row: { conversionEventId: id("event"), status, note } };
+  }
+  if (command === "export" || command === "submit" || command === "check") {
     return { command, batchId: id("batch") };
   }
   throw fail(`unknown corrections command ${command ?? "(none)"}`);
@@ -187,6 +223,41 @@ function restateDeps(prisma: PrismaClient): RestateDeps {
   };
 }
 
+/** Record the upload (the first time) and whatever Google's answer was brought with it. */
+export async function uploaded(
+  prisma: PrismaClient,
+  args: Extract<CorrectionsArgs, { command: "uploaded" }>,
+): Promise<string[]> {
+  const { batchId, results, row } = args;
+  // Read and parse before anything is written, so a bad file records nothing.
+  const content = results ? await readFile(results.file, "utf8") : undefined;
+  if (content !== undefined) parseUploadResults(content);
+  const lines: string[] = [];
+  const batch = await prisma.correctionBatch.findUnique({ where: { id: batchId } });
+  if (!batch?.submittedAt || (!results && !row)) {
+    lines.push(JSON.stringify(await recordUpload(prisma, batchId)));
+  }
+  if (results && content !== undefined) {
+    const answer = await recordUploadResults(prisma, batchId, {
+      content,
+      fileSha256: fileSha256(content),
+      successText: results.successText,
+    });
+    for (const item of answer.items) {
+      lines.push(redactText(`${item.conversionEventId}  ${item.status}  ${item.why}`));
+    }
+    if (answer.unanswered > 0) lines.push(`${answer.unanswered} rows of the file have no result`);
+    if (!results.successText) {
+      lines.push("no --success-text: the words were kept and no status changed");
+    }
+  }
+  if (row) {
+    const item = await recordUploadStatus(prisma, batchId, row);
+    lines.push(`${item.conversionEventId}  ${item.status}  ${item.why}`);
+  }
+  return lines;
+}
+
 export async function runCorrections(args: CorrectionsArgs): Promise<boolean> {
   return withOpsDb(async (_boss, prisma) => {
     switch (args.command) {
@@ -217,7 +288,7 @@ export async function runCorrections(args: CorrectionsArgs): Promise<boolean> {
         console.log(JSON.stringify(await exportBatch(prisma, args.batchId)));
         return;
       case "uploaded":
-        console.log(JSON.stringify(await recordUpload(prisma, args.batchId)));
+        for (const line of await uploaded(prisma, args)) console.log(line);
         return;
       case "submit":
       case "check": {

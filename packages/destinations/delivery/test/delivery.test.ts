@@ -34,10 +34,10 @@ describe("one synthetic stage change, end to end (fakes)", () => {
     expect(meta).toMatchObject({ conversionEventId: google.conversionEventId, state: "accepted" });
     const id = google.conversionEventId as string;
     const event = await world.prisma.conversionEvent.findUniqueOrThrow({ where: { id } });
-    expect(event).toMatchObject({ ruleVersion: "routing-1", currency: "USD" });
+    expect(event).toMatchObject({ ruleVersion: "routing-2", currency: "USD" });
     expect(Number(event.value)).toBe(520);
     expect(event.routingDecision).toMatchObject({
-      google: { outcome: "send", ruleVersion: "routing-1" },
+      google: { outcome: "send", ruleVersion: "routing-2" },
       meta: { outcome: "send" },
     });
 
@@ -107,6 +107,45 @@ describe("one synthetic stage change, end to end (fakes)", () => {
   });
 });
 
+describe("a sensitive site that has not switched Google on (R6)", () => {
+  it("withholds Google by name, and still sends Meta", async () => {
+    const contact = rehab();
+    const job = await world.change({ objectId: contact.id });
+    const key = `rehab-off-${world.portalId}`;
+    const site = await world.prisma.site.create({
+      data: {
+        key,
+        name: key,
+        domain: `${key}.example.com`,
+        vertical: "rehab",
+        timeZone: "UTC",
+        sensitive: true,
+      },
+    });
+    // The contact's lead belongs to the new site before its first conversion.
+    await world.prisma.lead.create({
+      data: {
+        siteId: site.id,
+        source: "hubspot_direct",
+        hubspotPortalId: world.portalId,
+        hubspotContactId: contact.id,
+        email: contact.record.person.email,
+        syntheticKey: contact.record.key,
+        submittedAt: new Date("2026-11-28T12:00:00Z"),
+        submittedTimeZone: "UTC",
+        submittedAtLocal: "2026-11-28T12:00:00+00:00",
+      },
+    });
+    const google = await world.run("google", job);
+    expect(google).toMatchObject({
+      state: "not_sent_policy",
+      reason: "sensitive_google_offline_off",
+    });
+    expect(world.google.ingests).toEqual([]);
+    expect(await world.run("meta", job)).toMatchObject({ state: "accepted" });
+  });
+});
+
 describe("withheld and waiting", () => {
   it("records a policy outcome with its rule version, and sends nothing", async () => {
     const contact = world.seededContact((l) => l.vertical === "b2b_saas", {
@@ -118,8 +157,8 @@ describe("withheld and waiting", () => {
     await world.run("meta", job);
     const { status, attempts } = await world.rows(google.conversionEventId as string);
     expect(status.map((s) => [s.destination, s.state, s.reason, s.ruleVersion])).toEqual([
-      ["google", "not_sent_policy", "consent_denied", "routing-1"],
-      ["meta", "not_sent_policy", "no_own_click_id", "routing-1"],
+      ["google", "not_sent_policy", "consent_denied", "routing-2"],
+      ["meta", "not_sent_policy", "no_own_click_id", "routing-2"],
     ]);
     expect(attempts).toEqual([]);
     expect(world.google.ingests).toEqual([]);

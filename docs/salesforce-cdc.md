@@ -75,8 +75,9 @@ New connected apps can't be created by default since Spring '26, so use an **ext
 
 Check the real picklist values under Object Manager → Lead → Lead Status and Opportunity → Stage.
 
-`.github/workflows/sweeper.yml` doesn't pass these variables. Add them there before a live subscription, or the
-sweeper will dead-letter Salesforce jobs as `config` (they can be replayed).
+`sweeper.yml` and `reconcile.yml` pass these as optional GitHub **repository variables** of the same names. Unset,
+the sweeper dead-letters any Salesforce job as `config` (it can be replayed), and the reconciliation can't explain
+a change that was never queued.
 
 ### 5. The client still to write
 

@@ -15,17 +15,18 @@ As they are after the pass. "Was" says what changed from commit `96cc803`.
 | `POST /api/collect`                                           | any browser        | zod, 32 kB, JSON content type, rate limit                       | `attribution_session`, `consent_record`, the fixed demo `site` rows, `rate_limit_window`                              | no limit                                            |
 | `POST /api/lead`                                              | any browser        | rate limit, Turnstile, reserved-domain guard, daily cap         | `lead`, `consent_record`, `identifier`, `conversion_event`, `delivery_status`, queue jobs; one HubSpot contact upsert | no limit                                            |
 | `POST /api/webhooks/hubspot`                                  | HubSpot            | signature v3, 5-minute window, before parsing; 503 unconfigured | `crm_event`, queue jobs, a PII purge                                                                                  | 500 unconfigured                                    |
-| `POST /api/sim/approvals`                                     | the Sim workflow   | shared secret, before the body is read; 503 unconfigured        | `approval` (pending only)                                                                                             | 500 unconfigured                                    |
+| `POST /api/sim/approvals`                                     | the Sim workflow   | shared secret and Sim's timestamp, before the body is read      | `approval` (pending only)                                                                                             | 500 unconfigured                                    |
 | `POST /api/console/approvals/{id}`, `corrections/{id}`        | admin              | passcode in the body; rate limit; 503 unconfigured              | the decision on one row                                                                                               | no limit; 500 unconfigured                          |
 | `GET /api/hubspot/oauth/start`                                | admin              | passcode (Basic); rate limit; 503 unconfigured                  | a state cookie                                                                                                        | open to anyone                                      |
 | `GET /api/hubspot/oauth/callback`                             | HubSpot's redirect | signed `state` and its cookie, or a known portal; rate limit    | `oauth_token`                                                                                                         | any caller could store a token for their own portal |
 | `GET /api/health`                                             | anyone             | none                                                            | nothing (answers the commit and time)                                                                                 |                                                     |
 | `GET /go/{mode}`, `/scenarios/pixel-stub`                     | anyone             | fixed relative redirect; none                                   | nothing                                                                                                               |                                                     |
-| `/`, `/sites/**`, `/scenarios/**`, `/case-studies/agent`      | anyone             | public pages, no database reads                                 | nothing (their scripts call the two public APIs)                                                                      |                                                     |
-| `/console/approvals`, `dlq`, `deliveries/{id}`, `corrections` | admin              | `proxy.ts` Basic auth and `requireAdmin()`; 503 unconfigured    | nothing                                                                                                               | `approvals` was public                              |
+| `/`, `/sites/**`, `/scenarios/**`, `/case-studies/**`         | anyone             | public pages, no database reads                                 | nothing (their scripts call the two public APIs)                                                                      |                                                     |
+| `/status`                                                     | anyone             | counts only; one read per 30 seconds per instance               | nothing                                                                                                               |                                                     |
+| `/console/approvals`, `dlq`, `deliveries/{id}`, `corrections` | admin              | `proxy.ts` Basic auth (failures limited) and `requireAdmin()`   | nothing                                                                                                               | `approvals` was public                              |
 | `/api/spikes/queue`                                           | removed            |                                                                 |                                                                                                                       | open when `SPIKE_ROUTES=1`                          |
 
-There are no server actions (`"use server"` appears nowhere). `apps/web/proxy.ts` only guards console pages.
+There are no server actions (`"use server"` appears nowhere). `apps/web/proxy.ts` only guards console pages (`/console/*`).
 
 ### Command line (an operator's machine, holding `.env`)
 
@@ -58,10 +59,14 @@ counts the rows afterwards.
 | Caller                    | Check                                                                                                   | Refused in the tests, with nothing written                                               |
 | ------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | HubSpot                   | signature v3 (HMAC-SHA256 over method, `PUBLIC_WEBHOOK_URL`, raw body, timestamp), 5 minutes either way | none, another secret, a changed body, non-JSON, stale, future; unset secret or URL (503) |
-| Sim approval notification | shared secret header, compared in constant time                                                         | none, wrong, rotated out; unset or short secret (503)                                    |
+| Sim approval notification | shared secret header, compared in constant time; `x-webhook-timestamp` within 5 minutes either way      | none, wrong, rotated out, no or stale timestamp; unset or short secret (503)             |
 
-The Sim secret carries no timestamp, so a captured request can be sent again. It can only record the same pending
-proposal for a run that exists (one per run), and can't approve it.
+Sim sends `x-webhook-timestamp` (milliseconds; seen on the captured notification in `docs/evidence/phase-5/`)
+but **signs nothing**. The window refuses a captured request sent again as it was after 5 minutes. Whoever holds
+the secret can write a new timestamp, so it isn't proof of origin. Even then the request can only record a pending
+proposal for a run that exists (one per run), and can't approve it. A refused notification doesn't lose the
+proposal: the worker reads the paused run and records it. The Docker VM's clock must be within 5 minutes of the
+web app's. Not tried against a running Sim since the check was added.
 
 ## Writes
 
@@ -85,8 +90,27 @@ both unauthenticated when `SPIKE_ROUTES=1`) is deleted with its flag and proof s
 ## Rate limits
 
 `/api/collect`, `/api/lead`, the two console decision routes and the two OAuth routes are limited per client
-address, with the choice, the numbers and what they don't cover in
-[ADR 0012](../adr/0012-rate-limits.md). Tests: `apps/web/test/rate-limit.test.ts`.
+address, and so are failed Basic-auth attempts on the console pages (20 per 5 minutes; after that even the right
+passcode waits). The choice, the numbers and what they don't cover are in
+[ADR 0012](../adr/0012-rate-limits.md). Tests: `apps/web/test/rate-limit.test.ts`, `console.test.ts`.
+
+## Response headers
+
+`apps/web/lib/security-headers.ts`, set by `next.config.ts` on every response. Tests:
+`apps/web/test/security-headers.test.ts`; `apps/web/e2e/security.spec.ts`, and every browser test fails on a
+Content-Security-Policy violation on this app's pages.
+
+| Header                      | Value                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Security-Policy`   | `default-src 'self'`; Turnstile the only outside origin; `object-src 'none'`; `base-uri` and `form-action` `'self'`; `frame-ancestors 'none'` |
+| `X-Content-Type-Options`    | `nosniff`                                                                                                                                     |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                                                             |
+| `Strict-Transport-Security` | one year, on the Vercel production deployment only; no subdomains, no preload                                                                 |
+
+Residual: `script-src` and `style-src` allow `'unsafe-inline'`, because Next.js writes inline scripts and nonces
+would force every page to be rendered per request through the proxy. So the policy limits where scripts, frames
+and requests may go, and doesn't stop an injected inline script. Adding a tag manager or an ad pixel needs its
+origins added. The deployed headers haven't been checked on Vercel.
 
 ## Logs and public pages
 
@@ -109,10 +133,12 @@ Kept on purpose, and not logs: the database rows themselves, the delivery ledger
 `pnpm eval` prints synthetic eval cases. The dev-only spike scripts are not covered.
 
 **Public pages show no database row.** `/console/approvals` quoted a lead's message and showed approvers' names to
-anyone; it now needs the passcode like the other console pages.
+anyone; it now needs the passcode like the other console pages. The one public page that reads the database, `/status`,
+shows counts, dates and values from the project's own fixed lists: no lead text, name, contact detail or record ID
+(`apps/web/test/status.test.ts` seeds all of them and looks for each on the page).
 
 Tests: `packages/core/test/redact.test.ts`, `log-helper.test.ts`; `apps/web/test/pii-logs.test.ts` (runs the main
-paths with synthetic personal data and reads everything written to the console), `public-pages.test.ts`.
+paths with synthetic personal data and reads everything written to the console), `public-pages.test.ts`, `status.test.ts`.
 
 ## Secrets
 
@@ -141,15 +167,15 @@ STRIDE, one row per threat that matters here. Test paths are under `apps/web/tes
 | STRIDE                 | Threat                                                                     | Where                          | Control                                                                                                        | Test                                                    | Residual                                                                                                                                        |
 | ---------------------- | -------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Spoofing               | Forged or replayed HubSpot events (including a privacy deletion)           | webhook                        | signature v3, 5-minute window                                                                                  | `signatures.test.ts`                                    | a captured request replays inside 5 minutes; the dedupe key makes it a no-op                                                                    |
-| Spoofing               | A forged approval proposal                                                 | Sim notification               | shared secret                                                                                                  | `signatures.test.ts`                                    | no timestamp or body signature: whoever holds the secret can record a proposal for an existing run                                              |
+| Spoofing               | A forged approval proposal                                                 | Sim notification               | shared secret, 5-minute timestamp window                                                                       | `signatures.test.ts`, `sim-approvals.test.ts`           | no body signature: whoever holds the secret can record a proposal for an existing run                                                           |
 | Spoofing               | Someone else's HubSpot portal installed                                    | OAuth                          | signed `state` behind the passcode; known-portal rule                                                          | `hubspot-oauth.test.ts`                                 | the `state` is an HMAC under the passcode, so a weak passcode could be guessed offline from a captured one: generate it (`openssl rand`)        |
-| Spoofing               | Passcode guessing                                                          | console, OAuth start           | 16 characters minimum; limits on the API routes                                                                | `rate-limit.test.ts`                                    | the Basic-auth check on console pages (`proxy.ts`) isn't rate limited; one shared passcode, no user accounts                                    |
+| Spoofing               | Passcode guessing                                                          | console, OAuth start           | 16 characters minimum; limits on the API routes and on failed console Basic auth                               | `rate-limit.test.ts`, `console.test.ts`                 | many addresses get many budgets; someone sharing an admin's address can lock them out for 5 minutes; one shared passcode, no user accounts      |
 | Tampering              | An unapproved CRM write                                                    | approvals                      | passcode in the body, first decision wins, re-read before write (ADR 0008)                                     | `admin-writes.test.ts`, `sim-approvals.test.ts`         | the approver's name is typed, not authenticated                                                                                                 |
 | Tampering              | A cross-site form using remembered Basic auth                              | console posts                  | the passcode must be in the body                                                                               | `corrections-console.test.ts`                           | none known                                                                                                                                      |
 | Tampering              | Junk attribution and consent rows, or consent changed on a guessed session | collect                        | rate limit; session IDs are random UUIDs the server makes                                                      | `rate-limit.test.ts`, `collect.test.ts`                 | anyone can create sessions within the limit, or from many addresses                                                                             |
 | Repudiation            | Who approved what                                                          | `approval`, `correction_batch` | decision, time and typed name stored; the ledger is append-only                                                | `sim-approvals.test.ts`                                 | a shared passcode can't tell two admins apart                                                                                                   |
 | Information disclosure | Personal data in logs                                                      | all processes                  | one redaction helper; `guarded` routes                                                                         | `pii-logs.test.ts`, `packages/core/test/redact.test.ts` | names or bare-digit phones in unkeyed free text                                                                                                 |
-| Information disclosure | Personal data on a public page                                             | console                        | passcode on every page that reads the database                                                                 | `public-pages.test.ts`, `console.test.ts`               | an admin sees lead text and CRM IDs, by design                                                                                                  |
+| Information disclosure | Personal data on a public page                                             | console                        | passcode on every page that reads a row; `/status` reads counts only                                           | `public-pages.test.ts`, `console.test.ts`               | an admin sees lead text and CRM IDs, by design                                                                                                  |
 | Information disclosure | A credential committed                                                     | repository                     | `.gitignore`, `pnpm secrets:check` in CI                                                                       | `packages/core/test/secret-scan.test.ts`                | known shapes only; history isn't scanned by CI                                                                                                  |
 | Information disclosure | The database read through Supabase's Data API                              | Postgres                       | row-level security on every table in `public`                                                                  | `packages/db/test/rls.test.ts`                          | the `pgboss` schema relies on not being exposed by the API                                                                                      |
 | Information disclosure | A refresh token read from the database                                     | `oauth_token`                  | AES-256-GCM, bound to the portal ID                                                                            | `packages/crm-hubspot/test/token-crypto.test.ts`        | the key and the database URL sit in the same environment                                                                                        |
@@ -158,5 +184,5 @@ STRIDE, one row per threat that matters here. Test paths are under `apps/web/tes
 | Elevation of privilege | A workflow or pull request reaching production secrets                     | GitHub                         | `contents: read`; production secrets only in the `production` environment, used on `main` pushes and schedules |                                                         | actions are pinned to major tags, not commit SHAs; whether the environment restricts branches is a GitHub setting, not checked here             |
 | Elevation of privilege | A spike route left on                                                      | web                            | removed                                                                                                        |                                                         | none                                                                                                                                            |
 
-Not covered: security response headers (CSP, `frame-ancestors`), alerting on repeated refusals, rotation
+Not covered: nonce-based script policy, alerting on repeated refusals, rotation
 procedures for the secrets, and any live probe of the deployed site.

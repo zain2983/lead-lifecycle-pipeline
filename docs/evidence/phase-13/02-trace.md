@@ -1,30 +1,30 @@
-# Record trace, click dates 2026-10-31 to 2026-11-29
+# Record trace, click dates 2026-11-01 to 2026-11-30
 
-Sampled 10. Available: accepted, recent 33; accepted, old 153; missing, recent 105; missing, old 327.
+Sampled 10. Available: accepted, recent 31; accepted, old 145; missing, recent 107; missing, old 335.
 `?` means the check could not be made; it is not a pass.
 
-| #   | Group            | Record        | Action   | To     | Click ID captured | Kept on the CRM record | Stage met the filter | Action name matches | Time is when it happened | Consent met | Appears once |
-| --- | ---------------- | ------------- | -------- | ------ | ----------------- | ---------------------- | -------------------- | ------------------- | ------------------------ | ----------- | ------------ |
-| 1   | accepted, recent | 3c890122      | lead     | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
-| 2   | accepted, old    | 66885092      | verified | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
-| 3   | missing, recent  | f06c3687      | lead     | google | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
-| 4   | missing, old     | cf4906c5      | mql      | meta   | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
-| 5   | accepted, recent | 614a82fb      | lead     | meta   | yes               | yes                    | yes                  | yes                 | yes                      | yes         | yes          |
-| 6   | accepted, old    | 40036165      | lead     | meta   | yes               | yes                    | yes                  | yes                 | yes                      | yes         | yes          |
-| 7   | missing, recent  | 04e24adf      | lead     | google | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
-| 8   | missing, old     | change 804875 | all      | meta   | **NO**            | ?                      | **NO**               | ?                   | ?                        | **NO**      | ?            |
-| 9   | accepted, recent | a2cfce80      | mql      | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
-| 10  | accepted, old    | 26a83545      | mql      | meta   | yes               | yes                    | yes                  | yes                 | yes                      | yes         | yes          |
+| #   | Group            | Record   | Action     | To     | Click ID captured | Kept on the CRM record | Stage met the filter | Action name matches | Time is when it happened | Consent met | Appears once |
+| --- | ---------------- | -------- | ---------- | ------ | ----------------- | ---------------------- | -------------------- | ------------------- | ------------------------ | ----------- | ------------ |
+| 1   | accepted, recent | 7e3ce8c1 | closed_won | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
+| 2   | accepted, old    | ebd0ea33 | verified   | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
+| 3   | missing, recent  | 6756f5bc | mql        | meta   | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
+| 4   | missing, old     | d7038f59 | lead       | meta   | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
+| 5   | accepted, recent | 6756f5bc | mql        | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
+| 6   | accepted, old    | 63477fa0 | mql        | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
+| 7   | missing, recent  | 6ab7d701 | lead       | meta   | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
+| 8   | missing, old     | 8f355b0d | showed     | meta   | **NO**            | ?                      | yes                  | ?                   | yes                      | yes         | yes          |
+| 9   | accepted, recent | ff448582 | mql        | google | yes               | yes                    | yes                  | ?                   | yes                      | yes         | yes          |
+| 10  | accepted, old    | b90baf6d | mql        | meta   | yes               | yes                    | yes                  | yes                 | yes                      | yes         | yes          |
 
 ## First broken handoff, per record
 
-1. `3c890122-b441-4602-9b5b-d48f055db3e6` (google, click date 2026-11-28): no check failed. Reconciliation: passed.
-2. `66885092-47e4-4864-916c-4f6edc7af52c` (google, click date 2026-11-10): no check failed. Reconciliation: passed.
-3. `f06c3687-7b55-4a83-b6e7-51ae34256a6d` (google, click date 2026-11-25): **Click ID captured**: no google click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
-4. `cf4906c5-3e70-4224-a6c4-62137f3daf84` (meta, click date 2026-11-16): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
-5. `614a82fb-8e3f-4127-8406-8109c9083802` (meta, click date 2026-11-24): no check failed. Reconciliation: passed.
-6. `40036165-9d53-4814-8668-f353ed1403da` (meta, click date 2026-11-21): no check failed. Reconciliation: passed.
-7. `04e24adf-7715-4381-91f4-306395c1e7d2` (google, click date 2026-11-29): **Click ID captured**: no google click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_click_id.
-8. `804875` (meta, click date 2026-11-20): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: stage_events: excluded_by_policy correction_candidate.
-9. `a2cfce80-f920-4b57-9c5f-74f6aafe9f78` (google, click date 2026-11-28): no check failed. Reconciliation: passed.
-10. `26a83545-f2f9-4a15-bbe0-6562c53077f5` (meta, click date 2026-11-04): no check failed. Reconciliation: passed.
+1. `7e3ce8c1-df07-4141-bd9e-1636f7408200` (google, click date 2026-11-14): no check failed. Reconciliation: passed.
+2. `ebd0ea33-c9b2-4ab2-b6c7-5a05c0938898` (google, click date 2026-11-06): no check failed. Reconciliation: passed.
+3. `6756f5bc-a7dd-4c5e-8340-c26f812aa9cd` (meta, click date 2026-11-29): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
+4. `d7038f59-29dd-4318-b943-eb7323aeae3d` (meta, click date 2026-11-17): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_click_id.
+5. `6756f5bc-a7dd-4c5e-8340-c26f812aa9cd` (google, click date 2026-11-29): no check failed. Reconciliation: passed.
+6. `63477fa0-51aa-4949-a385-2403d6a70f34` (google, click date 2026-11-04): no check failed. Reconciliation: passed.
+7. `6ab7d701-308e-4536-a1c5-348cdff0e7c3` (meta, click date 2026-11-30): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_click_id.
+8. `8f355b0d-eab0-44d9-8894-cbb88ccb56e6` (meta, click date 2026-11-06): **Click ID captured**: no meta click ID in the form, session, landing URL or CRM. Reconciliation: conversion_events: excluded_by_policy no_own_click_id.
+9. `ff448582-35ca-4f37-afb2-e079b756376b` (google, click date 2026-11-29): no check failed. Reconciliation: passed.
+10. `b90baf6d-f381-495a-b82a-85912face3ce` (meta, click date 2026-11-05): no check failed. Reconciliation: passed.

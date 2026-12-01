@@ -81,6 +81,7 @@ export interface TraceOptions {
   scope?: Scope;
   pgBossSchema?: string;
   showedStageIds?: ReadonlyMap<string, string>;
+  salesforce?: ClassifyOptions["salesforce"];
   /** `portalId` → the sales simulator's `sourceId`s. */
   simulatorSourceIds?: ReadonlyMap<string, readonly string[]>;
   sample: number;

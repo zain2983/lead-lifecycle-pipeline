@@ -5,7 +5,7 @@
  *
  * Any change to a rule here is a new version.
  */
-export const ROUTING_RULE_VERSION = "routing-1";
+export const ROUTING_RULE_VERSION = "routing-2";
 
 export const AD_DESTINATIONS = ["google", "meta"] as const;
 export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
@@ -67,12 +67,29 @@ export const NO_CONSENT_RECORD: RoutingConsent = {
   gpc: false,
 };
 
+/**
+ * R6: whether a sensitive site's click-ID-only offline imports go to Google
+ * (`site.routing_config.sensitiveGoogleOffline`). Anything but `click_id_only`, unset included, is `off`.
+ */
+export type SensitiveGoogleOffline = "click_id_only" | "off";
+
+export function sensitiveGoogleOffline(routingConfig: unknown): SensitiveGoogleOffline {
+  const value = (routingConfig as { sensitiveGoogleOffline?: unknown } | null | undefined)
+    ?.sensitiveGoogleOffline;
+  return value === "click_id_only" ? value : "off";
+}
+
 export interface RoutingFacts {
-  site: { sensitive: boolean };
+  site: { sensitive: boolean; routingConfig?: unknown };
   /** False when the site, or this destination's account, isn't set up to receive this event. */
   destinationConfigured: boolean;
   /** An event that happened on the website (the form `lead`), as opposed to a CRM stage. */
   websiteEvent: boolean;
+  /**
+   * R10: another website `lead` of the same person on this site has reached this destination, or an earlier
+   * one still may. Unset: not a repeat.
+   */
+  repeatSubmission?: boolean;
   eventTime: Date;
   now: Date;
   clickIds: ClickIds;
@@ -90,6 +107,8 @@ export type WithholdReason =
   | "no_click_id"
   | "no_own_click_id"
   | "sensitive_website_event"
+  | "sensitive_google_offline_off"
+  | "repeat_submission"
   | "consent_denied"
   | "consent_unspecified"
   | "gpc_no_location"
@@ -147,6 +166,16 @@ export function routeToDestination(
   if (destination === "meta" && facts.site.sensitive && facts.websiteEvent) {
     return withhold("sensitive_website_event");
   }
+
+  if (
+    destination === "google" &&
+    facts.site.sensitive &&
+    sensitiveGoogleOffline(facts.site.routingConfig) === "off"
+  ) {
+    return withhold("sensitive_google_offline_off");
+  }
+
+  if (facts.repeatSubmission) return withhold("repeat_submission");
 
   const { adUserData, adPersonalization, gpc } = facts.consent;
   if (adUserData === "denied") return withhold("consent_denied");

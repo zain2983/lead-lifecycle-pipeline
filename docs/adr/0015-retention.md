@@ -1,7 +1,8 @@
 # 0015. Retention: what grows with traffic is deleted, the ledger isn't
 
-- **Status:** accepted (Phase 14). Tested locally; nothing is deleted on the hosted database until
-  `RETENTION_APPLY` is `true`. The periods await the author's confirmation
+- **Status:** accepted (Phase 14), the periods, the `consent_record` exception and the 250 MB ceiling (for the
+  demo) included. Tested locally; `RETENTION_APPLY` stays off until there is live data, so nothing is deleted
+  on the hosted database
 - **Date:** 2026-12-01
 - **Evidence:** [`docs/evidence/phase-14/load.md`](../evidence/phase-14/load.md)
 

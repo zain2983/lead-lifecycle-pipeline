@@ -1,6 +1,6 @@
 # 0013. How the reconciliation counts
 
-- **Status:** accepted (Phase 13). Rule version `recon-1` in `@repo/reconciliation`
+- **Status:** accepted (Phase 13). Rule version `recon-2` in `@repo/reconciliation`
 - **Date:** 2026-12-01
 
 ## Context
@@ -11,7 +11,7 @@ gap to be something other than 0.
 
 ## Decisions
 
-1. **One unit per hop.** A visit, a lead, a lead with a contact, a HubSpot change, then one conversion at one
+1. **One unit per hop.** A visit, a lead, a lead with a contact, a CRM change (HubSpot or Salesforce), then one conversion at one
    destination for the last three hops. A row answers "did it go on to the next step?". Units are never mixed
    inside a hop, so counts can be added and checked.
 2. **Three buckets, one reason each:** passed, excluded by policy (with the rule version), lost or pending. No
@@ -27,6 +27,21 @@ gap to be something other than 0.
    lead.
 7. **Platform status is the platform's word.** It is listed as it came; synthetic clicks can't be checked in an
    Ads screen.
+8. **Salesforce changes count at the same hop** (`recon-2`). A row counts if it set `Status` on a Lead or
+   `StageName` on an Opportunity (a `CREATE` counts too), or is a gap. It passes as the first change that made its
+   conversion; later ones, and ones whose conversion a HubSpot change made, are `already_counted`. A skipped one
+   carries the worker's recorded reason. A gap is lost (`salesforce_gap`), never assumed harmless. An unlinked row
+   is dated by its commit time and appears only in an unscoped run. The stage settings (`SALESFORCE_*`) are needed
+   to explain a change that was never queued; without them it is unexplained. `ops trace` doesn't walk Salesforce
+   changes yet.
+
+## Retention periods (decided 2026-12-01)
+
+Phase 13.5's periods, first chosen while building, are **accepted**: heartbeats 30 days, reconciliation runs 180
+days, a lead's personal data 400 days. Phase 14 changed and added to them ([ADR 0015](0015-retention.md), also
+accepted): visits without a lead 30 days (90 with a click ID, at most 50,000 in all), finished queue jobs 40 days.
+They are `RETENTION_DAYS` in `apps/worker/src/ops/retention.ts`; `pnpm ops retention` deletes only with `--apply`
+(in `reconcile.yml`, once `RETENTION_APPLY` is `true`, which waits for live data).
 
 ## Consequences
 

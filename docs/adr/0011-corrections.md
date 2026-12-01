@@ -33,6 +33,24 @@ no evidence, so it holds.
   click ID or personal data.
 - **Meta:** no retraction or restatement; every event that was or may have been sent gets a `not_correctable` item.
 
+## Google's answer to an uploaded file (added 2026-12-01)
+
+`pnpm ops corrections uploaded` takes the downloaded result file, or one row's outcome as a person read it, and
+records it on each item (`gads-upload-results-1`).
+
+- **Documented** (generically, for file imports): the download is a copy of the uploaded file with a `Results`
+  column that confirms a row was imported or says why not
+  ([import using files](https://support.google.com/google-ads/answer/7014069), read 2026-12-01), and adjustments
+  are uploaded "the same way" ([adjustments](https://support.google.com/google-ads/answer/7686280)). The download
+  links expire after 30 to 60 days.
+- **UNVERIFIED:** that an adjustment's result file looks like this, its other columns, and the success wording.
+- So **no wording is guessed**: the person passes `--success-text` as it appears in their file. Equal text is
+  `applied`, other text `rejected`; no text, or no success text given, keeps the status. The words are stored
+  (redacted). A row that isn't in the batch rejects the whole file.
+- `applied` means Google's file said so. The adjustment page says some ignored adjustments report no error.
+- An item that could never adjust anything (`cannot_adjust_original_not_recorded`,
+  `quarantined_outside_window`) keeps its status; Google's words are stored beside it.
+
 ## Rules that are our choice
 
 | Rule                                     | Why                                                                                                                                                                                                                   |
@@ -50,7 +68,7 @@ no evidence, so it holds.
 
 - Delivery's guard keys on correction items. A confirmed lead with no item yet (all its events still inside the 24
   hours and none at Meta, or no event at all) isn't blocked until `prepare` runs again.
-- What Google did with an uploaded row isn't recorded: the item ends `submitted`. Phase 13 shows it as a row.
+- An uploaded row stays `submitted` until a person brings Google's answer back.
 - A refund's total is compared with the originally recorded value, not with an earlier restatement.
 - A new conversion upload and an adjustment can't share a file (Google's rule); this file holds retractions only.
 - If a manager account tracks the account's conversions, Google wants adjustments uploaded there (same page).

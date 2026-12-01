@@ -541,6 +541,9 @@ importers:
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../crm-hubspot
+      '@repo/crm-salesforce':
+        specifier: workspace:*
+        version: link:../crm-salesforce
       '@repo/db':
         specifier: workspace:*
         version: link:../db

@@ -84,7 +84,7 @@ worker = await startWorker({
     if (event.msg !== "worker ready") console.error(logLine(event));
   },
 });
-console.log(JSON.stringify({ ready: Object.keys(counted) }));
+console.log(logLine({ ready: Object.keys(counted) }));
 
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

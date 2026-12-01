@@ -78,6 +78,21 @@ describe("ops corrections arguments", () => {
     ).toMatchObject({ manual: { restatedTotal: 12.5, confirmedBy: "me" } });
   });
 
+  it("takes Google's answer to an upload as a file or one row, never both", () => {
+    const base = ["uploaded", "--batch", lead];
+    expect(parseCorrectionsArgs(base)).toEqual({ command: "uploaded", batchId: lead });
+    expect(
+      parseCorrectionsArgs([...base, "--results", "r.csv", "--success-text", "ok"]),
+    ).toMatchObject({ results: { successText: "ok" } });
+    const row = ["--event", lead, "--status", "applied"];
+    expect(() => parseCorrectionsArgs([...base, ...row])).toThrow(/--note/);
+    expect(parseCorrectionsArgs([...base, ...row, "--note", "seen"])).toMatchObject({
+      row: { status: "applied" },
+    });
+    expect(() => parseCorrectionsArgs([...base, "--results", "r.csv", ...row])).toThrow(/not both/);
+    expect(() => parseCorrectionsArgs([...base, "--success-text", "ok"])).toThrow(/--results/);
+  });
+
   it("needs a name and what was seen to approve", () => {
     expect(() => parseCorrectionsArgs(["approve", "--batch", lead])).toThrow(/--by/);
     expect(

@@ -26,6 +26,7 @@ export default async function Booking({ params }: { params: Promise<{ site: stri
           sensitive={site.sensitive}
           turnstileSiteKey={config.turnstileSiteKey}
           button="Request a time"
+          generator
         />
       </CaptureProvider>
     </main>

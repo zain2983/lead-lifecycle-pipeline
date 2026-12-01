@@ -3,7 +3,8 @@
 import { startMockPlatforms } from "./mock-platforms.ts";
 
 const mock = await startMockPlatforms({ seed: Number(process.argv[2] ?? 1) });
-console.log(JSON.stringify({ urls: mock.urls }));
+// Data for the parent process, not a log line: `logLine` would redact digits out of the addresses.
+process.stdout.write(`${JSON.stringify({ urls: mock.urls })}\n`);
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     void mock.close().then(() => process.exit(0));

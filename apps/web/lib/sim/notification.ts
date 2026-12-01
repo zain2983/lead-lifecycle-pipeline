@@ -6,15 +6,20 @@ import { secretMatches } from "./secret.ts";
 /**
  * `POST /api/sim/approvals`: the Human block's notification (PLAN Phase 5, step 5). It records the pending
  * proposal as an `Approval` row and does nothing else: it can't approve, and it can't write to the CRM.
- * Authenticated with a shared secret header. Logs IDs only, never the proposal.
+ * Authenticated with a shared secret header and Sim's timestamp. Logs IDs only, never the proposal.
  */
 
 export const APPROVAL_SECRET_HEADER = "x-sim-approval-secret";
+/** Sim sets it on every notification, in milliseconds (docs/evidence/phase-5, the captured request). */
+export const APPROVAL_TIMESTAMP_HEADER = "x-webhook-timestamp";
+/** Either way, as for HubSpot's signature. */
+export const MAX_NOTIFICATION_SKEW_MS = 5 * 60_000;
 /** Far above what a proposal about a 4,000-character message needs. */
 export const MAX_NOTIFICATION_BYTES = 128 * 1024;
 
 export interface NotificationDeps {
   secret: string;
+  now?: () => number;
   record: (proposal: PendingProposal) => Promise<RecordApprovalOutcome>;
   log?: (event: Record<string, unknown>) => void;
 }
@@ -32,6 +37,13 @@ export async function handleApprovalNotification(
   };
   if (!secretMatches(request.headers.get(APPROVAL_SECRET_HEADER), deps.secret)) {
     return refuse(401, "unauthorized");
+  }
+  // Sim doesn't sign the timestamp: this refuses a request sent again as it was, not one whose holder of the
+  // secret rewrote it.
+  const sent = request.headers.get(APPROVAL_TIMESTAMP_HEADER) ?? "";
+  const now = deps.now?.() ?? Date.now();
+  if (!/^\d{13}$/.test(sent) || Math.abs(now - Number(sent)) > MAX_NOTIFICATION_SKEW_MS) {
+    return refuse(401, "stale or missing timestamp");
   }
   const text = await request.text();
   if (Buffer.byteLength(text) > MAX_NOTIFICATION_BYTES) return refuse(413, "too large");
