@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SIMULATOR_SOURCE_ID, startWorld, type World } from "../src/scenario/world.ts";
 
 /**
- * A seeded month with all four destinations configured (ADR 0015): every record of each is accounted for.
+ * A seeded month with all four destinations configured (ADR 0016): every record of each is accounted for.
  * Every platform is an in-process fake; nothing leaves the machine.
  */
 const DAYS = 30;

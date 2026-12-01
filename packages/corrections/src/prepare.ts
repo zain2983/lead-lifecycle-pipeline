@@ -34,7 +34,7 @@ import type { ItemRecord } from "./review.ts";
  *   the same, and delivery withholds the original from now on.
  * - **Google, restatement:** through Data Manager, only where the ledger shows the original as `accepted`.
  * - Both wait 24 hours after the conversion reached Google, and anything past 54 days is quarantined.
- * - **Microsoft** (ADR 0015): a retraction or restatement through its API, only where the ledger shows the
+ * - **Microsoft** (ADR 0016): a retraction or restatement through its API, only where the ledger shows the
  *   original as `accepted`, 24 hours after it reached Microsoft and within 90 days.
  * - **Meta and TikTok:** whatever was sent is recorded as `not_correctable`.
  */

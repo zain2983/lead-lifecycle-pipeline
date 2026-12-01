@@ -2,7 +2,7 @@ import { type ConversionActionName, CURRENCY, platformEventName } from "@repo/co
 import { z } from "zod";
 
 /**
- * The two Campaign Management requests (docs/adr/0015-microsoft-ads-and-tiktok.md), one row each. There is
+ * The two Campaign Management requests (docs/adr/0016-microsoft-ads-and-tiktok.md), one row each. There is
  * no field here that could carry an email, a phone number or anything else about a person: a conversion is a
  * click ID, a goal name, a time and a value.
  *

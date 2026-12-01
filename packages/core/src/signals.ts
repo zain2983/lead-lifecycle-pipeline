@@ -37,7 +37,7 @@ export function platformEventName(
   sensitive: boolean,
 ): string {
   const stage = STAGE[action];
-  // TikTok's one event here is the website lead; a stage name is never sent to it (ADR 0015).
+  // TikTok's one event here is the website lead; a stage name is never sent to it (ADR 0016).
   if (destination === "meta" || destination === "tiktok") {
     if (stage === 1) return "Lead";
     return sensitive ? `stage_${stage}` : (PLAIN_NAME[stage - 1] as string);

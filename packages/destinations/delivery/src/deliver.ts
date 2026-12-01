@@ -85,7 +85,7 @@ export const QUEUE_OF: Record<AdDestinationName, string> = {
   tiktok: CONVERSION_TIKTOK_QUEUE,
 };
 
-/** Optional destinations: without credentials their events are withheld, not left waiting (ADR 0015). */
+/** Optional destinations: without credentials their events are withheld, not left waiting (ADR 0016). */
 const OFF_UNLESS_CONFIGURED: readonly AdDestinationName[] = ["microsoft", "tiktok"];
 
 /** How often a row without credentials is looked at again. */

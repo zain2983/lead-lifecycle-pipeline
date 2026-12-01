@@ -2,7 +2,7 @@ import { type ConversionActionName, CURRENCY, platformEventName } from "@repo/co
 import { z } from "zod";
 
 /**
- * One website lead as an Events API 2.0 web event (docs/adr/0015-microsoft-ads-and-tiktok.md). **Only the
+ * One website lead as an Events API 2.0 web event (docs/adr/0016-microsoft-ads-and-tiktok.md). **Only the
  * website lead can be built**: `ttclid` is documented for web events only, and a CRM event needs a TikTok
  * lead's ID, which a website lead doesn't have. A sensitive site builds nothing.
  *
@@ -87,7 +87,7 @@ export const SYNTHETIC_TTCLID_PREFIX = "synthetic-ttclid-";
 
 /**
  * Only labelled synthetic click IDs leave this machine: `test_event_code` is on every request, but what it
- * does is unverified (ADR 0015). There is no option that turns this off.
+ * does is unverified (ADR 0016). There is no option that turns this off.
  */
 export function sendRuleProblems(events: readonly TikTokEvent[]): string[] {
   return events.some((e) => !e.user.ttclid.startsWith(SYNTHETIC_TTCLID_PREFIX))

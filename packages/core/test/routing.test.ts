@@ -217,7 +217,7 @@ describe("names and values (signal design)", () => {
   });
 });
 
-describe("Microsoft and TikTok (ADR 0015)", () => {
+describe("Microsoft and TikTok (ADR 0016)", () => {
   const clicks = { msclkid: "synthetic-msclkid-1", ttclid: "synthetic-ttclid-1" };
   const route = (destination: "microsoft" | "tiktok", over: Partial<RoutingFacts> = {}) => {
     const decision = routeToDestination(destination, facts({ clickIds: clicks, ...over }));

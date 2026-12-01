@@ -1,6 +1,6 @@
 # Microsoft Ads and TikTok as destinations: offline evidence
 
-Decision and sources: [ADR 0015](../../adr/0015-microsoft-ads-and-tiktok.md). **No account exists on either
+Decision and sources: [ADR 0016](../../adr/0016-microsoft-ads-and-tiktok.md). **No account exists on either
 platform and no request has been sent to one.** Everything below comes from the code run against in-process
 fakes and local Postgres. Nothing a fake answers is a platform response. All data is synthetic.
 

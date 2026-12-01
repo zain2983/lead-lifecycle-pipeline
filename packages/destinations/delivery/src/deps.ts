@@ -59,7 +59,7 @@ export interface DeliveryDeps {
   /** Absent: that destination has no credentials, and its events wait. */
   google?: GoogleDelivery;
   meta?: MetaDelivery;
-  /** Absent: not configured, and its events are withheld as that (ADR 0015). */
+  /** Absent: not configured, and its events are withheld as that (ADR 0016). */
   microsoft?: MicrosoftDelivery;
   tiktok?: TikTokDelivery;
   /** Absent: Salesforce isn't set up, and its jobs are dead-lettered for replay. */

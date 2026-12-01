@@ -6,7 +6,7 @@ import { createConversionHandler } from "../src/handlers.ts";
 import { redeliver } from "../src/redeliver.ts";
 import { NOW, startWorld, type World } from "./helpers.ts";
 
-/** Microsoft and TikTok through the same ledger and rules (ADR 0015), against in-process fakes. */
+/** Microsoft and TikTok through the same ledger and rules (ADR 0016), against in-process fakes. */
 const HOUR = 3_600_000;
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 /** Words nothing sent for a sensitive site may hold. */

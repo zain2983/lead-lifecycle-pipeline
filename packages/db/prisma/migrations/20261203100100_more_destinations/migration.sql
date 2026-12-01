@@ -1,4 +1,4 @@
--- ADR 0015: the two new click IDs on a session, covered by privacy deletion like the others, and the two
+-- ADR 0016: the two new click IDs on a session, covered by privacy deletion like the others, and the two
 -- constraints that named the destinations.
 
 ALTER TABLE "attribution_session" ADD COLUMN "msclkid" TEXT, ADD COLUMN "ttclid" TEXT;

@@ -188,7 +188,7 @@ export const envGroups = {
     META_GRAPH_BASE_URL: optional,
   }),
   /**
-   * Conversion delivery to Microsoft Advertising (local worker, Actions; ADR 0015). All optional: with a
+   * Conversion delivery to Microsoft Advertising (local worker, Actions; ADR 0016). All optional: with a
    * value missing, its conversions are withheld as `destination_not_configured`.
    */
   microsoftAds: z.object({

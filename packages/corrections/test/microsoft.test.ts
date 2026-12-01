@@ -8,7 +8,7 @@ import { submitMicrosoftAdjustments } from "../src/microsoft.ts";
 import { prepareCorrections } from "../src/prepare.ts";
 import { batchFingerprint, decideBatch, loadBatch } from "../src/review.ts";
 
-/** Microsoft retractions and restatements, and TikTok's honest "not correctable" (ADR 0015). Fakes only. */
+/** Microsoft retractions and restatements, and TikTok's honest "not correctable" (ADR 0016). Fakes only. */
 let world: World;
 let outDir: string;
 beforeEach(async () => {

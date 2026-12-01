@@ -26,7 +26,7 @@ export interface MicrosoftAdjustDeps {
 }
 
 /**
- * Send an approved Microsoft batch through `ApplyOfflineConversionAdjustments` (ADR 0015): the original click
+ * Send an approved Microsoft batch through `ApplyOfflineConversionAdjustments` (ADR 0016): the original click
  * ID, goal name and conversion time, with `Retract`, or `Restate` and the new total. Everything is checked
  * again at send time. An answer without errors leaves the item `submitted`, never `applied`: the API doesn't
  * say it found the conversion. An unanswered send is `unknown` and may be submitted again.

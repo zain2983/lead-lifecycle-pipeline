@@ -9,7 +9,7 @@
  */
 
 /**
- * Whose rules a hash was made by. Microsoft gets no user data (ADR 0015), so nothing is hashed for it.
+ * Whose rules a hash was made by. Microsoft gets no user data (ADR 0016), so nothing is hashed for it.
  */
 export const DESTINATIONS = ["google", "meta", "tiktok"] as const;
 export type Destination = (typeof DESTINATIONS)[number];

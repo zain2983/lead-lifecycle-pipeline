@@ -1,5 +1,5 @@
 /**
- * The routing policy of docs/adr/0005-routing-policy.md, and docs/adr/0015-microsoft-ads-and-tiktok.md for
+ * The routing policy of docs/adr/0005-routing-policy.md, and docs/adr/0016-microsoft-ads-and-tiktok.md for
  * Microsoft and TikTok: per destination, whether a conversion event is
  * sent, withheld (a policy outcome, with one reason code) or has to wait. Pure: every fact is passed in, so
  * the same facts always give the same decision. Every decision carries the rule version that made it.
@@ -90,7 +90,7 @@ export function sensitiveGoogleOffline(routingConfig: unknown): SensitiveGoogleO
   return value === "click_id_only" ? value : "off";
 }
 
-/** The same switch for Microsoft (`site.routing_config.sensitiveMicrosoftOffline`, ADR 0015). */
+/** The same switch for Microsoft (`site.routing_config.sensitiveMicrosoftOffline`, ADR 0016). */
 export function sensitiveMicrosoftOffline(routingConfig: unknown): SensitiveGoogleOffline {
   const value = (routingConfig as { sensitiveMicrosoftOffline?: unknown } | null | undefined)
     ?.sensitiveMicrosoftOffline;
@@ -158,10 +158,10 @@ export const META_MAX_EVENT_AGE_MS = 7 * DAY;
 /** Google keeps click IDs 90 days, and the demo's offline actions use a 90-day window. */
 export const GOOGLE_CLICK_WINDOW_MS = 90 * DAY;
 export const GOOGLE_MIN_CLICK_AGE_MS = 6 * HOUR;
-/** Microsoft refuses a conversion older than this, and a goal's window is at most as long (ADR 0015). */
+/** Microsoft refuses a conversion older than this, and a goal's window is at most as long (ADR 0016). */
 export const MICROSOFT_CLICK_WINDOW_MS = 90 * DAY;
 export const MICROSOFT_MIN_CLICK_AGE_MS = 5 * HOUR;
-/** Ours: no maximum age was found for TikTok (ADR 0015). */
+/** Ours: no maximum age was found for TikTok (ADR 0016). */
 export const TIKTOK_MAX_EVENT_AGE_MS = 7 * DAY;
 
 export function routeToDestination(
@@ -213,7 +213,7 @@ export function routeToDestination(
     return withhold("sensitive_microsoft_offline_off");
   }
 
-  // TikTok takes `ttclid` on web events only, and the website lead is the one web event (ADR 0015).
+  // TikTok takes `ttclid` on web events only, and the website lead is the one web event (ADR 0016).
   if (destination === "tiktok" && !facts.websiteEvent) return withhold("crm_stage_unsupported");
 
   if (facts.repeatSubmission) return withhold("repeat_submission");
@@ -228,7 +228,7 @@ export function routeToDestination(
     return withhold("gpc_no_location");
   }
 
-  // No Microsoft field carries an opt-out; TikTok's needs an IP address, which isn't stored (ADR 0015).
+  // No Microsoft field carries an opt-out; TikTok's needs an IP address, which isn't stored (ADR 0016).
   if (gpc && destination === "microsoft") return withhold("gpc_opt_out");
   if (gpc && destination === "tiktok") return withhold("gpc_no_location");
 

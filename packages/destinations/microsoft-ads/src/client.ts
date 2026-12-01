@@ -17,7 +17,7 @@ import {
  * `ApplyOfflineConversions` and `ApplyOfflineConversionAdjustments`, one row per request.
  *
  * `accepted` is a 200 with no `PartialErrors`: the request was taken, **not** a conversion attributed
- * (ADR 0015). No answer, or one that can't be read, is `unknown`. Sending the same conversion again is
+ * (ADR 0016). No answer, or one that can't be read, is `unknown`. Sending the same conversion again is
  * ignored by Microsoft: it is the same click ID, goal name and time.
  */
 export const MICROSOFT_API_BASE_URL = "https://campaign.api.bingads.microsoft.com";

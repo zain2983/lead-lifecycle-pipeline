@@ -3,7 +3,7 @@ import type { ErrorClass } from "@repo/core";
 /**
  * OAuth access tokens from a refresh token, through the Microsoft identity platform. The token is cached until
  * shortly before it expires. Nothing here is ever logged. A replacement refresh token in an answer is not
- * stored (ADR 0015).
+ * stored (ADR 0016).
  * https://learn.microsoft.com/en-us/advertising/guides/authentication-oauth-get-tokens?view=bingads-13
  */
 export const MICROSOFT_TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token";

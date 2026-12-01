@@ -151,7 +151,7 @@ export const REASONS: Record<string, ReasonInfo> = {
   ),
   sensitive_microsoft_offline_off: info(
     "A sensitive site sends Microsoft nothing unless its click-ID-only offline conversions are switched on.",
-    "Leave it off until Microsoft's policy is confirmed to cover them (ADR 0015).",
+    "Leave it off until Microsoft's policy is confirmed to cover them (ADR 0016).",
   ),
   crm_stage_unsupported: info(
     "TikTok has no documented way to take a website lead's CRM stage with its click ID.",

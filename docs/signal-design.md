@@ -68,7 +68,7 @@ therefore sends **neutral names**:
 | `closed_won`, `admit`      | `closed_won` / `synthetic_closed_won`     | `stage_5` / `synthetic_stage_5`      |
 
 Microsoft goals use the Google names. TikTok receives only the website `Lead`, and nothing from a sensitive site
-([ADR 0015](adr/0015-microsoft-ads-and-tiktok.md)).
+([ADR 0016](adr/0016-microsoft-ads-and-tiktok.md)).
 
 Meta can also restrict a whole data source by category, up to blocking its lower-funnel or all events, and applies
 the dataset's majority category to sources left uncategorised
