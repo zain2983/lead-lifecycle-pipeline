@@ -547,8 +547,22 @@ export default function ConversionsCaseStudy() {
           <Source path={`${PHASE_13}/README.md`}>Reconciliation evidence</Source>)
         </li>
         <li>
-          The reconciliation numbers come from hundreds of leads. They say nothing about speed at
-          volume.
+          The reconciliation numbers come from hundreds of leads. A separate run of 50,000
+          conversions measured throughput and the reconciliation’s cost, but against mock servers,
+          so it says nothing about any platform’s speed or limits. (
+          <Source path="docs/evidence/phase-14/load.md">Load results</Source>)
+        </li>
+        <li>
+          One sale was traced end to end on this machine only (35 spans, nothing exported), and the
+          HubSpot parts were checked against payloads recorded from a test account. (
+          <Source path="docs/evidence/otel/README.md">Trace</Source>,{" "}
+          <Source path="packages/crm-hubspot/fixtures/recorded/README.md">recorded payloads</Source>
+          )
+        </li>
+        <li>
+          Which action each platform should bid on is a written plan, checked against the ledger and
+          not against any platform. (
+          <Source path="docs/measurement-plan.md">Measurement plan</Source>)
         </li>
         <li>
           The simulator writes the rows the web app and webhook intake write. It is not the web app.

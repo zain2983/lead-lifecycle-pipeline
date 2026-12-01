@@ -220,7 +220,14 @@ Seven browser tests. Each shows the loss, then the fix, and reads both from the 
   tested. ([Capture evidence](../../../docs/evidence/phase-9/README.md))
 - Alerts have never reached a real service. The two timed diagnosis drills are not written, and no non-engineer has
   read the QA note yet. ([Reconciliation evidence](../../../docs/evidence/phase-13/README.md))
-- The reconciliation numbers come from hundreds of leads. They say nothing about speed at volume.
+- The reconciliation numbers come from hundreds of leads. A separate run of 50,000 conversions measured throughput and
+  the reconciliation's cost, but against mock servers, so it says nothing about any platform's speed or limits.
+  ([Load results](../../../docs/evidence/phase-14/load.md))
+- One sale was traced end to end on this machine only (35 spans, nothing exported), and the HubSpot parts were checked
+  against payloads recorded from a test account. ([Trace](../../../docs/evidence/otel/README.md),
+  [recorded payloads](../../../packages/crm-hubspot/fixtures/recorded/README.md))
+- Which action each platform should bid on is a written plan, checked against the ledger and not against any platform.
+  ([Measurement plan](../../../docs/measurement-plan.md))
 - The simulator writes the rows the web app and webhook intake write. It is not the web app.
 - The Salesforce adapter is offline only, with no live subscription.
   ([What is unproven](../../../docs/salesforce-cdc.md))
