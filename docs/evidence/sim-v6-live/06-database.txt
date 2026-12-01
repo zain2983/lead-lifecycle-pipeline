@@ -1,0 +1,28 @@
+                             proposal_run_id                             |            resume_run_id             | workflow_version |  mode   |  status   | outcome  |                                                               written                                                               | confidence | cost_usd 
+-------------------------------------------------------------------------+--------------------------------------+------------------+---------+-----------+----------+-------------------------------------------------------------------------------------------------------------------------------------+------------+----------
+ triage_656f7fec9613488b3dd772b8723b49cff1d9aac2abfe9ca39847e431a1f2de41 | bd682f54-f47d-4b30-9673-755c4d8a3c17 |                6 | propose | completed | written  | {"hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead", "triage_confidence": "1", "triage_disposition": "qualified"} |          1 | 0.005949
+ triage_68df51dec25d8e3878a19584e2d39674b10ba9e6e155d060b32b864f83fddbc4 | 3a7912eb-6687-4abe-b7ca-3e02a280e6ae |                6 | propose | completed | rejected |                                                                                                                                     |          1 | 0.005934
+(2 rows)
+
+ decision |                       approver                       |    comment    |         decided_at         |         resumed_at         
+----------+------------------------------------------------------+---------------+----------------------------+----------------------------
+ approved | script run by an AI coding agent (no person clicked) | v6 live check | 2026-12-01 14:28:01.086+00 | 2026-12-01 14:28:03.23+00
+ rejected | script run by an AI coding agent (no person clicked) | v6 live check | 2026-12-01 14:28:32.966+00 | 2026-12-01 14:28:33.502+00
+(2 rows)
+
+ hubspot_contact_id |     source     | triage_disposition |       disposition_at       
+--------------------+----------------+--------------------+----------------------------
+       610453636842 | hubspot_direct | qualified          | 2026-12-01 14:28:08.346+00
+       610444828358 | hubspot_direct |                    | 
+(2 rows)
+
+ id | subscription_type |  object_id   |   change_source    
+----+-------------------+--------------+--------------------
+  1 | object.creation   | 610453636842 | SCRIPT_BUILT_EVENT
+  2 | object.creation   | 610444828358 | SCRIPT_BUILT_EVENT
+(2 rows)
+
+  name  |   state   | count 
+--------+-----------+-------
+ triage | completed |     2
+(1 row)

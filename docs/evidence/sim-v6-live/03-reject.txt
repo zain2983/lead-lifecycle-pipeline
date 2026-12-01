@@ -1,0 +1,42 @@
+== tsx lead.ts 2
+{"at":"2026-12-01T14:28:21.832Z","msg":"contact created","status":201,"contactId":"610444828358","createdAt":"2026-12-01T14:28:21.454Z"}
+{"msg":"hubspot event routed","crmEventId":"2","portalId":"248175909","objectId":"610444828358","subscriptionType":"object.creation","attemptNumber":0,"decision":"enqueue","reason":"contact created","queue":"triage","jobId":"e08c0e85-d98b-5cb0-b45d-b0e6d3bd47a2","jobCreated":true}
+{"at":"2026-12-01T14:28:21.962Z","msg":"intake","received":1,"stored":1,"duplicates":0,"enqueued":1,"purged":0}
+
+== contact history before the decision
+200 read at 2026-12-01T14:28:32.803Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-01T14:28:21.454Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+
+== the approval's stored diff (read from the database before the decision)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               diff                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ {"checks": [{"name": "schema_valid", "detail": "ok", "passed": true}, {"name": "confidence_above_threshold", "detail": "ok", "passed": true}, {"name": "no_protected_overwrite", "detail": "ok", "passed": true}, {"name": "not_opted_out", "detail": "ok", "passed": true}, {"name": "no_backward_lifecycle", "detail": "ok", "passed": true}, {"name": "no_health_words", "detail": "ok", "passed": true}], "changes": [{"current": null, "property": "triage_disposition", "proposed": "qualified"}, {"current": null, "property": "triage_confidence", "proposed": "1"}, {"current": null, "property": "hs_lead_status", "proposed": "OPEN"}, {"current": "lead", "property": "lifecyclestage", "proposed": "marketingqualifiedlead"}], "proposal": {"owner": "sales_queue", "route": "sales", "extracted": [{"field": "job_title", "value": "Operations Manager", "evidence": "Operations Manager"}, {"field": "company_name", "value": "Ravi Harbor Desk", "evidence": "Ravi Harbor Desk"}, {"field": "intent", "value": "Please send a quote for 12 seats and book a call back this week.", "evidence": "Please send a quote for 12 seats and book a call back this week."}, {"field": "company_size", "value": "12 seats", "evidence": "12 seats"}, {"field": "timeline", "value": "this week", "evidence": "this week"}, {"field": "location", "value": "Lahore", "evidence": "Lahore"}], "rationale": "The sender asks for a quote and a call back this week.", "confidence": 1, "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead", "triage_disposition": "qualified"}, "contactId": "610444828358"}
+(1 row)
+
+== node decide.mjs 28f4a714-fa9f-4a68-b03b-557132595659 reject
+2026-12-01T14:28:32.959Z wrong passcode, reject -> 401 {"result":"wrong_passcode"}
+2026-12-01T14:28:32.967Z reject -> 200 {"result":"decided"}
+2026-12-01T14:28:32.975Z reject again -> 409 {"result":"already_decided"}
+2026-12-01T14:28:32.981Z approve afterwards -> 409 {"result":"already_decided"}
+
+== web log
+{"msg":"approval notification","runId":"triage_68df51dec25d8e3878a19584e2d39674b10ba9e6e155d060b32b864f83fddbc4","outcome":"created","approvalId":"28f4a714-fa9f-4a68-b03b-557132595659"}
+{"msg":"approval decision","approvalId":"28f4a714-fa9f-4a68-b03b-557132595659","result":"wrong_passcode"}
+{"msg":"approval decision","approvalId":"28f4a714-fa9f-4a68-b03b-557132595659","result":"decided"}
+{"msg":"approval decision","approvalId":"28f4a714-fa9f-4a68-b03b-557132595659","result":"already_decided"}
+{"msg":"approval decision","approvalId":"28f4a714-fa9f-4a68-b03b-557132595659","result":"already_decided"}
+
+== worker log
+{"at":"2026-12-01T14:28:22.641Z","msg":"triage lead upsert","jobId":"e08c0e85-d98b-5cb0-b45d-b0e6d3bd47a2","crmEventId":"2","portalId":"248175909","contactId":"610444828358","outcome":"created","leadId":"9369a780-f739-46f1-b95b-a334a9a30021","propose":"started","agentRunId":"faa6bdff-d6d3-4838-bef9-a7a98dda86c1","runId":"triage_68df51dec25d8e3878a19584e2d39674b10ba9e6e155d060b32b864f83fddbc4","ms":678}
+{"at":"2026-12-01T14:28:33.507Z","msg":"approval resumed","approvalId":"28f4a714-fa9f-4a68-b03b-557132595659","runId":"triage_68df51dec25d8e3878a19584e2d39674b10ba9e6e155d060b32b864f83fddbc4","resumeRunId":"3a7912eb-6687-4abe-b7ca-3e02a280e6ae","decision":"rejected"}
+{"at":"2026-12-01T14:28:38.590Z","msg":"agent run finished","runId":"triage_68df51dec25d8e3878a19584e2d39674b10ba9e6e155d060b32b864f83fddbc4","resumeRunId":"3a7912eb-6687-4abe-b7ca-3e02a280e6ae","status":"completed","outcome":"rejected"}
+
+== contact history after the rejected run finished: unchanged
+200 read at 2026-12-01T14:28:40.308Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-01T14:28:21.454Z","sourceType":"INTEGRATION","sourceId":"64126410"}]

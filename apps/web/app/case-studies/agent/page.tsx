@@ -16,6 +16,7 @@ const PHASE_6 = "docs/evidence/phase-6";
 const V2_LIVE = "docs/evidence/sim-v2-live";
 const V5 = "docs/evidence/v5";
 const V6 = "docs/evidence/v6";
+const V6_LIVE = "docs/evidence/sim-v6-live";
 
 function Source({ path, children }: { path: string; children: ReactNode }) {
   return <a href={`${REPO}/${path}`}>{children}</a>;
@@ -156,11 +157,12 @@ export default function AgentCaseStudy() {
         </li>
         <li>
           <strong>Approval before any write.</strong> The console is built for a person. In the live
-          runs on versions 1 and 2, an approval gave one history entry per written property, and a
-          rejection on version 2 wrote nothing. A script posted those decisions to the console’s
-          endpoint; no person clicked. (
+          runs on versions 1, 2 and 6, an approval gave one history entry per written property, and
+          a rejection on versions 2 and 6 wrote nothing. A script posted those decisions to the
+          console’s endpoint; no person clicked. (
           <Source path={`${PHASE_5}/04-e2e-approve.txt`}>Version 1 log</Source>,{" "}
-          <Source path={`${V2_LIVE}/README.md`}>version 2 runs</Source>)
+          <Source path={`${V2_LIVE}/README.md`}>version 2 runs</Source>,{" "}
+          <Source path={`${V6_LIVE}/README.md`}>version 6 runs</Source>)
         </li>
         <li>
           <strong>Read again before writing.</strong> If the record moved while the run waited, the
@@ -374,11 +376,12 @@ export default function AgentCaseStudy() {
           screen.
         </li>
         <li>
-          Version 6 has no live approval run. Live, version 2 has one approved write and one
-          rejection: two easy synthetic leads, one run each, both decided by a script an AI coding
-          agent ran. No person reviewed them. HubSpot did not deliver the trigger; a script built
-          the new-contact event. The numbers above come from saved snapshots in shadow mode. (
-          <Source path={`${V2_LIVE}/README.md`}>What was and wasn’t covered</Source>)
+          Live, version 6 has one approved write and one rejection, as version 2 has: two easy
+          synthetic leads for each version, one run each, all decided by a script an AI coding agent
+          ran. No person reviewed them. HubSpot did not deliver the trigger; a script built the
+          new-contact event. The quote check removed nothing in version 6’s two runs. The scores
+          above come from saved snapshots in shadow mode. (
+          <Source path={`${V6_LIVE}/README.md`}>What was and wasn’t covered</Source>)
         </li>
       </ul>
       <p>

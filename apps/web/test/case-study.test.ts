@@ -37,19 +37,30 @@ describe("/case-studies/agent", () => {
     expect(html).toContain("The customer is invented and all data is synthetic.");
   });
 
-  it("says who decided the live runs and what version 2's did not cover", () => {
+  it("says who decided the live runs and what they did not cover", () => {
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
     expect(text).toContain(
       "A script posted those decisions to the console’s endpoint; no person clicked.",
     );
-    expect(text).toContain("Live, version 2 has one approved write and one rejection");
+    expect(text).toContain("Live, version 6 has one approved write and one rejection");
+    expect(text).toContain("The quote check removed nothing in version 6’s two runs.");
+    expect(text).not.toContain("no live approval run");
     expect(text).toContain("HubSpot did not deliver the trigger");
     expect(text).not.toContain("approval used version 1");
-    const evidence = (file: string) =>
-      readFileSync(path.join(root, "docs/evidence/sim-v2-live", file), "utf8");
-    expect(evidence("02-approve.txt")).toContain("approve -> 200");
-    expect(evidence("03-reject.txt")).toContain('"outcome":"rejected"');
-    expect(evidence("06-database.txt").match(/no person clicked/g)).toHaveLength(2);
+    for (const run of ["sim-v2-live", "sim-v6-live"]) {
+      const evidence = (file: string) =>
+        readFileSync(path.join(root, "docs/evidence", run, file), "utf8");
+      expect(evidence("02-approve.txt")).toContain("approve -> 200");
+      expect(evidence("03-reject.txt")).toContain('"outcome":"rejected"');
+      expect(evidence("06-database.txt").match(/no person clicked/g)).toHaveLength(2);
+    }
+    const trace = readFileSync(
+      path.join(root, "docs/evidence/sim-v6-live/05-sim-trace.txt"),
+      "utf8",
+    );
+    expect(trace.match(/"quoteCheck": \{"failed": \[\], "downgradedFrom": null\}/g)).toHaveLength(
+      2,
+    );
   });
 
   it("shows the held-out numbers of the generated reports", () => {
@@ -91,7 +102,6 @@ describe("/case-studies/agent", () => {
     expect(gate).toContain("gate: v6 against v2: PASS");
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
     expect(text).toContain("Version 6 is the running version.");
-    expect(text).toContain("Version 6 has no live approval run.");
     expect(text).not.toContain("still the running version");
   });
 
