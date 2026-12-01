@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
+import { buildApplyRequest } from "@repo/dest-microsoft-ads";
 import type { Job } from "@repo/queue";
+import { demoLeads, evalFixtures } from "@repo/synthetic";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { sendRuleProblems } from "../../microsoft-ads/src/payload.ts";
 import { storeIdentifiers } from "../src/events.ts";
 import { createConversionHandler } from "../src/handlers.ts";
 import { redeliver } from "../src/redeliver.ts";
@@ -316,5 +319,22 @@ describe("a TikTok send with no answer", () => {
     expect((await world.rows(event.id)).status).toMatchObject([
       { state: "unknown", reason: "unknown; retry withheld: dedup_window_passed" },
     ]);
+  });
+});
+
+describe("the synthetic generator's Microsoft click IDs", () => {
+  it("pass the client's rule for anything it sends", () => {
+    const clicks = [1, 42, 100].flatMap((seed) =>
+      [...demoLeads(seed), ...evalFixtures(seed)].flatMap((l) => l.click?.msclkid ?? []),
+    );
+    expect(clicks.length).toBeGreaterThan(0);
+    for (const msclkid of clicks) {
+      const built = buildApplyRequest(
+        { action: "lead", sensitive: false, eventTime: NOW, value: 104, msclkid },
+        NOW,
+      );
+      if (!built.ok) throw new Error(built.problems.join("; "));
+      expect(sendRuleProblems(built.request)).toEqual([]);
+    }
   });
 });

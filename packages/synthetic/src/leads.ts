@@ -51,7 +51,7 @@ export interface SyntheticConsent {
 export interface SyntheticClick {
   channel: Channel;
   clickedAt: LeadTimes;
-  /** Click IDs are synthetic and labelled as such (gclid and fbclid carry a `synthetic-` prefix). */
+  /** Click IDs are synthetic and labelled as such: each carries a `synthetic-` prefix. */
   gclid: string | null;
   fbclid: string | null;
   /** Meta's documented formats: `fb.1.<ms>.<fbclid>` and `fb.1.<ms>.<random>`. */
@@ -401,7 +401,7 @@ function buildClick(
         : { source: "bing", medium: "cpc", campaign };
   const gclid = channel === "google" ? `synthetic-gclid-${rng.hex(24)}` : null;
   const fbclid = channel === "meta" ? `synthetic-fbclid-${rng.hex(24)}` : null;
-  const msclkid = channel === "microsoft" ? rng.hex(32) : null;
+  const msclkid = channel === "microsoft" ? `synthetic-msclkid-${rng.hex(32)}` : null;
   const params = new URLSearchParams({
     utm_source: utm.source,
     utm_medium: utm.medium,
