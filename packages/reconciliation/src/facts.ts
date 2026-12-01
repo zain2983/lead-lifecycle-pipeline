@@ -2,6 +2,7 @@ import { CLICK_ID_NAMES, resolveClickIds } from "@repo/core";
 import type { Prisma, PrismaClient } from "@repo/db";
 import {
   CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   CONVERSION_TRIGGERS,
   deadLetterQueueName,
   HUBSPOT_UPSERT_QUEUE,
@@ -90,7 +91,7 @@ export interface SalesforceChangeFact {
 
 /** A conversion and its ledger, without the JSON nothing here reads (it is most of the memory). */
 const EVENT_ROWS = {
-  omit: { routingDecision: true },
+  omit: { routingDecision: true, crmClicks: true },
   include: {
     deliveryStatuses: true,
     deliveryAttempts: { orderBy: { id: "asc" } },
@@ -486,10 +487,9 @@ async function loadJobs(
     `${schema}.job`,
   );
   if (!found?.present) return { jobs: [], available: false };
-  const queues = [...CONVERSION_QUEUES, HUBSPOT_UPSERT_QUEUE].flatMap((q) => [
-    q,
-    deadLetterQueueName(q),
-  ]);
+  const queues = [CONVERSION_RECORD_QUEUE, ...CONVERSION_QUEUES, HUBSPOT_UPSERT_QUEUE].flatMap(
+    (q) => [q, deadLetterQueueName(q)],
+  );
   const rows = await prisma.$queryRawUnsafe<
     { name: string; state: string; data: unknown; output: unknown }[]
   >(

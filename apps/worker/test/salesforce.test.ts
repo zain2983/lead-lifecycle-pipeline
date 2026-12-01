@@ -15,7 +15,9 @@ import {
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import {
   createConversionHandler,
+  createRecordHandler,
   type DeliveryDeps,
+  type FollowUp,
   QUEUE_OF,
   RetryableDeliveryError,
 } from "@repo/delivery";
@@ -24,14 +26,14 @@ import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { createMetaClient } from "@repo/dest-meta-capi";
 import { startFakeMeta } from "@repo/dest-meta-capi/testing";
 import {
-  CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   ensureQueues,
   type Job,
   PermanentJobError,
   type PgBoss,
 } from "@repo/queue";
 import { createIsolatedSchema, type IsolatedSchema } from "@repo/queue/testing";
-import { reconcile } from "@repo/reconciliation";
+import { reconcile, trace } from "@repo/reconciliation";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { consumeSalesforce, rereadSalesforceGaps } from "../src/salesforce.ts";
 
@@ -197,6 +199,33 @@ async function startWorld() {
     ...over,
   });
 
+  type Recorded = Record<string, unknown> & {
+    conversionEventId?: string;
+    destinations?: Partial<Record<AdDestinationName, string>>;
+  };
+
+  /** One result per destination: its send, run now, or what the fan-out settled. */
+  async function fannedOut(recorded: Recorded, sends: FollowUp[]) {
+    const { destinations, conversionEventId, action } = recorded;
+    if (!destinations) return [recorded as Record<string, unknown>];
+    const results: Record<string, unknown>[] = [];
+    for (const destination of AD_DESTINATIONS) {
+      const send = sends.find((f) => f.queue === QUEUE_OF[destination]);
+      if (destinations[destination] === "queued" && send) {
+        const job = { id: send.id, data: send.data } as unknown as Job<unknown>;
+        const result = (await createConversionHandler(destination, deps)(job)) as object;
+        results.push({ destination, action, ...result });
+      } else {
+        const status = await prisma.deliveryStatus.findFirst({
+          where: { conversionEventId, destination },
+        });
+        results.push({ destination, action, state: status?.state, reason: status?.reason });
+      }
+    }
+    sends.length = 0;
+    return results;
+  }
+
   /** Run this org's waiting jobs, as the worker would, in the order pg-boss gives them. */
   async function work() {
     const results: Record<string, unknown>[] = [];
@@ -208,19 +237,23 @@ async function startWorld() {
         })
       ).map((row) => row.id.toString()),
     );
-    for (const queue of CONVERSION_QUEUES) {
-      const destination = AD_DESTINATIONS.find((d) => QUEUE_OF[d] === queue) as AdDestinationName;
-      const handler = createConversionHandler(destination, deps);
-      for (;;) {
-        const jobs = await boss.fetch<{ changeId: string }>(queue, { batchSize: 20 });
-        if (jobs.length === 0) break;
-        for (const job of jobs) {
-          if (ids.has(job.data.changeId)) {
-            const result = (await handler(job as Job<unknown>)) as Record<string, unknown>;
-            results.push({ destination, ...result });
-          }
-          await boss.complete(queue, job.id);
+    const sends: FollowUp[] = [];
+    const record = createRecordHandler({
+      ...deps,
+      schedule: async (followUp) => void sends.push(followUp),
+    });
+    for (;;) {
+      const jobs = await boss.fetch<{ changeId: string }>(CONVERSION_RECORD_QUEUE, {
+        batchSize: 20,
+      });
+      if (jobs.length === 0) break;
+      for (const job of jobs) {
+        if (ids.has(job.data.changeId)) {
+          results.push(
+            ...(await fannedOut((await record(job as Job<unknown>)) as Recorded, sends)),
+          );
         }
+        await boss.complete(CONVERSION_RECORD_QUEUE, job.id);
       }
     }
     return results;
@@ -449,6 +482,44 @@ describe("the reconciliation (recon-2)", () => {
         ["all", "lost_or_pending", "salesforce_gap", 1],
       ].sort((a, b) => String(a).localeCompare(String(b))),
     );
+    // `ops trace` walks the same changes: the conversion's through its checks, the others as missing.
+    const traced = (salesforce?: typeof world.config) =>
+      trace(prisma, {
+        from: "2026-11-29",
+        to: "2026-11-29",
+        now: new Date("2026-12-05T00:00:00Z"),
+        scope: { siteIds: [site?.siteId as string] },
+        pgBossSchema: schema.schema,
+        salesforce,
+        sample: 100,
+      });
+    const { records } = await traced(world.config);
+    const converted = records.find((r) => r.kind === "conversion" && r.destination === "meta");
+    expect(converted?.checks.stage_met_filter).toEqual({
+      verdict: "pass",
+      detail: "Salesforce Opportunity StageName = Closed Won, by person",
+    });
+    expect(converted?.checks.offline_timestamp).toEqual({
+      verdict: "pass",
+      detail: "recorded and sent",
+    });
+    expect(converted?.checks.kept_in_crm.verdict).toBe("not_checked");
+    const missing = records.filter(
+      (r) => r.kind === "change_without_conversion" && r.destination === "meta",
+    );
+    expect(missing.every((r) => r.recordId.startsWith("sf:") && r.leadId === lead.id)).toBe(true);
+    expect(
+      missing.map((r) => [r.reconciliation, r.checks.stage_met_filter.verdict]).sort(),
+    ).toEqual([
+      ["stage_events: excluded_by_policy already_counted", "fail"],
+      ["stage_events: excluded_by_policy not_a_sales_user", "fail"],
+      ["stage_events: excluded_by_policy own_change", "fail"],
+      ["stage_events: lost_or_pending salesforce_gap", "not_checked"],
+    ]);
+    // Without the settings the filter can't be checked, and isn't counted as passed.
+    const unchecked = (await traced()).records.find((r) => r.kind === "conversion");
+    expect(unchecked?.checks.stage_met_filter.verdict).toBe("not_checked");
+
     // Without the stage settings, a change nothing answered for is said to be unexplained.
     const blind = await run();
     expect(blind.unexplained.filter((u) => u.hop === "stage_events").map((u) => u.why)).toEqual(
@@ -469,9 +540,9 @@ describe("changes that don't count", () => {
     await world.consume();
     const results = await world.work();
     expect(results.map((r) => r.reason).sort()).toEqual([
-      // Once per conversion queue, four each.
-      ...Array(4).fill("not_a_sales_user"),
-      ...Array(4).fill("own_change"),
+      // Once each: one job a change.
+      "not_a_sales_user",
+      "own_change",
     ]);
     expect(await world.events(lead.id)).toEqual([]);
     expect(meta.requests).toEqual([]);
@@ -523,7 +594,7 @@ describe("several records and late links", () => {
     const opportunity = fakeId("006");
     world.bus.publish(world.stage(opportunity, "Closed Won"));
     await world.consume();
-    expect((await world.work()).map((r) => r.reason)).toEqual(Array(4).fill("not_linked"));
+    expect((await world.work()).map((r) => r.reason)).toEqual(["not_linked"]);
     // The lead record, then its conversion by a sales user: a later batch.
     world.bus.publish(
       {

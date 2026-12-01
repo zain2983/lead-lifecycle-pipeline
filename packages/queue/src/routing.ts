@@ -1,5 +1,5 @@
 import { deterministicJobId } from "@repo/core";
-import { CONVERSION_QUEUES, contactKey, TRIAGE_QUEUE } from "./queues.ts";
+import { CONVERSION_RECORD_QUEUE, contactKey, TRIAGE_QUEUE } from "./queues.ts";
 
 /**
  * Where one stored HubSpot webhook event goes (PLAN Phases 4.1 and 10.1). The webhook intake calls only
@@ -7,8 +7,8 @@ import { CONVERSION_QUEUES, contactKey, TRIAGE_QUEUE } from "./queues.ts";
  * with the lead's facts (`routeToDestination` in @repo/core).
  *
  * - A contact's `object.creation` → `triage`, whatever made the contact (a person, an import, our seed).
- * - A stage or disposition change → both conversion queues, whoever made it (the sales simulator writes
- *   through the API too).
+ * - A stage or disposition change → one `conversion-record` job, whoever made it (the sales simulator
+ *   writes through the API too). The worker fans it out to the destinations.
  * - **Loop guard:** a property change never goes to `triage`, so the HubSpot write an approval makes can't
  *   start another triage run. Changes made by an integration are marked `ownChange`. The guard is about
  *   property changes only, never about `object.creation`.
@@ -57,7 +57,7 @@ export interface TriageJobData {
 }
 
 /**
- * The payload of a `conversion-*` job made by the intake. A deal event carries only the deal's ID: the
+ * The payload of the `conversion-record` job made by the intake. A deal event carries only the deal's ID: the
  * worker resolves the contact. `contactId` is set for contact events (a privacy purge matches on it).
  */
 export interface ConversionCrmJobData {
@@ -81,7 +81,7 @@ export type RoutingDecision =
   | { action: "enqueue"; queue: typeof TRIAGE_QUEUE; reason: string }
   | {
       action: "enqueue_conversion";
-      queues: typeof CONVERSION_QUEUES;
+      queue: typeof CONVERSION_RECORD_QUEUE;
       objectType: "contact" | "deal";
       reason: string;
       /** A property change our own integration may have made. It never goes back to triage. */
@@ -121,7 +121,7 @@ export function routeCrmEvent(event: RoutableCrmEvent): RoutingDecision {
   if (CONVERSION_TRIGGERS[subscriptionType]?.includes(propertyName ?? "")) {
     return {
       action: "enqueue_conversion",
-      queues: CONVERSION_QUEUES,
+      queue: CONVERSION_RECORD_QUEUE,
       objectType: subscriptionType === "deal.propertyChange" ? "deal" : "contact",
       reason: `${what}: stage or disposition change${guard}`,
       ...ownChange,

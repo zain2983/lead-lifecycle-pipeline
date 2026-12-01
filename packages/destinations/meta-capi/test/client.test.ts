@@ -103,3 +103,18 @@ describe("Meta CAPI client", () => {
     });
   });
 });
+
+describe("Retry-After", () => {
+  it("is read from a refusal, which stays rate_limited", async () => {
+    const fetch = async () =>
+      new Response(JSON.stringify({ error: { code: 17 } }), {
+        status: 429,
+        headers: { "retry-after": "120" },
+      });
+    expect(await client({ fetch }).send([event()])).toMatchObject({
+      status: "rejected",
+      errorClass: "rate_limited",
+      retryAfterMs: 120_000,
+    });
+  });
+});

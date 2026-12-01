@@ -114,4 +114,30 @@ describe("retry only what the class says is retryable", () => {
       errorClass: "retry_later",
     });
   });
+
+  it("carries a Retry-After to the queue's retry, from a platform and from HubSpot", async () => {
+    const job = await sql();
+    world.meta.failNext({ ...meta(429, 17), headers: { "retry-after": "120" } });
+    await expect(world.run("meta", job)).rejects.toMatchObject({
+      name: "RetryableDeliveryError",
+      errorClass: "rate_limited",
+      retryAfterMs: 120_000,
+    });
+    world.hubspot.failNext(
+      { path: /./ },
+      { status: 429, body: { policyName: "DAILY" }, headers: { "retry-after": "3600" } },
+    );
+    await expect(world.run("google", job)).rejects.toMatchObject({
+      errorClass: "retry_later",
+      retryAfterMs: 3_600_000,
+    });
+  });
+
+  it("defers a retry_later answer at least as long as it asks", async () => {
+    const job = await sql();
+    const asked = 2 * DEFER_MS;
+    world.meta.failNext({ ...meta(400, 368), headers: { "retry-after": String(asked / 1000) } });
+    await world.run("meta", job);
+    expect(world.scheduled[0]?.startAfter.getTime()).toBe(world.clock.now.getTime() + asked);
+  });
 });

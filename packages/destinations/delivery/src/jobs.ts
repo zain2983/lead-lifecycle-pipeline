@@ -8,12 +8,15 @@ export interface SalesforceChangeJobData {
 }
 
 /**
- * The jobs on a `conversion-*` queue. `crm_change` comes from the webhook intake, `salesforce_change`
- * from the Salesforce subscription; `send` and `poll` are follow-ups. A website `lead` made by the form (Phase 9) is a `send`. No job holds personal data.
+ * The jobs on the `conversion-*` queues. On `conversion-record`: `crm_change` from the webhook intake,
+ * `salesforce_change` from the Salesforce subscription, `fan_out` for a website `lead` made by the form.
+ * On a destination's queue: `send` and `poll`. (A destination queue still takes a change itself, for jobs
+ * queued before `conversion-record`.) No job holds personal data.
  */
 export type DeliveryJobData =
   | ConversionCrmJobData
   | SalesforceChangeJobData
+  | { kind: "fan_out"; conversionEventId: string }
   | { kind: "send"; conversionEventId: string }
   | {
       kind: "poll";
@@ -47,6 +50,7 @@ export function parseDeliveryJob(data: unknown): DeliveryJobData {
     case "salesforce_change":
       need("changeId", NUMERIC);
       break;
+    case "fan_out":
     case "send":
       need("conversionEventId", UUID);
       break;
@@ -60,6 +64,20 @@ export function parseDeliveryJob(data: unknown): DeliveryJobData {
       throw new TypeError(`conversion job: unknown kind ${String(job.kind)}`);
   }
   return job as unknown as DeliveryJobData;
+}
+
+/** The FIFO key of one Salesforce record's jobs. */
+export const salesforceJobKey = (row: { orgId: string; recordId: string }) =>
+  `sf:${row.orgId}:${row.recordId}`;
+
+/** The job that fans a website `lead` out to the destinations. */
+export function fanOutJob(queue: string, conversionEventId: string) {
+  return {
+    queue,
+    data: { kind: "fan_out", conversionEventId } satisfies DeliveryJobData,
+    id: deterministicJobId(`${queue}:fan-out:${conversionEventId}`),
+    singletonKey: `wait:${conversionEventId}`,
+  };
 }
 
 export function sendJob(queue: string, conversionEventId: string, startAfter: Date) {

@@ -1,6 +1,7 @@
 import { loadEnv } from "@repo/core";
 import {
   APP_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   conversionJobKey,
   drainQueues,
   ensureQueues,
@@ -48,15 +49,16 @@ describe("on the queues", () => {
     const send = async (value: string) => {
       const job = await world.change({ objectId: contact.id, value });
       const singletonKey = conversionJobKey(world.portalId, "contact", contact.id);
-      for (const queue of Object.keys(handlers)) await boss.send(queue, job, { singletonKey });
+      await boss.send(CONVERSION_RECORD_QUEUE, job, { singletonKey });
     };
     await send("salesqualifiedlead");
     const first = await drainQueues(boss, handlers, { timeoutSeconds: 20 });
-    expect(first).toMatchObject({ processed: 4, failed: 0 });
+    // The change is recorded and fanned out, then sent to the two destinations that are configured.
+    expect(first).toMatchObject({ processed: 3, failed: 0 });
     // The same contact's next change runs while the first one's status check is still 30 minutes away.
     await send("marketingqualifiedlead");
     const second = await drainQueues(boss, handlers, { timeoutSeconds: 20 });
-    expect(second).toMatchObject({ processed: 4, failed: 0 });
+    expect(second).toMatchObject({ processed: 3, failed: 0 });
 
     const waiting = (await boss.findJobs<{ kind: string }>("conversion-google")).filter(
       (job) => job.state === "created",

@@ -38,6 +38,7 @@ export function hubspotFormFromEnv(
     clientSecret: app.HUBSPOT_CLIENT_SECRET,
     tokenUrl: app.HUBSPOT_OAUTH_TOKEN_URL,
     encryptionKey: parseEncryptionKey(app.TOKEN_ENCRYPTION_KEY),
+    rateLimit: app.HUBSPOT_RATE_LIMIT,
     store: prismaOAuthTokenStore(prisma),
     log,
   });
@@ -49,6 +50,7 @@ export function hubspotFormFromEnv(
         baseUrl: app.HUBSPOT_API_BASE_URL,
         timeoutMs: INLINE_UPSERT_MS,
         maxRetries: 0,
+        signal,
         fetch: (input, init) =>
           fetch(input, {
             ...init,

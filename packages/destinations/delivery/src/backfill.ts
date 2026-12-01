@@ -1,6 +1,7 @@
 import { AD_DESTINATIONS } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
 import {
+  CONVERSION_QUEUES,
   type ConversionCrmJobData,
   conversionJobKey,
   crmEventJobId,
@@ -14,7 +15,8 @@ import type { DeliveryJobData } from "./jobs.ts";
  * Make the conversion jobs that should exist and don't (`pnpm ops backfill`), from the database alone:
  *
  * 1. a stored stage or disposition change that led to no conversion event and has no job (changes received
- *    before delivery existed, or whose job is gone): the job the intake would have sent;
+ *    before delivery existed, or whose job is gone): the job the intake would have sent. A change that still
+ *    has a job on a destination queue (queued before `conversion-record`) is left to it;
  * 2. a recorded conversion event with no ledger row for a destination: a `send` job.
  *
  * It decides nothing: the worker maps, routes and consults the ledger as for any job. Job IDs are
@@ -42,6 +44,8 @@ export interface BackfillItem {
 interface Planned extends Omit<BackfillItem, "action" | "why"> {
   data: DeliveryJobData;
   singletonKey: string;
+  /** Where an earlier version queued the same work. */
+  alsoAt?: { queue: string; jobId: string }[];
 }
 
 async function plan(prisma: PrismaClient, options: BackfillOptions): Promise<Planned[]> {
@@ -77,16 +81,18 @@ async function plan(prisma: PrismaClient, options: BackfillOptions): Promise<Pla
       ...(objectType === "contact" ? { contactId: change.objectId.toString() } : {}),
       occurredAt: change.occurredAt.toISOString(),
     };
-    for (const queue of decision.queues) {
-      planned.push({
+    planned.push({
+      queue: decision.queue,
+      source: "crm_event",
+      sourceId: change.id.toString(),
+      jobId: crmEventJobId(decision.queue, change.dedupeKey),
+      data,
+      singletonKey: conversionJobKey(change.portalId, objectType, change.objectId),
+      alsoAt: CONVERSION_QUEUES.map((queue) => ({
         queue,
-        source: "crm_event",
-        sourceId: change.id.toString(),
         jobId: crmEventJobId(queue, change.dedupeKey),
-        data,
-        singletonKey: conversionJobKey(change.portalId, objectType, change.objectId),
-      });
-    }
+      })),
+    });
   }
   const events = await prisma.conversionEvent.findMany({
     where: {
@@ -119,8 +125,12 @@ export async function backfill(
   options: BackfillOptions,
 ): Promise<BackfillItem[]> {
   const items: BackfillItem[] = [];
-  for (const { data, singletonKey, ...item } of await plan(prisma, options)) {
-    const [existing] = await boss.findJobs(item.queue, { id: item.jobId });
+  for (const { data, singletonKey, alsoAt = [], ...item } of await plan(prisma, options)) {
+    let [existing] = await boss.findJobs(item.queue, { id: item.jobId });
+    for (const { queue, jobId } of alsoAt) {
+      if (existing) break;
+      [existing] = await boss.findJobs(queue, { id: jobId });
+    }
     if (existing) {
       items.push({ ...item, action: "skip", why: `its job is ${existing.state}` });
     } else if (!options.apply) {

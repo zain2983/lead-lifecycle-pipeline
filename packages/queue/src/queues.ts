@@ -8,6 +8,11 @@ import type { PgBoss, Queue, QueueResult } from "pg-boss";
 
 /** Triage calls Sim, which only the local worker can reach, so only the local worker consumes it. */
 export const TRIAGE_QUEUE = "triage";
+/**
+ * One stage change (or website lead) → its conversion, read from the CRM once, then a `send` job on each
+ * configured destination's queue.
+ */
+export const CONVERSION_RECORD_QUEUE = "conversion-record";
 /** Conversion delivery, one queue per destination. Defined in Phase 4, fed from Phase 10. */
 export const CONVERSION_GOOGLE_QUEUE = "conversion-google";
 export const CONVERSION_META_QUEUE = "conversion-meta";
@@ -103,6 +108,7 @@ export const APP_QUEUES: readonly AppQueueDefinition[] = [
     onDeadLetter: "release",
     drainableAfterResponse: false,
   },
+  holdQueue(CONVERSION_RECORD_QUEUE),
   ...CONVERSION_QUEUES.map(holdQueue),
   holdQueue(HUBSPOT_UPSERT_QUEUE),
 ];

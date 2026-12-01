@@ -1,6 +1,7 @@
 import type { ErrorClass } from "@repo/core";
 import { HubSpotApiError, HubSpotOutcomeUnknownError } from "./api.ts";
 import { HubSpotContractError } from "./contact-read.ts";
+import { HubSpotRateLimitedError } from "./limiter.ts";
 import { HubSpotOAuthError } from "./oauth.ts";
 import { HubSpotNotInstalledError } from "./token-manager.ts";
 
@@ -39,6 +40,7 @@ export function classifyHubSpotResponse(status: number, body: string): ErrorClas
 export function classifyHubSpotError(error: unknown): ErrorClass | null {
   if (error instanceof HubSpotApiError) return classifyHubSpotResponse(error.status, error.body);
   if (error instanceof HubSpotOutcomeUnknownError) return "transient";
+  if (error instanceof HubSpotRateLimitedError) return "rate_limited";
   if (error instanceof HubSpotNotInstalledError) return "config";
   if (error instanceof HubSpotContractError) return "unclassified";
   if (error instanceof HubSpotOAuthError) {

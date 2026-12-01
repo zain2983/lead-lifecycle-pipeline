@@ -8,7 +8,6 @@ import {
   type RouteDecision,
   routeToDestination,
 } from "@repo/core";
-import { getConversionContact, HubSpotNotInstalledError } from "@repo/crm-hubspot";
 import type { ConversionEvent, Lead, Site } from "@repo/db";
 import {
   classifyGoogleProcessingReason,
@@ -42,6 +41,7 @@ import {
   CONVERSION_MICROSOFT_QUEUE,
   CONVERSION_TIKTOK_QUEUE,
 } from "@repo/queue";
+import { crmClicksFor } from "./crm-clicks.ts";
 import type {
   DeliveryDeps,
   GoogleDelivery,
@@ -69,6 +69,8 @@ export class RetryableDeliveryError extends Error {
   constructor(
     message: string,
     readonly errorClass?: ErrorClass,
+    /** The platform's `Retry-After`: the queue retries no sooner (queue/settle.ts). */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -87,6 +89,28 @@ export const QUEUE_OF: Record<AdDestinationName, string> = {
 
 /** Optional destinations: without credentials their events are withheld, not left waiting (ADR 0016). */
 const OFF_UNLESS_CONFIGURED: readonly AdDestinationName[] = ["microsoft", "tiktok"];
+
+/**
+ * Whether this site sends to a destination, and this process is set up for it. Google and Meta without
+ * credentials still count: their events wait for them (ADR 0016).
+ */
+export function sendsTo(
+  deps: DeliveryDeps,
+  site: Site,
+  destination: AdDestinationName,
+  action: ConversionEvent["action"],
+): boolean {
+  // With credentials but no conversion action of that name, the account isn't set up for this event.
+  const actionMissing =
+    destination === "google" &&
+    deps.google !== undefined &&
+    !deps.google.conversionActionIds.has(platformEventName("google", action, site.sensitive));
+  return (
+    siteSendsTo(site, destination) &&
+    !actionMissing &&
+    !(OFF_UNLESS_CONFIGURED.includes(destination) && !deps[destination])
+  );
+}
 
 /** How often a row without credentials is looked at again. */
 export const CREDENTIAL_RECHECK_MS = 60 * 60_000;
@@ -147,8 +171,9 @@ async function retryAs(
   retry: "now" | "later" | "never",
   errorClass: ErrorClass,
   message: string,
+  retryAfterMs?: number,
 ): Promise<void> {
-  if (retry === "now") throw new RetryableDeliveryError(message, errorClass);
+  if (retry === "now") throw new RetryableDeliveryError(message, errorClass, retryAfterMs);
   if (retry !== "later") return;
   const { deps, row, ledger, now } = context;
   const deferred = await deps.prisma.deliveryAttempt.count({
@@ -163,8 +188,9 @@ async function retryAs(
     );
     return;
   }
+  const wait = Math.max(DEFER_MS, retryAfterMs ?? 0);
   await deps.schedule(
-    sendJob(QUEUE_OF[row.destination], row.conversionEventId, new Date(now().getTime() + DEFER_MS)),
+    sendJob(QUEUE_OF[row.destination], row.conversionEventId, new Date(now().getTime() + wait)),
   );
 }
 
@@ -233,31 +259,17 @@ export async function deliver(
   if (retracted > 0) return withheld("lead_retracted", DISPOSITION_RULE_VERSION);
   if (!site) return withheld("destination_not_configured");
 
-  let contact = null;
-  if (lead.hubspotPortalId && lead.hubspotContactId) {
-    try {
-      contact = await getConversionContact(
-        deps.clientFor(lead.hubspotPortalId),
-        lead.hubspotContactId,
-      );
-    } catch (error) {
-      if (!(error instanceof HubSpotNotInstalledError)) throw error;
-    }
+  // Settled before HubSpot is read.
+  if (!sendsTo(deps, site, destination, event.action)) {
+    return withheld("destination_not_configured");
   }
+  const contact = await crmClicksFor(deps, event, lead, now());
   const facts = await leadFacts(prisma, lead, contact, now());
   const delivery = deps[destination];
-  // With credentials but no conversion action of that name, the account isn't set up for this event.
-  const actionMissing =
-    destination === "google" &&
-    deps.google !== undefined &&
-    !deps.google.conversionActionIds.has(platformEventName("google", event.action, site.sensitive));
   const websiteEvent = event.action === "lead" && event.recordedBy === "website";
   const decision = routeToDestination(destination, {
     site,
-    destinationConfigured:
-      siteSendsTo(site, destination) &&
-      !actionMissing &&
-      !(OFF_UNLESS_CONFIGURED.includes(destination) && !delivery),
+    destinationConfigured: true,
     websiteEvent,
     repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),
     eventTime: event.eventTime,
@@ -353,6 +365,7 @@ async function recordSend(
     request: object;
     response: unknown;
     httpStatus: number | null;
+    retryAfterMs?: number;
   } & (
     | { status: "accepted" }
     | { status: "partial"; reason: string }
@@ -390,6 +403,7 @@ async function recordSend(
       decided.retry,
       failure.errorClass,
       `${row.destination}: ${failure.reason}`,
+      sent.retryAfterMs,
     );
   }
   return next;
@@ -460,7 +474,10 @@ async function sendMicrosoft(
       context.unanswered,
       now(),
     );
-    if (retry) throw new RetryableDeliveryError(`microsoft: ${error.message}`, error.errorClass);
+    if (retry) {
+      const { message, errorClass, retryAfterMs } = error;
+      throw new RetryableDeliveryError(`microsoft: ${message}`, errorClass, retryAfterMs);
+    }
     return { state, reason };
   }
   if (outcome.status === "invalid") return refusedLocally(context, outcome.problems);
@@ -575,6 +592,7 @@ async function sendGoogle(context: Context, google: GoogleDelivery): Promise<Del
         decided.retry,
         failure.errorClass,
         `google ${mode}: ${failure.reason}`,
+        outcome.retryAfterMs,
       );
     }
     return { failed: failure !== null, next };
@@ -594,7 +612,10 @@ async function sendGoogle(context: Context, google: GoogleDelivery): Promise<Del
         context.unanswered,
         now(),
       );
-      if (retry) throw new RetryableDeliveryError(`google: ${error.message}`, error.errorClass);
+      if (retry) {
+        const { message, errorClass, retryAfterMs } = error;
+        throw new RetryableDeliveryError(`google: ${message}`, errorClass, retryAfterMs);
+      }
       return { status: "no_token" as const, next: { state, reason } };
     }
   };
@@ -652,6 +673,8 @@ export async function pollGoogle(deps: DeliveryDeps, job: Poll): Promise<Deliver
   if (standing.kind !== "processing" || standing.requestId !== job.requestId) {
     return { state: "skipped", reason: "nothing waits on this request" };
   }
+  /** Google's `Retry-After`, on a status check or the token it needed. */
+  let asked = 0;
   const again = async () => {
     const delay = nextPollDelaySeconds(job.poll + 1, elapsed());
     if (delay === null) return false;
@@ -659,7 +682,7 @@ export async function pollGoogle(deps: DeliveryDeps, job: Poll): Promise<Deliver
       pollJob(
         QUEUE_OF.google,
         { ...job, poll: job.poll + 1 },
-        new Date(now().getTime() + delay * 1000),
+        new Date(now().getTime() + Math.max(delay * 1000, asked)),
       ),
     );
     return true;
@@ -674,7 +697,9 @@ export async function pollGoogle(deps: DeliveryDeps, job: Poll): Promise<Deliver
   } catch (error) {
     // No token: nothing was asked. Poll again until the 24 hours are over.
     if (!(error instanceof GoogleAuthError)) throw error;
+    asked = error.retryAfterMs ?? 0;
   }
+  asked = answer?.retryAfterMs ?? asked;
   const outcome = answer?.status === "answered" ? answer.outcome : null;
 
   let next: {

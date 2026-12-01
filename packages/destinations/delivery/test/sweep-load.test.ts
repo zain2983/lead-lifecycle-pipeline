@@ -100,7 +100,8 @@ describe("the sweeper under conversion load", () => {
       schema: isolated.schema,
     });
     const seconds = (Date.now() - started) / 1000;
-    const total = CONTACTS * WORKED.length;
+    // And a send to each of the two configured destinations, from each change's fan-out.
+    const total = CONTACTS * WORKED.length + CONTACTS * 2;
     console.info(
       JSON.stringify({
         msg: "sweep under load",

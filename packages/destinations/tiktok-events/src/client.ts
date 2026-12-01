@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@repo/core";
+import { type ErrorClass, retryAfterOf } from "@repo/core";
 import { z } from "zod";
 import { classifyTikTokError } from "./errors.ts";
 import { sendRuleProblems, type TikTokEvent } from "./payload.ts";
@@ -45,6 +45,8 @@ export type TikTokOutcome = {
   /** TikTok's answer as it came: parsed JSON, else the text (truncated). Null when none came. */
   response: unknown;
   requestId: string | null;
+  /** From the answer's `Retry-After`: the least a retry waits. */
+  retryAfterMs?: number;
 } & (
   | { status: "accepted" }
   | { status: "partial"; reason: string }
@@ -79,6 +81,7 @@ export function createTikTokClient(config: TikTokConfig) {
       };
       let httpStatus: number;
       let text: string;
+      let wait: { retryAfterMs?: number };
       try {
         const answer = await send(url, {
           method: "POST",
@@ -87,6 +90,7 @@ export function createTikTokClient(config: TikTokConfig) {
           signal: AbortSignal.timeout(timeoutMs),
         });
         httpStatus = answer.status;
+        wait = retryAfterOf(answer.headers);
         text = await answer.text();
       } catch (cause) {
         const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
@@ -114,6 +118,7 @@ export function createTikTokClient(config: TikTokConfig) {
         httpStatus,
         response: body,
         requestId: parsed.success ? (parsed.data.request_id ?? null) : null,
+        ...wait,
       };
       const reason = [
         `HTTP ${httpStatus}`,

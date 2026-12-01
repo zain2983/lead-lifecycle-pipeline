@@ -1,9 +1,5 @@
-import type { AdDestinationName } from "@repo/core";
+import { type AdDestinationName, hasReachedDestination } from "@repo/core";
 import type { Prisma } from "@repo/db";
-import { PROCESSING, SENDING } from "./ledger.ts";
-
-/** States that say the platform has the conversion, or may have it. */
-const REACHED: readonly string[] = ["accepted", "partial", "duplicate", "unknown"];
 
 /**
  * ADR 0005, R10: one website `lead` per person (email address) per site and destination. A submission is a
@@ -36,9 +32,8 @@ export async function isRepeatSubmission(
   return others.some((other) => {
     const status = other.deliveryStatuses[0];
     if (status) {
-      if (REACHED.includes(status.state)) return true;
+      if (hasReachedDestination(status)) return true;
       if (status.state !== "pending") return false;
-      if (status.reason === SENDING || status.reason === PROCESSING) return true;
     }
     // Two submissions at the same instant: the lead ID settles which came first.
     const earlier =

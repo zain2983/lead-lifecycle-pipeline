@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DestinationsNote } from "../lib/destinations-note.tsx";
 
 // Server-rendered, with no database. Every number here comes from a file in the repo that it links to;
 // test/overview.test.ts compares them and checks that each linked file exists.
@@ -39,6 +40,8 @@ export default function Overview() {
         </strong>
       </p>
 
+      <DestinationsNote />
+
       <h2>What it does</h2>
       <ol>
         {STEPS.map((step) => (
@@ -57,7 +60,7 @@ export default function Overview() {
         <li>
           <a href="/case-studies/conversions">The conversions</a>: one sale followed to the ad
           platforms. A simulated month reconciles with an unexplained gap of{" "}
-          <span data-metric="gap">0</span>, against in-process fakes of the platforms (
+          <span data-metric="gap">0</span>, against in-process fakes of Google and Meta (
           <Source path="docs/evidence/phase-13/01-seeded-month.md">the report</Source>).
         </li>
       </ul>
@@ -107,7 +110,8 @@ export default function Overview() {
       <h2>Honest limits</h2>
       <ul>
         <li>
-          No conversion has been sent to any ad platform. Their answers shown here are from fakes.
+          No conversion has been sent to any ad platform. Platform answers behind these pages are
+          from fakes.
         </li>
         <li>
           The triage agent runs on a local machine. This site can’t call it, and shows no live

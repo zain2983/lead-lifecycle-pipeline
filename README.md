@@ -2,9 +2,13 @@
 
 A synthetic ad click becomes a lead. An AI triage workflow, running on self-hosted
 [Sim](https://github.com/simstudioai/sim), proposes a disposition with evidence for every field, and a person approves
-it before anything is written to the CRM (HubSpot). Sales outcomes recorded in the CRM become conversion events for
-Meta (Conversions API) and Google (Data Manager API), consent-aware and with one stable ID each, and a daily
-reconciliation accounts for every record at every hop.
+it before anything is written to the CRM (HubSpot). Sales outcomes recorded in the CRM become conversion events,
+consent-aware and with one stable ID each, and a daily reconciliation accounts for every record at every hop.
+
+**Four destinations are built.** Google (Data Manager API) and Meta (Conversions API) have test-level checks (Google
+validates a request before ingesting it; every Meta request carries a test event code), run only against in-process
+fakes. Microsoft and TikTok are offline only: golden payloads, no account
+([evidence](docs/evidence/phase-16/more-destinations.md)). Nothing has been sent to any of the four.
 
 All data is synthetic: test level, synthetic clicks, no ad spend, a simulated customer.
 
@@ -12,13 +16,13 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 
 ## In 60 seconds
 
-| Question                                  | Answer                                                                                                              | Proof                                                                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Does every record get accounted for?      | A simulated month (153 leads, 274 conversions × 2 platforms) reconciles with an unexplained gap of 0, against fakes | [report](docs/evidence/phase-13/01-seeded-month.md)                                                                       |
-| What happens when tracking breaks?        | Seven broken installs, each shown losing data and then fixed, in a browser                                          | [Phase 9](docs/evidence/phase-9/README.md)                                                                                |
-| Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it    | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show) |
-| Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion) and one approved triage write on version 1, approved by a script  | [live webhooks](docs/evidence/spike-c/live/README.md), [end to end](docs/evidence/phase-5/README.md)                      |
-| Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google or Meta                                                                     | [QA verdict](docs/qa/launch-readiness.md)                                                                                 |
+| Question                                  | Answer                                                                                                             | Proof                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Does every record get accounted for?      | 153 simulated leads, 274 conversions × Google and Meta, one month: unexplained gap 0, against fakes                | [report](docs/evidence/phase-13/01-seeded-month.md)                                                                       |
+| What happens when tracking breaks?        | Seven broken installs, each shown losing data and then fixed, in a browser                                         | [Phase 9](docs/evidence/phase-9/README.md)                                                                                |
+| Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it   | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show) |
+| Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion) and one approved triage write on version 1, approved by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [end to end](docs/evidence/phase-5/README.md)                      |
+| Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                 | [QA verdict](docs/qa/launch-readiness.md)                                                                                 |
 
 Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
 submissions only when real bot-check (Turnstile) keys are configured on it. Run it locally to try the whole demo.
@@ -46,8 +50,9 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 > ### Honest limits
 >
 > - **Synthetic everything.** Invented businesses and people, synthetic click IDs, no ad spend, no live ad account.
-> - **No platform answer from Google or Meta exists here.** Their clients are tested against in-process fakes; what a
->   fake answers is not a platform response. Corrections are never uploaded.
+> - **No platform answer from Google, Meta, Microsoft or TikTok exists here.** Their clients are tested against
+>   in-process fakes; what a fake answers is not a platform response. Microsoft and TikTok have no account.
+>   Corrections are never uploaded or sent.
 > - **The agent is local.** It runs on self-hosted Sim on one machine.
 > - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
 >   the project's author. Each version ran once per case, and version 2 has not made a live approved write.
@@ -412,6 +417,7 @@ erDiagram
     String currency "nullable"
     Json routingDecision
     String ruleVersion
+    Json crmClicks "nullable"
     DateTime createdAt
   }
   DeliveryAttempt {

@@ -165,3 +165,30 @@ describe("classifyMicrosoftError", () => {
     expect(classifyMicrosoftError(400, {})).toBe("unclassified");
   });
 });
+
+describe("Retry-After", () => {
+  const limited = async () =>
+    new Response(JSON.stringify({ Errors: [{ Code: 117 }] }), {
+      status: 429,
+      headers: { "retry-after": "90" },
+    });
+  const rateLimited = { errorClass: "rate_limited", retryAfterMs: 90_000 };
+
+  it("is read from a refusal, which stays rate_limited", async () => {
+    const outcome = await client({
+      fetch: limited,
+      tokens: { get: async () => "t", invalidate: () => {} },
+    }).apply(request());
+    expect(outcome).toMatchObject({ status: "rejected", ...rateLimited });
+  });
+
+  it("is read from the token endpoint", async () => {
+    const source = microsoftTokenSource({
+      clientId: "id",
+      clientSecret: "secret",
+      refreshToken: "refresh",
+      fetch: limited,
+    });
+    await expect(source.get()).rejects.toMatchObject(rateLimited);
+  });
+});

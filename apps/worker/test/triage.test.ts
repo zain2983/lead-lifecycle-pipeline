@@ -89,6 +89,7 @@ function handlers() {
     HUBSPOT_OAUTH_TOKEN_URL: tokenServer.url,
     TOKEN_ENCRYPTION_KEY: key.toString("base64"),
     HUBSPOT_API_BASE_URL: hubspot.url,
+    HUBSPOT_RATE_LIMIT: undefined,
   });
   const triage = localWorkerHandlers({ ...deps, log: (line) => void logged.push(line) }).triage;
   if (!triage) throw new Error("no triage handler");

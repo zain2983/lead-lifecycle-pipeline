@@ -297,26 +297,24 @@ export async function seedChanges(
           },
         });
         if (route.action !== "enqueue_conversion") return;
-        for (const queue of route.queues) {
-          await boss.send(
-            queue,
-            {
-              kind: "crm_change",
-              crmEventId: event.id.toString(),
-              dedupeKey,
-              portalId: LOAD_PORTAL_ID.toString(),
-              objectType: input.objectType,
-              objectId: input.objectId,
-              ...(input.objectType === "contact" ? { contactId: input.objectId } : {}),
-              occurredAt: input.occurredAt.toISOString(),
-            },
-            {
-              id: crmEventJobId(queue, dedupeKey),
-              singletonKey: conversionJobKey(LOAD_PORTAL_ID, input.objectType, input.objectId),
-              db: prismaTxDb(tx),
-            },
-          );
-        }
+        await boss.send(
+          route.queue,
+          {
+            kind: "crm_change",
+            crmEventId: event.id.toString(),
+            dedupeKey,
+            portalId: LOAD_PORTAL_ID.toString(),
+            objectType: input.objectType,
+            objectId: input.objectId,
+            ...(input.objectType === "contact" ? { contactId: input.objectId } : {}),
+            occurredAt: input.occurredAt.toISOString(),
+          },
+          {
+            id: crmEventJobId(route.queue, dedupeKey),
+            singletonKey: conversionJobKey(LOAD_PORTAL_ID, input.objectType, input.objectId),
+            db: prismaTxDb(tx),
+          },
+        );
       },
       { timeout: 20_000, maxWait: 20_000 },
     );

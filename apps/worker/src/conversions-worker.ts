@@ -1,5 +1,5 @@
 // The conversions-only worker: `pnpm --filter @repo/worker start:conversions`, and the worker of
-// `docker compose --profile conversions` (PLAN Phase 10.7). It consumes the two conversion queues and
+// `docker compose --profile conversions` (PLAN Phase 10.7). It consumes the conversion queues and
 // nothing that needs Sim.
 import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";

@@ -721,6 +721,9 @@ model ConversionEvent {
   /// Per destination: send or not, and why (ADR 0005).
   routingDecision Json               @map("routing_decision")
   ruleVersion     String             @map("rule_version")
+  /// The CRM record's click values as last read (`{ readAt, properties }`), so each destination's send doesn't
+  /// read HubSpot again. Removed by a privacy deletion.
+  crmClicks       Json?              @map("crm_clicks")
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   lead              Lead                    @relation(fields: [leadId], references: [id], onDelete: Restrict)

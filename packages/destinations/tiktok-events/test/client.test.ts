@@ -126,3 +126,19 @@ describe("classifyTikTokError", () => {
     expect(classifyTikTokError(400, null)).toBe("unclassified");
   });
 });
+
+describe("Retry-After", () => {
+  it("is read from a refusal, which stays rate_limited", async () => {
+    const answer = async () =>
+      new Response(JSON.stringify({ code: 40100, message: "too many requests" }), {
+        status: 429,
+        headers: { "retry-after": "60" },
+      });
+    const limited = createTikTokClient({ ...config, fetch: answer });
+    expect(await limited.send([event()])).toMatchObject({
+      status: "rejected",
+      errorClass: "rate_limited",
+      retryAfterMs: 60_000,
+    });
+  });
+});

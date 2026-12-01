@@ -7,10 +7,10 @@ import {
   ROUTING_RULE_VERSION,
 } from "@repo/core";
 import type { ConversionEvent, Lead, Prisma, Site } from "@repo/db";
-import { CONVERSION_QUEUES, type PgBoss, prismaTxDb } from "@repo/queue";
+import { CONVERSION_RECORD_QUEUE, type PgBoss, prismaTxDb } from "@repo/queue";
 import { decisionsAtRecording } from "./events.ts";
 import { leadFacts, reportedClickAt } from "./facts.ts";
-import { sendJob } from "./jobs.ts";
+import { fanOutJob } from "./jobs.ts";
 import { isRepeatSubmission } from "./repeat.ts";
 
 export interface WebsiteLeadInput {
@@ -30,8 +30,8 @@ export interface WebsiteLeadEvent {
 
 /**
  * The website `lead` conversion of one form submission (PLAN Phase 9.4): one `conversion_event`, whose ID is
- * the browser event ID so the Pixel and the server event deduplicate, and one send job per destination, in
- * the caller's transaction. Whether it is sent is decided by routing when the job runs, never here: an event
+ * the browser event ID so the Pixel and the server event deduplicate, and the job that fans it out to the
+ * destinations, in the caller's transaction. Whether it is sent is decided by routing when the job runs, never here: an event
  * no rule allows is still recorded, with the reason.
  */
 export async function recordWebsiteLead(input: WebsiteLeadInput): Promise<WebsiteLeadEvent> {
@@ -68,9 +68,7 @@ export async function recordWebsiteLead(input: WebsiteLeadInput): Promise<Websit
       ruleVersion: ROUTING_RULE_VERSION,
     },
   });
-  for (const queue of CONVERSION_QUEUES) {
-    const { data, id, singletonKey, startAfter } = sendJob(queue, event.id, now);
-    await boss.send(queue, data, { id, singletonKey, startAfter, db: prismaTxDb(tx) });
-  }
+  const { queue, data, id, singletonKey } = fanOutJob(CONVERSION_RECORD_QUEUE, event.id);
+  await boss.send(queue, data, { id, singletonKey, db: prismaTxDb(tx) });
   return { event, metaPixelAllowed: decisions.meta?.outcome === "send" };
 }

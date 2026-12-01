@@ -1,5 +1,5 @@
 // Conversion delivery: events from CRM changes, routing against the lead's facts, the ledger and the
-// handlers of the two conversion queues.
+// handlers of `conversion-record` and the destinations' queues.
 export { type BackfillItem, type BackfillOptions, backfill } from "./backfill.ts";
 export {
   googleFromEnv,
@@ -10,6 +10,7 @@ export {
   salesforceFromEnv,
   tiktokFromEnv,
 } from "./config.ts";
+export { CRM_CLICKS_MAX_AGE_MS } from "./crm-clicks.ts";
 export {
   CREDENTIAL_RECHECK_MS,
   DEFER_MS,
@@ -34,12 +35,19 @@ export type {
 export { destinationRef, microsoftDestinationRef } from "./destination-ref.ts";
 export { type RecordOutcome, recordConversion, syntheticLead } from "./events.ts";
 export { type LeadFacts, leadFacts } from "./facts.ts";
-export { conversionHandlers, createConversionHandler } from "./handlers.ts";
+export { type FanOut, type FanOutSource, fanOut } from "./fan-out.ts";
+export {
+  conversionHandlers,
+  createConversionHandler,
+  createRecordHandler,
+} from "./handlers.ts";
 export {
   type DeliveryJobData,
+  fanOutJob,
   parseDeliveryJob,
   pollJob,
   type SalesforceChangeJobData,
+  salesforceJobKey,
   sendJob,
 } from "./jobs.ts";
 export {

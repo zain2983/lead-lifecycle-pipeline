@@ -2,7 +2,7 @@ import { logLine } from "@repo/core";
 import { crmEventDedupeKey, type HubSpotWebhookEvent, purgeLeadPii } from "@repo/crm-hubspot";
 import type { PrismaClient } from "@repo/db";
 import {
-  CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   type ConversionCrmJobData,
   contactKey,
   conversionJobKey,
@@ -21,8 +21,8 @@ import {
  *    HubSpot retry (same event, higher `attemptNumber`), even inside the same batch, stores nothing;
  * 2. for each newly stored event:
  *    - `contact.privacyDeletion` purges the matching Lead's PII (DB-only, idempotent);
- *    - `routeCrmEvent` decides: `enqueue` (triage) and `enqueue_conversion` (one job per conversion
- *      queue) send jobs with IDs derived from the dedupe key and the contact (or deal) as their FIFO key,
+ *    - `routeCrmEvent` decides: `enqueue` (triage) and `enqueue_conversion` (one `conversion-record`
+ *      job) send jobs with IDs derived from the dedupe key and the contact (or deal) as their FIFO key,
  *      through the same transaction (`prismaTxDb`); every event writes one log line with the decision.
  *
  * All of it commits or none of it does. A failure throws, the receiver answers 500, and HubSpot retries
@@ -65,11 +65,9 @@ export async function ingestHubSpotEvents(
         enqueued: 0,
         purged: 0,
       };
-      // Conversion jobs go in with one insert per queue: a full batch of stage changes would otherwise
-      // be 200 round trips inside HubSpot's 5 seconds.
-      const conversionJobs = new Map<string, JobInsert[]>(
-        CONVERSION_QUEUES.map((queue) => [queue, []]),
-      );
+      // Conversion jobs go in with one insert: a full batch of stage changes would otherwise be 100
+      // round trips inside HubSpot's 5 seconds.
+      const conversionJobs: JobInsert[] = [];
       for (const event of events) {
         const dedupeKey = crmEventDedupeKey(event);
         const inserted = await tx.$queryRaw<{ id: bigint }[]>`
@@ -126,14 +124,12 @@ export async function ingestHubSpotEvents(
             ...(objectType === "contact" ? { contactId: String(event.objectId) } : {}),
             occurredAt: new Date(event.occurredAt).toISOString(),
           };
-          for (const queue of decision.queues) {
-            conversionJobs.get(queue)?.push({
-              id: crmEventJobId(queue, dedupeKey),
-              data,
-              singletonKey: conversionJobKey(event.portalId, objectType, event.objectId),
-            });
-          }
-          line.queues = decision.queues;
+          conversionJobs.push({
+            id: crmEventJobId(decision.queue, dedupeKey),
+            data,
+            singletonKey: conversionJobKey(event.portalId, objectType, event.objectId),
+          });
+          line.queue = decision.queue;
         }
         if (decision.action === "enqueue") {
           const data: TriageJobData = {
@@ -156,9 +152,11 @@ export async function ingestHubSpotEvents(
         }
         lines.push(line);
       }
-      for (const [queue, jobs] of conversionJobs) {
-        if (jobs.length === 0) continue;
-        const ids = await boss.insert(queue, jobs, { db: prismaTxDb(tx), returnId: true });
+      if (conversionJobs.length > 0) {
+        const ids = await boss.insert(CONVERSION_RECORD_QUEUE, conversionJobs, {
+          db: prismaTxDb(tx),
+          returnId: true,
+        });
         counts.enqueued += ids?.length ?? 0;
       }
       return counts;

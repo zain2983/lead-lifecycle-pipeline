@@ -19,7 +19,9 @@ export interface FakeMetaEvent {
   [key: string]: unknown;
 }
 
-export type FakeMetaAnswer = { status: number; body: unknown } | "hang";
+export type FakeMetaAnswer =
+  | { status: number; body: unknown; headers?: Record<string, string> }
+  | "hang";
 
 export async function startFakeMeta(options: {
   datasetId: string;
@@ -81,8 +83,13 @@ export async function startFakeMeta(options: {
       // Answered below as an empty request.
     }
     requests.push({ path, testEventCode: form.get("test_event_code"), data });
-    const reply = ({ status, body }: { status: number; body: unknown }) => {
-      res.writeHead(status, { "content-type": "application/json", "x-fake-meta": "1" });
+    const reply = (answer: Exclude<FakeMetaAnswer, "hang">) => {
+      const { status, body, headers } = answer;
+      res.writeHead(status, {
+        "content-type": "application/json",
+        "x-fake-meta": "1",
+        ...headers,
+      });
       res.end(typeof body === "string" ? body : JSON.stringify(body));
     };
 

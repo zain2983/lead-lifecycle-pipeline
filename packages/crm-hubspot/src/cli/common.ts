@@ -62,11 +62,12 @@ function makeClient(account: Account): { client: HubSpotClient; target: string }
           key: loadEnv(["hubspotServiceKeyEval"]).HUBSPOT_SERVICE_KEY_EVAL,
           name: "HUBSPOT_SERVICE_KEY_EVAL",
         };
-  const { HUBSPOT_API_BASE_URL: baseUrl } = loadEnv(["hubspotApi"]);
+  const { HUBSPOT_API_BASE_URL: baseUrl, HUBSPOT_RATE_LIMIT: rateLimit } = loadEnv(["hubspotApi"]);
   const real = baseUrl.replace(/\/+$/, "") === HUBSPOT_API_BASE_URL;
   const client = new HubSpotClient({
     token: env.key,
     baseUrl,
+    rateLimit,
     log: (line) => console.log(redactText(`  ... ${line}`)),
   });
   const target = real

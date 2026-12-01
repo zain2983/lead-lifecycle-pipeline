@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@repo/core";
+import { type ErrorClass, retryAfterOf } from "@repo/core";
 import type { MicrosoftTokenSource } from "./auth.ts";
 import {
   classifyMicrosoftError,
@@ -42,6 +42,8 @@ export type MicrosoftOutcome = {
   /** Microsoft's answer as it came: parsed JSON, else the text (truncated). Null when none came. */
   response: unknown;
   trackingId: string | null;
+  /** From the answer's `Retry-After`: the least a retry waits. */
+  retryAfterMs?: number;
 } & (
   | { status: "accepted" }
   | { status: "rejected"; errorClass: ErrorClass; reason: string }
@@ -72,6 +74,7 @@ export function createMicrosoftAdsClient(config: MicrosoftAdsConfig) {
       const token = await config.tokens.get();
       let httpStatus: number;
       let text: string;
+      let wait: { retryAfterMs?: number };
       try {
         const answer = await send(`${base}${path}`, {
           method: "POST",
@@ -86,6 +89,7 @@ export function createMicrosoftAdsClient(config: MicrosoftAdsConfig) {
           signal: AbortSignal.timeout(timeoutMs),
         });
         httpStatus = answer.status;
+        wait = retryAfterOf(answer.headers);
         text = await answer.text();
       } catch (cause) {
         const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
@@ -121,6 +125,7 @@ export function createMicrosoftAdsClient(config: MicrosoftAdsConfig) {
         httpStatus,
         response: body,
         trackingId: parsed.success ? (parsed.data.TrackingId ?? null) : null,
+        ...wait,
       };
       const errors = microsoftErrors(body);
       if (httpStatus >= 200 && httpStatus < 300 && errors.length === 0) {

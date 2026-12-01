@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@repo/core";
+import { type ErrorClass, retryAfterMs } from "@repo/core";
 
 /**
  * OAuth access tokens from a refresh token, through the Microsoft identity platform. The token is cached until
@@ -25,6 +25,8 @@ export class MicrosoftAuthError extends Error {
     message: string,
     /** `transient` or `rate_limited` where trying again can work; `auth` where Microsoft refused. */
     readonly errorClass: ErrorClass = "auth",
+    /** From the token endpoint's `Retry-After`. */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -47,6 +49,7 @@ export function microsoftTokenSource(config: MicrosoftOAuthConfig): MicrosoftTok
     async get() {
       if (cached && now() < cached.expiresAt) return cached.token;
       let status: number;
+      let wait: number | undefined;
       let body: { access_token?: unknown; expires_in?: unknown; error?: unknown };
       try {
         const answer = await send(config.tokenUrl ?? MICROSOFT_TOKEN_URL, {
@@ -61,6 +64,7 @@ export function microsoftTokenSource(config: MicrosoftOAuthConfig): MicrosoftTok
           signal: AbortSignal.timeout(config.timeoutMs ?? 10_000),
         });
         status = answer.status;
+        wait = retryAfterMs(answer.headers.get("retry-after"), now());
         body = (await answer.json()) as typeof body;
       } catch {
         throw new MicrosoftAuthError("token refresh got no readable answer", "transient");
@@ -69,7 +73,11 @@ export function microsoftTokenSource(config: MicrosoftOAuthConfig): MicrosoftTok
         // The error code only (e.g. invalid_grant): never the body, which could hold a credential.
         const code = typeof body.error === "string" ? body.error : "unknown_error";
         const errorClass = status === 429 ? "rate_limited" : status >= 500 ? "transient" : "auth";
-        throw new MicrosoftAuthError(`token refresh refused: HTTP ${status} ${code}`, errorClass);
+        throw new MicrosoftAuthError(
+          `token refresh refused: HTTP ${status} ${code}`,
+          errorClass,
+          wait,
+        );
       }
       const lifetime = typeof body.expires_in === "number" ? body.expires_in : 3600;
       cached = { token: body.access_token, expiresAt: now() + Math.max(0, lifetime - 120) * 1000 };

@@ -1,3 +1,13 @@
+import { createHash } from "node:crypto";
+import { retryAfterMs } from "@repo/core";
+import {
+  DEFAULT_RATE_LIMIT,
+  type HubSpotRateLimiter,
+  MAX_BLOCKED_WAIT_MS,
+  type RateLimit,
+  sharedHubSpotLimiter,
+} from "./limiter.ts";
+
 /**
  * A small HubSpot REST client for one account, authenticated either with that account's **service key**
  * (`hs:setup`, `hs:seed`) or with an **OAuth access token** of the installed app (the worker, Phase 3;
@@ -15,13 +25,17 @@
  * - per 10 seconds, per app: 100 on Free and Starter, 190 on Professional and Enterprise;
  * - per day, per account: 250,000 / 625,000 / 1,000,000.
  * The docs don't say which tier a developer test account counts as, so the limiter assumes the lowest
- * (100 per 10 s) and uses half of it. A 429 carries `policyName` (`TEN_SECONDLY_ROLLING` or `DAILY`) and
- * no documented `Retry-After`; responses carry `X-HubSpot-RateLimit-Remaining` and
+ * (100 per 10 s) and uses half of it, in one limiter per account and process (`HUBSPOT_RATE_LIMIT` sets
+ * another share). A 429 carries `policyName` (`TEN_SECONDLY_ROLLING` or `DAILY`) and no documented
+ * `Retry-After` (it is read if there is one); responses carry `X-HubSpot-RateLimit-Remaining` and
  * `-Interval-Milliseconds`. 423 Locked means "wait at least 2 seconds"
  * (https://developers.hubspot.com/docs/api-reference/error-handling).
  *
  * Outcomes are never guessed:
  * - a 429 or 423 was refused before processing, so it is retried with capped exponential backoff and jitter;
+ * - an answer's `Retry-After` (seconds or an HTTP date) is the least the retry waits, and a 429's holds back
+ *   every other request for the account too. A wait over a minute isn't sat through: the error carries it, and
+ *   the queue retries no sooner (limiter.ts);
  * - a timeout, dropped connection or 5xx on a **write** may or may not have been applied, so it throws
  *   `HubSpotOutcomeUnknownError` and is never retried (the CLIs report it as `unknown`; re-running is safe
  *   because both CLIs read before they write);
@@ -32,9 +46,6 @@
 export const HUBSPOT_API_BASE_URL = "https://api.hubapi.com";
 export const HUBSPOT_API_VERSION = "2026-09";
 
-/** Half of the lowest documented burst limit (100 requests per 10 s). */
-export const DEFAULT_RATE_LIMIT = { maxRequests: 50, windowMs: 10_000 } as const;
-
 export class HubSpotApiError extends Error {
   override name = "HubSpotApiError";
   constructor(
@@ -43,6 +54,8 @@ export class HubSpotApiError extends Error {
     readonly status: number,
     /** HubSpot's response body, exactly as received (truncated to 4 kB). */
     readonly body: string,
+    /** From the answer's `Retry-After`. */
+    readonly retryAfterMs?: number,
   ) {
     super(`${method} ${path} -> ${status}: ${body.slice(0, 300)}`);
   }
@@ -67,6 +80,8 @@ export class HubSpotOutcomeUnknownError extends Error {
     readonly path: string,
     reason: string,
     options?: ErrorOptions,
+    /** From the answer's `Retry-After`, where there was an answer. */
+    readonly retryAfterMs?: number,
   ) {
     super(`${method} ${path}: outcome unknown (${reason})`, options);
   }
@@ -94,6 +109,8 @@ export type HubSpotAuth =
   | { type: "service_key"; key: string }
   | {
       type: "oauth";
+      /** The portal: clients of one account share a rate limiter. */
+      account?: string;
       getAccessToken: () => Promise<string>;
       /** Called with the token HubSpot answered 401 to. */
       invalidate: (failedToken: string) => void;
@@ -106,7 +123,12 @@ export interface HubSpotClientOptions {
   baseUrl?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
-  rateLimit?: { maxRequests: number; windowMs: number };
+  /** The account's budget in this process (default `DEFAULT_RATE_LIMIT`). */
+  rateLimit?: RateLimit;
+  /** Instead of the process's shared limiter for the account (tests). */
+  limiter?: HubSpotRateLimiter;
+  /** Stops a wait for the rate limiter. */
+  signal?: AbortSignal;
   /** Retries after a 429/423 (any request) or a timeout/5xx (reads only). */
   maxRetries?: number;
   /** Injected for tests. */
@@ -131,16 +153,13 @@ export class HubSpotClient {
   readonly #auth: HubSpotAuth;
   readonly #fetch: typeof fetch;
   readonly #timeoutMs: number;
-  readonly #rateLimit: { maxRequests: number; windowMs: number };
+  readonly #limiter: HubSpotRateLimiter;
+  readonly #signal: AbortSignal | undefined;
   readonly #maxRetries: number;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #random: () => number;
   readonly #log: (line: string) => void;
-  /** Send times inside the current window (sliding-window limiter). */
-  readonly #sent: number[] = [];
-  /** Set from HubSpot's headers when it says the window is used up. */
-  #blockedUntil = 0;
 
   constructor(options: HubSpotClientOptions) {
     const auth =
@@ -152,7 +171,15 @@ export class HubSpotClient {
     this.baseUrl = (options.baseUrl ?? HUBSPOT_API_BASE_URL).replace(/\/+$/, "");
     this.#fetch = options.fetch ?? fetch;
     this.#timeoutMs = options.timeoutMs ?? 15_000;
-    this.#rateLimit = options.rateLimit ?? DEFAULT_RATE_LIMIT;
+    // A service key stands for its account; only a hash of it is kept.
+    const account =
+      auth.type === "oauth"
+        ? (auth.account ?? "oauth")
+        : createHash("sha256").update(auth.key).digest("hex").slice(0, 16);
+    this.#limiter =
+      options.limiter ??
+      sharedHubSpotLimiter(this.baseUrl, account, DEFAULT_RATE_LIMIT, options.rateLimit);
+    this.#signal = options.signal;
     this.#maxRetries = options.maxRetries ?? 5;
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? realSleep;
@@ -164,11 +191,21 @@ export class HubSpotClient {
     const read = init.idempotentRead ?? init.method === "GET";
     let reauthorized = false;
     for (let attempt = 0; ; attempt++) {
-      await this.#acquire();
+      // The token first: a refresh takes a slot of its own, so it must not wait behind this request's.
       const bearer =
         this.#auth.type === "service_key" ? this.#auth.key : await this.#auth.getAccessToken();
+      const release = await this.#limiter.acquire({
+        now: this.#now,
+        sleep: this.#sleep,
+        signal: this.#signal,
+        onWait: (ms) => {
+          this.stats.rateLimitWaits++;
+          this.#log(`rate limit: waiting ${ms} ms`);
+        },
+      });
       this.stats.requests++;
       let response: Response;
+      let text: string;
       try {
         response = await this.#fetch(`${this.baseUrl}${init.path}`, {
           method: init.method,
@@ -180,7 +217,11 @@ export class HubSpotClient {
           body: init.body === undefined ? undefined : JSON.stringify(init.body),
           signal: AbortSignal.timeout(this.#timeoutMs),
         });
+        this.#noteRateLimitHeaders(response.headers);
+        text = await response.text();
       } catch (cause) {
+        // Free now: the slot mustn't stay taken through the backoff.
+        release();
         const reason = isTimeout(cause)
           ? `no response within ${this.#timeoutMs} ms`
           : "no response";
@@ -197,10 +238,10 @@ export class HubSpotClient {
         }
         await this.#backoff(attempt, `${init.method} ${init.path}: ${reason}`);
         continue;
+      } finally {
+        release();
       }
 
-      this.#noteRateLimitHeaders(response.headers);
-      const text = await response.text();
       if (response.ok) {
         return { status: response.status, body: parseJson(text) as T, headers: response.headers };
       }
@@ -211,18 +252,22 @@ export class HubSpotClient {
         this.#log(`${init.method} ${init.path}: 401, retrying once with a fresh access token`);
         continue;
       }
+      const asked = retryAfterMs(response.headers.get("retry-after"), this.#now());
+      const failed = () =>
+        new HubSpotApiError(init.method, init.path, status, text.slice(0, 4096), asked);
+      // Waiting longer than this inside one request would outlive its job.
+      const sitThrough = asked === undefined || asked <= MAX_BLOCKED_WAIT_MS;
       if (status === 429) {
-        if (/"policyName"\s*:\s*"DAILY"/i.test(text)) {
-          throw new HubSpotApiError(init.method, init.path, status, text.slice(0, 4096));
-        }
-        if (attempt >= this.#maxRetries) {
-          throw new HubSpotApiError(init.method, init.path, status, text.slice(0, 4096));
-        }
-        await this.#backoff(attempt, `${init.method} ${init.path}: 429 ${policyName(text)}`);
+        // Everyone else on this account waits too.
+        if (asked !== undefined) this.#limiter.block(this.#now() + asked);
+        if (/"policyName"\s*:\s*"DAILY"/i.test(text)) throw failed();
+        if (attempt >= this.#maxRetries || !sitThrough) throw failed();
+        await this.#backoff(attempt, `${init.method} ${init.path}: 429 ${policyName(text)}`, asked);
         continue;
       }
-      if (status === 423 && attempt < this.#maxRetries) {
-        await this.#backoff(attempt, `${init.method} ${init.path}: 423 Locked`, 2_000);
+      if (status === 423 && attempt < this.#maxRetries && sitThrough) {
+        const floor = Math.max(2_000, asked ?? 0);
+        await this.#backoff(attempt, `${init.method} ${init.path}: 423 Locked`, floor);
         continue;
       }
       if (status >= 500) {
@@ -231,38 +276,16 @@ export class HubSpotClient {
             init.method,
             init.path,
             `HubSpot answered ${status}: ${text.slice(0, 200)}`,
+            undefined,
+            asked,
           );
         }
-        if (attempt < this.#maxRetries) {
-          await this.#backoff(attempt, `${init.method} ${init.path}: ${status}`);
+        if (attempt < this.#maxRetries && sitThrough) {
+          await this.#backoff(attempt, `${init.method} ${init.path}: ${status}`, asked);
           continue;
         }
       }
-      throw new HubSpotApiError(init.method, init.path, status, text.slice(0, 4096));
-    }
-  }
-
-  /** Wait until the sliding window has room, and past any block HubSpot's headers announced. */
-  async #acquire(): Promise<void> {
-    for (;;) {
-      const now = this.#now();
-      while (this.#sent.length > 0 && (this.#sent[0] ?? 0) <= now - this.#rateLimit.windowMs) {
-        this.#sent.shift();
-      }
-      const blockedFor = this.#blockedUntil - now;
-      const windowFull = this.#sent.length >= this.#rateLimit.maxRequests;
-      if (blockedFor <= 0 && !windowFull) {
-        this.#sent.push(now);
-        return;
-      }
-      const wait = Math.max(
-        blockedFor,
-        windowFull ? (this.#sent[0] ?? now) + this.#rateLimit.windowMs - now : 0,
-        1,
-      );
-      this.stats.rateLimitWaits++;
-      this.#log(`rate limit: waiting ${wait} ms`);
-      await this.#sleep(wait);
+      throw failed();
     }
   }
 
@@ -270,7 +293,7 @@ export class HubSpotClient {
     const remaining = Number(headers.get("x-hubspot-ratelimit-remaining") ?? Number.NaN);
     const interval = Number(headers.get("x-hubspot-ratelimit-interval-milliseconds") ?? Number.NaN);
     if (remaining === 0 && Number.isFinite(interval)) {
-      this.#blockedUntil = Math.max(this.#blockedUntil, this.#now() + interval);
+      this.#limiter.block(this.#now() + interval);
     }
   }
 

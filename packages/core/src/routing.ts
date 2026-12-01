@@ -97,6 +97,16 @@ export function sensitiveMicrosoftOffline(routingConfig: unknown): SensitiveGoog
   return value === "click_id_only" ? value : "off";
 }
 
+/**
+ * R10: whether a ledger row says its conversion has reached the destination, may have, or is on its way: what
+ * makes another one of the same person's a repeat, and what `ops trace` counts as "appears".
+ */
+export function hasReachedDestination(row: { state: string; reason: string | null }): boolean {
+  if (["accepted", "partial", "duplicate", "unknown"].includes(row.state)) return true;
+  // A send claimed, or accepted for processing (delivery/ledger.ts).
+  return row.state === "pending" && (row.reason === "sending" || row.reason === "processing");
+}
+
 export interface RoutingFacts {
   site: { sensitive: boolean; routingConfig?: unknown };
   /** False when the site, or this destination's account, isn't set up to receive this event. */

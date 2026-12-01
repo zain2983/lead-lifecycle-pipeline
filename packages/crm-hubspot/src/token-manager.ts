@@ -1,5 +1,11 @@
 import { type HubSpotAuth, HubSpotClient, type HubSpotClientOptions } from "./api.ts";
-import { HubSpotOAuthError, oauthErrorCodes, refreshAccessToken } from "./oauth.ts";
+import { DEFAULT_RATE_LIMIT, type RateLimit, sharedHubSpotLimiter } from "./limiter.ts";
+import {
+  HUBSPOT_TOKEN_URL,
+  HubSpotOAuthError,
+  oauthErrorCodes,
+  refreshAccessToken,
+} from "./oauth.ts";
 import { decryptSecret, encryptSecret, refreshTokenAad } from "./token-crypto.ts";
 import type { OAuthTokenStore, RefreshFailure } from "./token-store.ts";
 
@@ -18,6 +24,8 @@ import type { OAuthTokenStore, RefreshFailure } from "./token-store.ts";
  *   rejection (e.g. 400 BAD_REFRESH_TOKEN after an uninstall) is kind `rejected`. Both are recorded on the
  *   row without any token, and the next call tries again.
  */
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export class HubSpotNotInstalledError extends Error {
   override name = "HubSpotNotInstalledError";
@@ -38,6 +46,8 @@ export interface TokenManagerOptions {
   now?: () => Date;
   timeoutMs?: number;
   safetyMarginMs?: number;
+  /** The portal's budget in this process, shared with its API clients. */
+  rateLimit?: RateLimit;
   /** One structured line per refresh or failure (no tokens). */
   log?: (event: Record<string, unknown>) => void;
 }
@@ -93,6 +103,7 @@ export class HubSpotTokenManager {
   authFor(portalId: bigint): HubSpotAuth {
     return {
       type: "oauth",
+      account: portalId.toString(),
       getAccessToken: () => this.getAccessToken(portalId),
       invalidate: (failedToken) => this.invalidate(portalId, failedToken),
     };
@@ -103,7 +114,11 @@ export class HubSpotTokenManager {
     portalId: bigint,
     options: Omit<HubSpotClientOptions, "token" | "auth"> = {},
   ): HubSpotClient {
-    return new HubSpotClient({ ...options, auth: this.authFor(portalId) });
+    return new HubSpotClient({
+      rateLimit: this.#options.rateLimit,
+      ...options,
+      auth: this.authFor(portalId),
+    });
   }
 
   async #refresh(portalId: bigint): Promise<string> {
@@ -114,6 +129,15 @@ export class HubSpotTokenManager {
     const refreshToken = decryptSecret(stored.refreshToken, encryptionKey, aad);
     const at = this.#now();
     this.stats.refreshes++;
+
+    // A refresh is a HubSpot call like any other: it takes one of the portal's slots.
+    const limiter = sharedHubSpotLimiter(
+      this.#options.tokenUrl ?? HUBSPOT_TOKEN_URL,
+      portalId.toString(),
+      DEFAULT_RATE_LIMIT,
+      this.#options.rateLimit,
+    );
+    const release = await limiter.acquire({ now: Date.now, sleep });
 
     let result: Awaited<ReturnType<typeof refreshAccessToken>>;
     try {
@@ -127,8 +151,13 @@ export class HubSpotTokenManager {
         timeoutMs: this.#options.timeoutMs,
       });
     } catch (error) {
-      if (error instanceof HubSpotOAuthError) await this.#recordFailure(portalId, at, error);
+      if (error instanceof HubSpotOAuthError) {
+        if (error.retryAfterMs) limiter.block(Date.now() + error.retryAfterMs);
+        await this.#recordFailure(portalId, at, error);
+      }
       throw error;
+    } finally {
+      release();
     }
 
     if (result.portalId !== undefined && result.portalId !== portalId) {

@@ -54,6 +54,7 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
     clientSecret: hubspot.HUBSPOT_CLIENT_SECRET,
     tokenUrl: hubspot.HUBSPOT_OAUTH_TOKEN_URL,
     encryptionKey: parseEncryptionKey(hubspot.TOKEN_ENCRYPTION_KEY),
+    rateLimit: hubspot.HUBSPOT_RATE_LIMIT,
     store: prismaOAuthTokenStore(prisma),
     log,
   });

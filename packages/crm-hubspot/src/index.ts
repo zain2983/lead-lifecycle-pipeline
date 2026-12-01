@@ -2,7 +2,6 @@
 // client (service key or OAuth), property setup, contact upsert and read, and the conversion map with the reads behind it.
 export {
   type ClientStats,
-  DEFAULT_RATE_LIMIT,
   HUBSPOT_API_BASE_URL,
   HUBSPOT_API_VERSION,
   HubSpotApiError,
@@ -61,6 +60,13 @@ export {
   purgeLeadPii,
   upsertHubSpotDirectLead,
 } from "./leads.ts";
+export {
+  DEFAULT_RATE_LIMIT,
+  HubSpotRateLimitedError,
+  HubSpotRateLimiter,
+  MAX_BLOCKED_WAIT_MS,
+  type RateLimit,
+} from "./limiter.ts";
 export {
   type AuthorizeUrlInput,
   buildAuthorizeUrl,

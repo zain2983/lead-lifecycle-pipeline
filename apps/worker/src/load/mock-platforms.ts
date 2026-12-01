@@ -5,7 +5,14 @@ import { startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { startFakeMeta } from "@repo/dest-meta-capi/testing";
 import { checkRequest, type Platform } from "./contracts.ts";
-import { createFaultPlan, errorAnswer, type FaultRates, NO_FAULTS } from "./faults.ts";
+import {
+  createFaultPlan,
+  errorAnswer,
+  type FaultRates,
+  NO_FAULTS,
+  RETRY_AFTER_SECONDS,
+} from "./faults.ts";
+import { createPace, type Pace } from "./pace.ts";
 
 /**
  * Mock contract servers for HubSpot, Meta CAPI and Google Data Manager (PLAN Phase 14.1): one real HTTP
@@ -26,6 +33,7 @@ export const HANG_MS = 30_000;
 export interface MockStats {
   requests: Record<Platform, Record<string, number>>;
   faults: Record<Platform, Record<string, number>>;
+  hubspotPace: Pace;
   violations: { platform: Platform; route: string; problem: string; count: number }[];
   /** Distinct event IDs the mock Meta and Google stored, and requests that repeated one. */
   meta: { storedEvents: number; repeatedEvents: number };
@@ -36,11 +44,15 @@ export interface MockOptions {
   seed: number;
   faults?: FaultRates;
   hangMs?: number;
+  /** What a 429's `Retry-After` asks. */
+  retryAfterSeconds?: number;
 }
 
 export async function startMockPlatforms(options: MockOptions) {
   const plan = createFaultPlan(options.seed, options.faults ?? NO_FAULTS);
   const hangMs = options.hangMs ?? HANG_MS;
+  const retryAfter = options.retryAfterSeconds ?? RETRY_AFTER_SECONDS;
+  const pace = createPace();
   // The fakes' own rate limiters are off: limits come from the fault plan.
   const hubspot = await startFakeHubSpot({
     token: MOCK_SERVICE_KEY,
@@ -77,6 +89,7 @@ export async function startMockPlatforms(options: MockOptions) {
   };
 
   async function handle(platform: Platform, req: IncomingMessage, res: ServerResponse) {
+    if (platform === "hubspot" && !req.headers[HARNESS_HEADER]) pace.arrived();
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const body = Buffer.concat(chunks).toString("utf8");
@@ -157,7 +170,8 @@ export async function startMockPlatforms(options: MockOptions) {
     }
     if (fault) {
       count(faults[platform], fault);
-      const answer = errorAnswer(platform, fault);
+      const answer = errorAnswer(platform, fault, undefined, retryAfter);
+      if (platform === "hubspot" && fault === "rate_limited") pace.asked(retryAfter * 1000);
       return reply(answer.status, JSON.stringify(answer.body), answer.headers);
     }
     const answer = await forward();
@@ -185,6 +199,7 @@ export async function startMockPlatforms(options: MockOptions) {
   const stats = (): MockStats => ({
     requests,
     faults,
+    hubspotPace: pace.measure(),
     violations: [...violations.values()],
     meta: { storedEvents: meta.stored.size, repeatedEvents: repeats.meta },
     google: { acceptedTransactions: transactions.size, repeatedTransactions: repeats.google },

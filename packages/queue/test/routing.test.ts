@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONVERSION_QUEUES, TRIAGE_QUEUE } from "../src/queues.ts";
+import { CONVERSION_RECORD_QUEUE, TRIAGE_QUEUE } from "../src/queues.ts";
 import { conversionJobKey, OWN_CHANGE_SOURCES, routeCrmEvent } from "../src/routing.ts";
 
 const base = { portalId: 900000001, objectId: 610000000001, occurredAt: 1795792181733 };
@@ -37,11 +37,11 @@ describe("routeCrmEvent", () => {
     ["contact.propertyChange", "hs_lead_status"],
     ["contact.propertyChange", "triage_disposition"],
     ["deal.propertyChange", "dealstage"],
-  ])("sends %s %s to both conversion queues", (type, name) => {
+  ])("sends %s %s to the conversion-record queue, once", (type, name) => {
     const decision = change(type, name, "CRM_UI");
     expect(decision).toMatchObject({
       action: "enqueue_conversion",
-      queues: CONVERSION_QUEUES,
+      queue: CONVERSION_RECORD_QUEUE,
       objectType: type.split(".")[0],
     });
     expect(decision).not.toHaveProperty("ownChange");
@@ -63,9 +63,9 @@ describe("routeCrmEvent", () => {
 
   it("sends no property change to triage, whoever made it", () => {
     for (const source of ["CRM_UI", "IMPORT", "INTEGRATION", undefined]) {
-      expect(change("contact.propertyChange", "triage_disposition", source)).not.toHaveProperty(
-        "queue",
-      );
+      expect(change("contact.propertyChange", "triage_disposition", source)).toMatchObject({
+        queue: CONVERSION_RECORD_QUEUE,
+      });
     }
   });
 

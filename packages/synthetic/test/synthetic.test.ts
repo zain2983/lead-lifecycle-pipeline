@@ -42,7 +42,7 @@ describe("determinism", () => {
 
   it("matches the pinned hash for seed 42 (bump SYNTHETIC_VERSION when a change is intended)", () => {
     expect(datasetHash(generateDataset(42))).toBe(
-      "4001bfde8ee212dc22a13fba40d19c6dbb578c1a7baeba301fcd2a07eba30362",
+      "6b628e062c915736e8ec22c021021993126a1a574381f2c63b2cb65c28c74d37",
     );
   });
 
@@ -317,7 +317,8 @@ describe("click IDs", () => {
         expect(click.fbc).toBe(`fb.1.${Date.parse(click.clickedAt.utc)}.${click.fbclid}`);
         expect(click.fbp).toMatch(/^fb\.1\.\d{13}\.\d{10}$/);
       }
-      if (click.msclkid) expect(click.msclkid).toMatch(/^[0-9a-f]{32}$/);
+      // The prefix the Microsoft client requires of anything it sends.
+      if (click.msclkid) expect(click.msclkid).toMatch(/^synthetic-msclkid-[0-9a-f]{32}$/);
       const url = new URL(click.landingUrl);
       expect(url.searchParams.get(expected)).toBe(ids[expected as keyof typeof ids]);
     }

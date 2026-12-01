@@ -27,6 +27,7 @@ describe("conversion wiring", () => {
       META_DATASET_ID: "",
     });
     expect(Object.keys(handlers)).toEqual([
+      "conversion-record",
       "conversion-google",
       "conversion-meta",
       "conversion-microsoft",
