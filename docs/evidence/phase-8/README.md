@@ -39,7 +39,7 @@ pnpm --filter @repo/db migrate:deploy
 pnpm --filter @repo/db exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
 pnpm --filter @repo/identity exec vitest run --reporter=verbose
 pnpm --filter @repo/core exec vitest run events --reporter=verbose
-pnpm --filter @repo/db exec vitest run tnt-constraints rls erd --reporter=verbose
+pnpm --filter @repo/db exec vitest run data-model-constraints rls erd --reporter=verbose
 pnpm exec tsx docs/evidence/phase-8/spike-d/build-requests.ts
 ```
 

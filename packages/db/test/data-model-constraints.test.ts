@@ -51,15 +51,15 @@ const session = () =>
   id(
     `INSERT INTO attribution_session (site_id, first_seen_at, last_seen_at, landing_url, gclid, fbp,
        user_agent, utm_source)
-     VALUES ((SELECT id FROM site WHERE key = 'tnt-test'), now(), now(),
-       'https://tnt-test.example.com/?gclid=synthetic-gclid-1', 'synthetic-gclid-1', 'fb.1.1.2',
+     VALUES ((SELECT id FROM site WHERE key = 'rules-test'), now(), now(),
+       'https://rules-test.example.com/?gclid=synthetic-gclid-1', 'synthetic-gclid-1', 'fb.1.1.2',
        'synthetic-agent', 'google') RETURNING id`,
   );
 
 async function lead(sessionId: string | null = null): Promise<string> {
   return id(
     `INSERT INTO lead (source, email, session_id, submitted_at, submitted_time_zone, submitted_at_local)
-     VALUES ('hubspot_direct', 'tnt.constraints@example.com', $1, now(), 'UTC',
+     VALUES ('hubspot_direct', 'constraints@example.com', $1, now(), 'UTC',
        '2026-11-03T14:05:00+00:00') RETURNING id`,
     [sessionId],
   );
@@ -68,7 +68,7 @@ async function lead(sessionId: string | null = null): Promise<string> {
 beforeEach(async () => {
   await client.query(
     `INSERT INTO site (key, name, domain, vertical, time_zone)
-     VALUES ('tnt-test', 'Test', 'tnt-test.example.com', 'b2b_saas', 'UTC')`,
+     VALUES ('rules-test', 'Test', 'rules-test.example.com', 'b2b_saas', 'UTC')`,
   );
 });
 
@@ -101,7 +101,7 @@ describe("lead.synthetic_key", () => {
   it("is unique within a portal, not across portals", async () => {
     const insert = `INSERT INTO lead (source, submitted_at, submitted_time_zone, submitted_at_local,
         hubspot_portal_id, hubspot_contact_id, synthetic_key)
-      VALUES ('hubspot_direct', now(), 'UTC', 'x', $1, $2, 'tnt-key-1')`;
+      VALUES ('hubspot_direct', now(), 'UTC', 'x', $1, $2, 'rules-key-1')`;
     expect(await violation(insert, [900000801, 1])).toBeNull();
     expect(await violation(insert, [900000802, 1])).toBeNull();
     expect(await violation(insert, [900000801, 2])).toBe(

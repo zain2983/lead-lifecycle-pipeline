@@ -20,8 +20,9 @@ beforeAll(async () => {
 });
 afterAll(() => fake.close());
 
-const client = (over: Partial<typeof config> = {}) =>
-  createTikTokClient({ ...config, ...over, baseUrl: fake.url, timeoutMs: 250 });
+// Long enough for a slow CI runner; only the hang test shortens it.
+const client = (over: Partial<typeof config> = {}, timeoutMs = 10_000) =>
+  createTikTokClient({ ...config, ...over, baseUrl: fake.url, timeoutMs });
 
 function event(ttclid = "synthetic-ttclid-1"): TikTokEvent {
   const built = buildTikTokEvent({
@@ -66,7 +67,10 @@ describe("the client against the fake", () => {
 
   it("calls a timeout, an answer without a code and a server fault unknown", async () => {
     fake.failNext("hang");
-    expect(await client().send([event()])).toMatchObject({ status: "unknown", httpStatus: null });
+    expect(await client({}, 250).send([event()])).toMatchObject({
+      status: "unknown",
+      httpStatus: null,
+    });
     for (const answer of [
       { status: 200, body: "<html>" },
       { status: 502, body: "" },
