@@ -3,10 +3,11 @@
 - **Status:** accepted for building Phase 10, with one rule **provisional until Spike D** (consent, R3).
   Built in Phase 10 (`routing-1` in `@repo/core`); nothing has been sent to a platform
 - **Date:** 2026-11-29. Platform pages read the same day. Amended 2026-12-01 (R6, R10)
-- **Rule version:** `routing-3`, which adds Microsoft and TikTok under these rules plus their own
-  ([ADR 0016](0016-microsoft-ads-and-tiktok.md#rules-for-both-routing-3)); nothing changed for Google or Meta
-  since `routing-2`. Any change to a rule below is a new version, and every decision stores the version
-  that made it
+- **Rule version:** `routing-4`, which adds the measurement guard
+  ([ADR 0021](0021-measurement-plan.md#routing-guard-routing-4)): no decision changes under `measurement-1`.
+  `routing-3` added Microsoft and TikTok under these rules plus their own
+  ([ADR 0016](0016-microsoft-ads-and-tiktok.md#rules-for-both-routing-3)). Any change to a rule below is a new
+  version, and every decision stores the version that made it
 
 ## Context
 
@@ -201,10 +202,12 @@ The first rule that withholds gives the reason, so each withheld event has exact
 1. destination configured for the site (`destination_not_configured`);
 2. own click ID (R1, R2, R5: `no_click_id`, `no_own_click_id`);
 3. sensitive mode (R6: `sensitive_website_event`, `sensitive_google_offline_off`);
-4. repeat (R10: `repeat_submission`);
-5. consent (R3: `consent_denied`, `consent_unspecified`);
-6. GPC (R4: `gpc_no_location`);
-7. age and timing (R8).
+4. TikTok takes the website lead only ([ADR 0016](0016-microsoft-ads-and-tiktok.md): `crm_stage_unsupported`);
+5. the measurement plan sends this action here ([ADR 0021](0021-measurement-plan.md): `measurement_not_sent`);
+6. repeat (R10: `repeat_submission`);
+7. consent (R3: `consent_denied`, `consent_unspecified`);
+8. GPC (R4: `gpc_no_location`);
+9. age and timing (R8).
 
 `no_click_id` means no platform's click is known; `no_own_click_id` means another platform's is.
 

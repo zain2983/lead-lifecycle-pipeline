@@ -1,0 +1,173 @@
+$ pnpm --filter @repo/worker run ops measurement --days 30 --drill 21
+$ tsx src/cli/ops.ts measurement --days 30 --drill 21
+# Measurement check, conversions of 2026-11-01 to 2026-11-30 (30 days, UTC)
+
+Made 2026-11-30T23:00:00.000Z. Plan measurement-1, values signal-1. Requests by mode: ingest 93, test_event 40, validate_only 93.
+
+These are the ledger's counts, not a platform's report. A `test_event` or `validate_only` request, and
+anything a local fake accepted, trains no bidding system. Counts pool every site, while the guidance is
+per account, ad set or campaign: below it is certainly too few; at or above it proves nothing for any one
+campaign.
+
+## What to do
+
+| Destination | Action | Plan | Flag | What was found | In plain words | What to do |
+| --- | --- | --- | --- | --- | --- | --- |
+| google | sql_accepted | primary | too_few_to_optimise | 11 accepted in 30 days, guidance 15. Earlier stages that meet it: lead, mql. | Fewer accepted conversions than the platform's volume guidance. | Too few to optimise: keep it as secondary in the account, or optimise for an earlier stage. |
+| google | verified | primary | too_few_to_optimise | 2 accepted in 30 days, guidance 15. Earlier stages that meet it: lead. | Fewer accepted conversions than the platform's volume guidance. | Too few to optimise: keep it as secondary in the account, or optimise for an earlier stage. |
+| meta | lead | primary | too_few_to_optimise | 2 accepted in 7 days, guidance 50. It is the first stage: there is nothing earlier to optimise for. | Fewer accepted conversions than the platform's volume guidance. | Too few to optimise: keep it as secondary in the account, or optimise for an earlier stage. |
+| microsoft | sql_accepted | primary | primary_no_sends | 0 sent of 40 recorded | The plan makes this the bidding action and nothing was sent for it. | Don't bid on it. Check that the stage is being recorded and read the reconciliation's reasons. |
+| microsoft | verified | primary | primary_no_sends | 0 sent of 8 recorded | The plan makes this the bidding action and nothing was sent for it. | Don't bid on it. Check that the stage is being recorded and read the reconciliation's reasons. |
+| tiktok | lead | primary | primary_no_sends | 0 sent of 231 recorded | The plan makes this the bidding action and nothing was sent for it. | Don't bid on it. Check that the stage is being recorded and read the reconciliation's reasons. |
+
+## Volume against the guidance
+
+Accepted means the ledger's `accepted` state. `unknown` (sent, no answer) is never counted as accepted.
+
+| Destination | Action | Plan | Recorded | Sent | Accepted | Unknown | Accepted in guidance period | Guidance | Enough |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| google | lead | secondary | 231 | 47 | 47 | 0 | 47 in 30 d | 15 per account | yes |
+| google | mql | secondary | 75 | 17 | 17 | 0 | 17 in 30 d | 15 per account | yes |
+| google | qualified_call | secondary | 19 | 6 | 6 | 0 | 6 in 30 d | 15 per account | no |
+| google | sql_accepted | primary | 40 | 11 | 11 | 0 | 11 in 30 d | 15 per account | no |
+| google | verified | primary | 8 | 2 | 2 | 0 | 2 in 30 d | 15 per account | no |
+| google | showed | secondary | 22 | 10 | 10 | 0 | 10 in 30 d | 15 per account | no |
+| google | closed_won | secondary | 1 | 0 | 0 | 0 | 0 in 30 d | 15 per account | no |
+| meta | lead | primary | 231 | 19 | 19 | 0 | 2 in 7 d | 50 per ad set | no |
+| meta | mql | secondary | 75 | 11 | 11 | 0 | 2 in 7 d | 50 per ad set | no |
+| meta | qualified_call | secondary | 19 | 3 | 3 | 0 | 2 in 7 d | 50 per ad set | no |
+| meta | sql_accepted | secondary | 40 | 4 | 4 | 0 | 1 in 7 d | 50 per ad set | no |
+| meta | verified | secondary | 8 | 2 | 2 | 0 | 1 in 7 d | 50 per ad set | no |
+| meta | showed | secondary | 22 | 1 | 1 | 0 | 1 in 7 d | 50 per ad set | no |
+| meta | closed_won | secondary | 1 | 0 | 0 | 0 | 0 in 7 d | 50 per ad set | no |
+| microsoft | lead | secondary | 231 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| microsoft | mql | secondary | 75 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| microsoft | qualified_call | secondary | 19 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| microsoft | sql_accepted | primary | 40 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| microsoft | verified | primary | 8 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| microsoft | showed | secondary | 22 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| microsoft | closed_won | secondary | 1 | 0 | 0 | 0 | 0 in 30 d | 30 per campaign | no |
+| tiktok | lead | primary | 231 | 0 | 0 | 0 | 0 in 30 d | 25 per campaign | no |
+
+## Values, lateness and match quality
+
+Of sent conversions. Late: the conversion happened longer after the click than the plan's click window
+(clicks refused as too old are included). Email and phone go out hashed, with consent, never to Google or
+Microsoft. A conversion stores one click time (Google's where known, then Meta's, Microsoft's,
+TikTok's), so a lead with two platforms' clicks is timed by the first.
+
+| Destination | Action | Value rule | Values checked | Mismatched | Click window | Late / timed | No click time | Own click ID | Email or phone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| google | lead | fixed_table | 47 | 0 | 90 d | 0 / 47 (0%) | 0 | 100% | 0% |
+| google | mql | fixed_table | 17 | 0 | 90 d | 0 / 17 (0%) | 0 | 100% | 0% |
+| google | qualified_call | fixed_table | 6 | 0 | 90 d | 0 / 6 (0%) | 0 | 100% | 0% |
+| google | sql_accepted | fixed_table | 11 | 0 | 90 d | 0 / 11 (0%) | 0 | 100% | 0% |
+| google | verified | fixed_table | 2 | 0 | 90 d | 0 / 2 (0%) | 0 | 100% | 0% |
+| google | showed | fixed_table | 10 | 0 | 90 d | 0 / 10 (0%) | 0 | 100% | 0% |
+| google | closed_won | deal_amount | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| meta | lead | fixed_table | 19 | 0 | 7 d | 0 / 19 (0%) | 0 | 100% | 100% |
+| meta | mql | fixed_table | 11 | 0 | 7 d | 0 / 11 (0%) | 0 | 100% | 100% |
+| meta | qualified_call | fixed_table | 3 | 0 | 7 d | 0 / 3 (0%) | 0 | 100% | 0% |
+| meta | sql_accepted | fixed_table | 4 | 0 | 7 d | 0 / 4 (0%) | 0 | 100% | 100% |
+| meta | verified | fixed_table | 2 | 0 | 7 d | 0 / 2 (0%) | 0 | 100% | 0% |
+| meta | showed | fixed_table | 1 | 0 | 7 d | 0 / 1 (0%) | 0 | 100% | 100% |
+| meta | closed_won | deal_amount | 0 | 0 | 7 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | lead | fixed_table | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | mql | fixed_table | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | qualified_call | fixed_table | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | sql_accepted | fixed_table | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | verified | fixed_table | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | showed | fixed_table | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| microsoft | closed_won | deal_amount | 0 | 0 | 90 d | 0 / 0 (-) | 0 | - | - |
+| tiktok | lead | fixed_table | 0 | 0 | 7 d | 0 / 0 (-) | 0 | - | - |
+
+## Why conversions weren't sent
+
+| Destination | Action | Count | Reason | In plain words |
+| --- | --- | --- | --- | --- |
+| google | closed_won | 1 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | lead | 14 | consent_denied | The visitor refused ad data sharing. |
+| google | lead | 7 | consent_unspecified | No consent answer is on record. |
+| google | lead | 117 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | lead | 42 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| google | lead | 4 | repeat_submission | The same person sent the form again. HubSpot keeps one contact (the first lead's), and one lead conversion per person per site is sent. |
+| google | mql | 3 | consent_denied | The visitor refused ad data sharing. |
+| google | mql | 5 | consent_unspecified | No consent answer is on record. |
+| google | mql | 32 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | mql | 18 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| google | qualified_call | 1 | consent_denied | The visitor refused ad data sharing. |
+| google | qualified_call | 7 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | qualified_call | 5 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| google | showed | 2 | consent_denied | The visitor refused ad data sharing. |
+| google | showed | 2 | consent_unspecified | No consent answer is on record. |
+| google | showed | 6 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | showed | 2 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| google | sql_accepted | 2 | consent_denied | The visitor refused ad data sharing. |
+| google | sql_accepted | 3 | consent_unspecified | No consent answer is on record. |
+| google | sql_accepted | 16 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | sql_accepted | 8 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| google | verified | 4 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| google | verified | 2 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| meta | closed_won | 1 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | lead | 4 | consent_denied | The visitor refused ad data sharing. |
+| meta | lead | 5 | consent_unspecified | No consent answer is on record. |
+| meta | lead | 2 | gpc_no_location | The browser sent Global Privacy Control and we store no location, so nothing is sent. |
+| meta | lead | 117 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | lead | 72 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| meta | lead | 12 | sensitive_website_event | A sensitive site sends no website event to this platform. |
+| meta | mql | 3 | consent_denied | The visitor refused ad data sharing. |
+| meta | mql | 3 | consent_unspecified | No consent answer is on record. |
+| meta | mql | 1 | gpc_no_location | The browser sent Global Privacy Control and we store no location, so nothing is sent. |
+| meta | mql | 32 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | mql | 25 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| meta | qualified_call | 1 | consent_denied | The visitor refused ad data sharing. |
+| meta | qualified_call | 1 | gpc_no_location | The browser sent Global Privacy Control and we store no location, so nothing is sent. |
+| meta | qualified_call | 7 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | qualified_call | 7 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| meta | showed | 1 | consent_unspecified | No consent answer is on record. |
+| meta | showed | 6 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | showed | 14 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| meta | sql_accepted | 1 | consent_denied | The visitor refused ad data sharing. |
+| meta | sql_accepted | 2 | consent_unspecified | No consent answer is on record. |
+| meta | sql_accepted | 1 | gpc_no_location | The browser sent Global Privacy Control and we store no location, so nothing is sent. |
+| meta | sql_accepted | 16 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | sql_accepted | 16 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| meta | verified | 4 | no_click_id | No ad click ID was captured, so no platform can be told. |
+| meta | verified | 2 | no_own_click_id | The click came from another platform; we never claim another channel's conversion. |
+| microsoft | closed_won | 1 | destination_not_configured | This site or account isn't set up to receive this event. |
+| microsoft | lead | 231 | destination_not_configured | This site or account isn't set up to receive this event. |
+| microsoft | mql | 75 | destination_not_configured | This site or account isn't set up to receive this event. |
+| microsoft | qualified_call | 19 | destination_not_configured | This site or account isn't set up to receive this event. |
+| microsoft | showed | 22 | destination_not_configured | This site or account isn't set up to receive this event. |
+| microsoft | sql_accepted | 40 | destination_not_configured | This site or account isn't set up to receive this event. |
+| microsoft | verified | 8 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | closed_won | 1 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | lead | 231 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | mql | 75 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | qualified_call | 19 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | showed | 22 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | sql_accepted | 40 | destination_not_configured | This site or account isn't set up to receive this event. |
+| tiktok | verified | 8 | destination_not_configured | This site or account isn't set up to receive this event. |
+
+## Never sent, by plan
+
+| Destination | Action | Reason |
+| --- | --- | --- |
+| tiktok | call | A phone call isn't a web event, and only web events are built for TikTok. |
+| tiktok | mql | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+| tiktok | qualified_call | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+| tiktok | sql_accepted | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+| tiktok | verified | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+| tiktok | showed | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+| tiktok | closed_won | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+| tiktok | admit | TikTok has no documented way to take a website lead's CRM stage with its click ID (ADR 0016). |
+
+## Not confirmed
+
+- meta: **UNVERIFIED** Whether an advertiser can choose to count one or every conversion per click.
+- meta: **UNVERIFIED** Which click definition an account has: Meta says some accounts still use the earlier one.
+- microsoft: **UNVERIFIED** The goal's default conversion window (the pages read give only the range).
+- tiktok: **UNVERIFIED** The current default window: 7-day click and 1-day view comes from a June 2022 announcement.
+- tiktok: **UNVERIFIED** A minimum conversion volume within a stated period.
+- tiktok: **UNVERIFIED** That Once is offered for a website lead event (the page names it for app installs and non-purchase app events).
+
