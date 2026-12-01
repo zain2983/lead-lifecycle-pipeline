@@ -1,6 +1,7 @@
 // pnpm scenario sales --days N [--simulate-triage] [--limit 5] [--seed 42] [--dry-run]
 // pnpm scenario random --seed N    (a timed drill: ../scenario/drill-cli.ts)
 // pnpm scenario reveal --seed N
+// pnpm scenario load --events N --seed N    (the load test: ../load/cli.ts)
 //
 // The sales simulator (PLAN Phase 10.5). `demo` account only. Exit 0 / 1 (a write failed) / 2 (an
 // unknown outcome: re-run it, it reads before it writes).
@@ -9,6 +10,7 @@ import { errorText, loadEnv, redactText } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { HUBSPOT_API_BASE_URL, HubSpotClient } from "@repo/crm-hubspot";
 import { parsePortalPairs } from "@repo/delivery";
+import { runLoadCommand } from "../load/cli.ts";
 import { isDrillCommand, runDrillCommand } from "../scenario/drill-cli.ts";
 import { runSales } from "../scenario/sales.ts";
 
@@ -43,6 +45,10 @@ function parse() {
     simulateTriage: values["simulate-triage"] === true,
     dryRun: values["dry-run"] === true,
   };
+}
+
+if (process.argv.slice(2).find((arg) => arg !== "--") === "load") {
+  process.exit(await runLoadCommand(process.argv.slice(2)));
 }
 
 if (isDrillCommand(process.argv.slice(2))) {
