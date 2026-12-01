@@ -15,6 +15,8 @@ export interface Scenario {
   /** The one thing the broken page changes. */
   install?: Partial<Omit<InstallOptions, "siteKey">>;
   submitMode?: SubmitMode;
+  /** The page holds an embedded form (a local stand-in) instead of the site's own. */
+  embed?: "typeform";
 }
 
 export const SCENARIOS = {
@@ -55,6 +57,14 @@ export const SCENARIOS = {
     fixed:
       "GPC is detected: ad_personalization stays denied and the signal is stored with the lead.",
     install: { honourGpc: false },
+  },
+  typeform: {
+    title: "An embedded Typeform gets no hidden fields",
+    broken:
+      "The embed's frame knows nothing about the page it sits on: the click ID stays on the page.",
+    fixed:
+      "The embed is marked data-llp-form: capture puts the click ID, consent and event ID in data-tf-hidden.",
+    embed: "typeform",
   },
   pixel: {
     title: "An ad blocker stops the pixel",

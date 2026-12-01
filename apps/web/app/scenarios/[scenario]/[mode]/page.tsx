@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { CaptureProvider } from "../../../../components/demo/capture-provider.tsx";
 import { LateSpa } from "../../../../components/demo/late-spa.tsx";
 import { LeadForm } from "../../../../components/demo/lead-form.tsx";
+import { TypeformEmbed } from "../../../../components/demo/typeform-embed.tsx";
 import { demoConfig } from "../../../../lib/sites/config.ts";
 import { findScenario } from "../../../../lib/sites/scenarios.ts";
 
@@ -49,6 +50,8 @@ export default async function ScenarioPage({
           <p>
             <a href={`${config.bookingOrigin}/scenarios/second-domain/${mode}/book`}>Book a demo</a>
           </p>
+        ) : found.name === "typeform" ? (
+          <TypeformEmbed marked={!broken} />
         ) : (
           <LeadForm
             siteKey="saas"
