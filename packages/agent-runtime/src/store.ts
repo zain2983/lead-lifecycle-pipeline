@@ -293,6 +293,14 @@ export async function recordPendingApproval(
       select: { id: true },
     });
     if (existing) return { outcome: "exists", approvalId: existing.id } as const;
+    // A notification that arrives after the run ended (a late retry) would list a proposal nobody can act on.
+    const now = await tx.agentRun.findUniqueOrThrow({
+      where: { id: run.id },
+      select: { status: true },
+    });
+    if (!(OPEN_RUN_STATUSES as readonly string[]).includes(now.status) && now.status !== "paused") {
+      return { outcome: "mismatch", reason: "the run has ended" } as const;
+    }
     const { purged } = subject;
     const approval = await tx.approval.create({
       data: {

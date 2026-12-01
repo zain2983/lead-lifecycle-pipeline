@@ -8,7 +8,7 @@ import type { Recording } from "./record.ts";
 import { findRuns, readRecordings as readFrom } from "./recordings.ts";
 import { replay } from "./replay.ts";
 import { compareReport, reportSplits } from "./report.ts";
-import { sourceHash } from "./source.ts";
+import { agentSource, sourceHash } from "./source.ts";
 import { SPLITS, type Split, type Suite } from "./suite.ts";
 
 const SUITES: Record<string, Suite> = { leads: leadSuite, tickets: ticketSuite };
@@ -135,7 +135,13 @@ async function main(argv: string[]): Promise<number> {
     let passed = true;
     for (const each of values.suite ? [suite] : Object.values(SUITES)) {
       const hash = sourceHash(each.workflowDir);
-      const result = replay(gateOf(each), readRecordings(each), hash, each);
+      const result = replay(
+        gateOf(each),
+        readRecordings(each),
+        hash,
+        each,
+        agentSource(each.workflowDir).model,
+      );
       console.info(`${each.workflow}\n${result.lines.join("\n")}`);
       passed &&= result.passed;
     }

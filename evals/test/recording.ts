@@ -2,7 +2,18 @@ import { score } from "../scorers/metrics.ts";
 import { loadSplit, type Split } from "../src/dataset.ts";
 import type { CaseRun, Recording } from "../src/record.ts";
 import type { StoredRecording } from "../src/recordings.ts";
+import { evalRunIdFor } from "../src/runner.ts";
 import { runFor } from "./helpers.ts";
+
+/** Give each case the Sim run ID its recording's eval run and version would have (runner.ts `evalRunIdFor`). */
+export function relabel(value: Recording): Recording {
+  const { evalRunId, workflowVersion } = value.meta;
+  value.cases = value.cases.map((c) => ({
+    ...c,
+    simRunId: evalRunIdFor(evalRunId, c.key, workflowVersion),
+  }));
+  return value;
+}
 
 /** A made-up recording: the `wrong` cases answer nurture. Nothing here came from Sim or a model. */
 export function recording(
@@ -21,9 +32,10 @@ export function recording(
       runFor(spec, wrong.includes(spec.key) ? { proposal: { triage_disposition: "nurture" } } : {}),
     ),
   );
+  const evalRunId = `r${version}`;
   const value: Recording = {
     meta: {
-      evalRunId: `r${version}`,
+      evalRunId,
       workflowId: "wf",
       workflowVersion: version,
       split,
@@ -35,7 +47,7 @@ export function recording(
     cases,
     summary: score(specs, cases).metrics,
   };
-  return { file: `v${version}`, recording: value };
+  return { file: `v${version}`, recording: relabel(value) };
 }
 
 /**
@@ -63,6 +75,7 @@ export function series(
     one.file = `v${version}-${id}-r${run}`;
     one.recording.meta.series = { id, run, of };
     one.recording.meta.evalRunId = `${id}-v${version}-r${run}`;
+    relabel(one.recording);
     if (completedAt) one.recording.meta.completedAt = completedAt;
     return one;
   });
