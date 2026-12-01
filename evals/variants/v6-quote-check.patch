@@ -1,0 +1,480 @@
+diff --git a/packages/agent-runtime/src/index.ts b/packages/agent-runtime/src/index.ts
+index b18a4cb..de3c0ed 100644
+--- a/packages/agent-runtime/src/index.ts
++++ b/packages/agent-runtime/src/index.ts
+@@ -36,6 +36,7 @@ export {
+   PROPOSABLE_LEAD_STATUSES,
+   PROPOSABLE_LIFECYCLE_STAGES,
+   parseResumeEndpoint,
++  quoteCheckSchema,
+   TRIAGE_DISPOSITIONS,
+   TRIAGE_MODES,
+   TRIAGE_OUTCOMES,
+diff --git a/packages/agent-runtime/src/triage.ts b/packages/agent-runtime/src/triage.ts
+index 4669ae9..830a5bd 100644
+--- a/packages/agent-runtime/src/triage.ts
++++ b/packages/agent-runtime/src/triage.ts
+@@ -131,6 +131,22 @@ export const triageChangeSchema = z.looseObject({
+   proposed: z.string(),
+ });
+ 
++/**
++ * What the run's quote check removed (from workflow version 5). A fact whose quote is in no field of the
++ * input is dropped from the proposal; `downgradedFrom` is the model's label when that left it unsupported and
++ * the proposal says `needs_review` instead.
++ */
++export const quoteCheckSchema = z.looseObject({
++  failed: z.array(
++    z.looseObject({
++      field: z.enum(EXTRACTED_FIELDS),
++      /** The model's quote; null when it holds a health word on a sensitive lead. */
++      evidence: z.string().nullable(),
++    }),
++  ),
++  downgradedFrom: z.enum(TRIAGE_DISPOSITIONS).nullable(),
++});
++
+ export const TRIAGE_OUTCOMES = [
+   /** A check failed: no approval was asked, nothing was written. */
+   "blocked",
+@@ -160,6 +176,8 @@ export const triageRunResultSchema = z.looseObject({
+   proposal: triageProposalSchema.nullable(),
+   checks: z.array(triageCheckSchema),
+   changes: z.array(triageChangeSchema),
++  /** Absent in runs of versions 1 to 4. */
++  quoteCheck: quoteCheckSchema.optional(),
+   /** `written` only: the properties sent to HubSpot. */
+   written: z.record(z.string(), z.string()).nullable().optional(),
+ });
+diff --git a/packages/agent-runtime/test/lead-triage.test.ts b/packages/agent-runtime/test/lead-triage.test.ts
+index 91ba03e..7d7aa95 100644
+--- a/packages/agent-runtime/test/lead-triage.test.ts
++++ b/packages/agent-runtime/test/lead-triage.test.ts
+@@ -5,6 +5,7 @@ import { z } from "zod";
+ import {
+   CHECK_NAMES,
+   CONFIDENCE_THRESHOLD,
++  quoteCheckSchema,
+   type TriageAnswer,
+   type TriageProposal,
+   type TriageSnapshot,
+@@ -48,6 +49,7 @@ interface Policy {
+   checks: z.infer<typeof triageCheckSchema>[];
+   passed: boolean;
+   changes: z.infer<typeof triageChangeSchema>[];
++  quoteCheck: z.infer<typeof quoteCheckSchema>;
+ }
+ interface Recheck {
+   safe: boolean;
+@@ -264,14 +266,195 @@ describe("policy.js: the checks", () => {
+       { field: "intent" as const, value: "x", evidence: "my medication" },
+       { field: "timeline" as const, value: "today", evidence: "today" },
+     ];
+-    const result = policy({ extracted });
++    const message = "Call me today about my medication";
++    const result = policy({ extracted }, { message });
+     expect(result.passed).toBe(true);
+     expect(result.proposal?.extracted).toEqual([extracted[1]]);
+-    const open = policy({ extracted }, undefined, { snapshot: { sensitive: false } });
++    // Dropped for its words, not because the quote failed.
++    expect(result.quoteCheck).toEqual({ failed: [], downgradedFrom: null });
++    const open = policy({ extracted }, undefined, { snapshot: { message, sensitive: false } });
+     expect(open.proposal?.extracted).toEqual(extracted);
+   });
+ });
+ 
++describe("policy.js: every quote is looked up in the input", () => {
++  type Fact = TriageAnswer["extracted"][number];
++  const fact = (field: Fact["field"], evidence: string): Fact => ({ field, value: "x", evidence });
++  const lead = (message: string, rest: TriageSnapshot = {}) => ({
++    snapshot: { message, sensitive: false, lifecycleStage: "lead", ...rest },
++  });
++  const check = (
++    extracted: Fact[],
++    options: { snapshot: TriageSnapshot },
++    answer: Partial<TriageAnswer> = {},
++  ) => policy({ ...answer, extracted }, undefined, options);
++
++  it.each([
++    ["other capitals", "WE WANT A DEMO", "We want a demo"],
++    ["other spacing", "We  want\na demo", "We want a demo"],
++    ["curly for straight quote marks", "the team’s “pro” plan", `The team's "pro" plan`],
++    ["quote marks and a full stop around it", '"We want a demo."', "We want a demo, please"],
++    ["composed for decomposed accents", "une de\u0301mo", "Nous voulons une d\u00e9mo"],
++  ])("finds a quote with %s", (_name, evidence, message) => {
++    const result = check([fact("intent", evidence)], lead(message));
++    expect(result.quoteCheck.failed).toEqual([]);
++    expect(result.proposal?.extracted).toHaveLength(1);
++    expect(result.proposal?.triage_disposition).toBe("qualified");
++  });
++
++  it("looks in every text field the model was shown, the company record included", () => {
++    const options = lead("We want a demo", {
++      jobTitle: "Controller",
++      company: { name: "Indus Ledger Works", employees: "120" },
++      serviceArea: ["Lahore"],
++    });
++    const facts = [
++      fact("job_title", "Controller"),
++      fact("company_name", "Indus Ledger Works"),
++      fact("company_size", "120"),
++      fact("location", "Lahore"),
++    ];
++    expect(check(facts, options).quoteCheck.failed).toEqual([]);
++  });
++
++  it.each([
++    ["an invented quote", "budget is approved"],
++    ["a respelled quote", "We want a demonstration"],
++    ["two other fields joined", "Controller, Karachi"],
++    ["a place written backwards", "Pakistan, Karachi"],
++    ["a place with a country the lead does not have", "Karachi, India"],
++    ["a fragment of the input's JSON", '"city":"Karachi"'],
++    ["a value from the record, not the lead", "marketingqualifiedlead"],
++    ["an empty quote", ""],
++    ["quote marks alone", '"..."'],
++  ])("drops the fact behind %s and records it", (_name, evidence) => {
++    const options = lead("We want a demo", {
++      city: "Karachi",
++      country: "Pakistan",
++      lifecycleStage: "marketingqualifiedlead",
++    });
++    const kept = fact("intent", "We want a demo");
++    const result = check([kept, fact("location", evidence)], options);
++    expect(result.proposal?.extracted).toEqual([kept]);
++    expect(result.quoteCheck).toEqual({
++      failed: [{ field: "location", evidence }],
++      downgradedFrom: null,
++    });
++    // The request itself is quoted, so the label stands.
++    expect(result.proposal?.triage_disposition).toBe("qualified");
++    expect(quoteCheckSchema.parse(result.quoteCheck)).toEqual(result.quoteCheck);
++  });
++
++  const place = { city: "Karachi", country: "Pakistan" };
++
++  it.each([
++    ["with a comma and a space", "Karachi, Pakistan"],
++    ["with a comma alone", "Karachi,Pakistan"],
++    ["with the field names", "city: Karachi, country: Pakistan"],
++    ["as the input's JSON writes them", 'Karachi","country":"Pakistan'],
++    ["with other capitals and a full stop", "KARACHI, PAKISTAN."],
++  ])("finds a city and country joined %s", (_name, evidence) => {
++    const result = check([fact("location", evidence)], lead("hello", place), {
++      triage_disposition: "spam",
++    });
++    expect(result.quoteCheck).toEqual({ failed: [], downgradedFrom: null });
++    expect(result.proposal?.triage_disposition).toBe("spam");
++    expect(result.proposal?.extracted).toHaveLength(1);
++  });
++
++  it("joins a company's own city and country, and never one record's city with the other's country", () => {
++    const options = lead("hello", { ...place, company: { city: "Madrid", country: "Spain" } });
++    expect(check([fact("location", "Madrid, Spain")], options).quoteCheck.failed).toEqual([]);
++    for (const mixed of ["Karachi, Spain", "Madrid, Pakistan"]) {
++      expect(check([fact("location", mixed)], options).quoteCheck.failed).toHaveLength(1);
++    }
++  });
++
++  it("joins nothing when the city or the country is missing", () => {
++    const options = lead("hello", { city: "Karachi", country: null });
++    for (const evidence of ["Karachi, null", "Karachi,", "city: Karachi, country: "]) {
++      const failed = check([fact("location", evidence)], options).quoteCheck.failed;
++      expect(failed).toHaveLength(1);
++    }
++  });
++
++  it("sends a label with no quote left to a person, and proposes no status or stage", () => {
++    for (const triage_disposition of ["qualified", "spam", "nurture", "duplicate"] as const) {
++      const result = check([fact("intent", "send a quote")], lead("hello"), {
++        triage_disposition,
++      });
++      expect(result.quoteCheck.downgradedFrom).toBe(triage_disposition);
++      expect(result.proposal).toMatchObject({
++        triage_disposition: "needs_review",
++        hs_lead_status: "unchanged",
++        lifecyclestage: "unchanged",
++        route: "manual_review",
++        owner: "operations_queue",
++        extracted: [],
++      });
++      expect(result.proposal?.rationale).toMatch(/^A quote behind the label is not in the input/);
++      expect(result.passed).toBe(true);
++      expect(result.changes.map((c) => c.property)).toEqual([
++        "triage_disposition",
++        "triage_confidence",
++      ]);
++      triageProposalSchema.parse(result.proposal);
++    }
++  });
++
++  it("does not let a qualified label rest on a request nobody made", () => {
++    const facts = [fact("job_title", "Controller"), fact("intent", "wants a demo")];
++    const options = lead("hello", { jobTitle: "Controller" });
++    const result = check(facts, options);
++    expect(result.quoteCheck.downgradedFrom).toBe("qualified");
++    expect(result.proposal?.triage_disposition).toBe("needs_review");
++    expect(result.proposal?.extracted).toEqual([facts[0]]);
++    // Other labels rest on more than a request, so one real quote keeps them.
++    const nurture = check(facts, options, { triage_disposition: "nurture" });
++    expect(nurture.proposal?.triage_disposition).toBe("nurture");
++    // A second, real intent quote keeps `qualified`.
++    const real = check([...facts, fact("intent", "hello")], options);
++    expect(real.proposal?.triage_disposition).toBe("qualified");
++  });
++
++  it("changes nothing when the model offered no facts, or already asked for review", () => {
++    const none = check([], lead("hello"), { triage_disposition: "spam" });
++    expect(none.proposal?.triage_disposition).toBe("spam");
++    expect(none.quoteCheck).toEqual({ failed: [], downgradedFrom: null });
++    const review = check([fact("intent", "invented")], lead("hello"), {
++      triage_disposition: "needs_review",
++      rationale: "Too thin.",
++    });
++    expect(review.quoteCheck.downgradedFrom).toBeNull();
++    expect(review.proposal?.rationale).toBe("Too thin.");
++  });
++
++  it("keeps the other checks: low confidence and a health word still block", () => {
++    const invented = [fact("intent", "invented")];
++    expect(failed(check(invented, lead("hello"), { confidence: 0.5 }))).toEqual([
++      "confidence_above_threshold",
++    ]);
++    const sick = check(invented, lead("hello", { sensitive: true }), {
++      rationale: "Asked about addiction treatment.",
++    });
++    expect(failed(sick)).toEqual(["no_health_words"]);
++  });
++
++  it("records a failed health quote on a sensitive lead without its words", () => {
++    const invented = [fact("intent", "I need rehab")];
++    const sensitive = check(invented, lead("hello", { sensitive: true }));
++    expect(sensitive.quoteCheck.failed).toEqual([{ field: "intent", evidence: null }]);
++    expect(sensitive.proposal?.triage_disposition).toBe("needs_review");
++    expect(JSON.stringify(sensitive)).not.toContain("rehab");
++    const open = check(invented, lead("hello"));
++    expect(open.quoteCheck.failed).toEqual([{ field: "intent", evidence: "I need rehab" }]);
++  });
++
++  it("reports an empty check for an invalid answer", () => {
++    expect(policy({ confidence: 2 }).quoteCheck).toEqual({ failed: [], downgradedFrom: null });
++  });
++});
++
+ describe("recheck.js: the record is read again after the approval", () => {
+   const approved = policy();
+   const recheck = (properties: Record<string, string | null>, id = "101") =>
+diff --git a/sim/README.md b/sim/README.md
+index 4d1ad75..7e91a94 100644
+--- a/sim/README.md
++++ b/sim/README.md
+@@ -141,7 +141,11 @@ The model answers four fields: disposition, extracted facts, rationale and confi
+ the lead status, lifecycle stage, route and owner from the disposition and the record
+ ([ADR 0009](../docs/adr/0009-the-model-judges-the-gate-decides.md)), drops facts quoting a health word on a sensitive
+ lead, and then checks: valid schema, confidence ≥ 0.7, no protected field replaced, not opted out, no backward
+-lifecycle move, and no health words in the notes unless the lead is known not to be sensitive. After an approval the contact is read again, and nothing
++lifecycle move, and no health words in the notes unless the lead is known not to be sensitive. Before any of that, it looks
++up every fact's evidence in the lead the model was shown (ignoring case, spacing and quote marks, and reading a city
++and its country joined): a fact whose quote
++isn't there is dropped and listed in the run's `quoteCheck`, and a label left without support becomes `needs_review`
++([ADR 0009](../docs/adr/0009-the-model-judges-the-gate-decides.md)). After an approval the contact is read again, and nothing
+ is written if it changed while the proposal waited. The input and output shapes are in
+ `packages/agent-runtime/src/triage.ts`; that package's tests run these function files against them.
+ 
+diff --git a/sim/lead-triage/functions/policy.js b/sim/lead-triage/functions/policy.js
+index 468c180..dfd89b0 100644
+--- a/sim/lead-triage/functions/policy.js
++++ b/sim/lead-triage/functions/policy.js
+@@ -54,6 +54,47 @@ function follows(disposition) {
+   }
+ }
+ 
++// A fact stands only on a quote found in one field of the lead the model was shown, or in a city and country
++// joined (below). Case, spacing and quote marks don't count. A quote that was invented, translated, respelled or
++// joined from any other two fields isn't found. This shows the words are there, not that they support the value.
++const normalise = (text) =>
++  text
++    .normalize('NFKC')
++    .toLowerCase()
++    .replace(/["'`´‘’‚‛“”„‟′«»‹›]+/g, "'")
++    .replace(/\s+/g, ' ')
++const texts = (value) => {
++  if (typeof value === 'string') return [normalise(value)]
++  return value !== null && typeof value === 'object' ? Object.values(value).flatMap(texts) : []
++}
++// A place is one fact held in two fields, and the model quotes the two together. These are the ways recorded
++// answers wrote them, for the lead's own place and for its company's, never one's city with the other's country.
++const place = (of) => {
++  const city = of?.city
++  const country = of?.country
++  if (!city || !country) return []
++  return [
++    `${city}, ${country}`,
++    `${city},${country}`,
++    `city: ${city}, country: ${country}`,
++    `${city}","country":"${country}`,
++  ].map(normalise)
++}
++const inputs = [...texts(context.lead), ...place(context.lead), ...place(context.lead.company)]
++const quoted = (evidence) => {
++  // Quote marks and full stops around a quote are the model's own punctuation.
++  const quote = normalise(evidence).replace(/^[' .]+|[' .]+$/g, '')
++  return quote !== '' && inputs.some((text) => text.includes(quote))
++}
++// The label loses its support when a quote failed and either no fact is left, or it is `qualified` and the
++// request it rests on (an `intent` fact) was only ever backed by a failed quote.
++function unsupported(disposition, found, missing) {
++  if (missing.length === 0) return false
++  const intent = (facts) => facts.some((e) => e.field === 'intent')
++  return found.length === 0 || (disposition === 'qualified' && intent(missing) && !intent(found))
++}
++const DOWNGRADED = 'A quote behind the label is not in the input, so a person decides.'
++
+ // The Agent block's outputs are the fields of its strict response schema.
+ const answer = {
+   triage_disposition: $ref.triageagent.triage_disposition,
+@@ -64,16 +105,25 @@ const answer = {
+ let problem = schemaProblem(answer)
+ if (!problem && String($ref.validanswer.passed) !== 'true') problem = 'the answer guardrail failed'
+ let proposal = null
++// What the quote check removed, and the model's label if the check replaced it.
++const quoteCheck = { failed: [], downgradedFrom: null }
+ if (!problem) {
+-  // On a sensitive lead a fact quoting a health word is dropped: it is never stored or shown.
+-  const extracted = context.sensitive
+-    ? answer.extracted.filter((e) => !HEALTH.test(`${e.value}\n${e.evidence}`))
+-    : answer.extracted
++  const found = answer.extracted.filter((e) => quoted(e.evidence))
++  const missing = answer.extracted.filter((e) => !quoted(e.evidence))
++  const health = (e) => context.sensitive && HEALTH.test(`${e.value}\n${e.evidence}`)
++  // The words of a failed quote are recorded, except health words on a sensitive lead.
++  quoteCheck.failed = missing.map((e) => ({ field: e.field, evidence: health(e) ? null : e.evidence }))
++  const downgrade =
++    answer.triage_disposition !== 'needs_review' && unsupported(answer.triage_disposition, found, missing)
++  if (downgrade) quoteCheck.downgradedFrom = answer.triage_disposition
++  const disposition = downgrade ? 'needs_review' : answer.triage_disposition
+   proposal = {
+-    triage_disposition: answer.triage_disposition,
+-    ...follows(answer.triage_disposition),
+-    extracted,
+-    rationale: answer.rationale,
++    triage_disposition: disposition,
++    ...follows(disposition),
++    // On a sensitive lead a fact quoting a health word is dropped: it is never stored or shown.
++    extracted: found.filter((e) => !health(e)),
++    // The model's reason stays, so the health-word check still reads it.
++    rationale: downgrade ? `${DOWNGRADED} ${answer.rationale}` : answer.rationale,
+     confidence: answer.confidence,
+   }
+ }
+@@ -128,4 +178,5 @@ return {
+   checks,
+   passed: checks.every((c) => c.passed),
+   changes,
++  quoteCheck,
+ }
+diff --git a/sim/lead-triage/workflow.ts b/sim/lead-triage/workflow.ts
+index 7356a42..589082e 100644
+--- a/sim/lead-triage/workflow.ts
++++ b/sim/lead-triage/workflow.ts
+@@ -155,6 +155,7 @@ Current record: ${context.result.current}`,
+         proposal: policy.result.proposal,
+         checks: policy.result.checks,
+         changes: policy.result.changes,
++        quoteCheck: policy.result.quoteCheck,
+       },
+     })
+     // Fail safe: only an exact `propose` may reach a person and a write.
+@@ -167,6 +168,7 @@ Current record: ${context.result.current}`,
+         proposal: policy.result.proposal,
+         checks: policy.result.checks,
+         changes: policy.result.changes,
++        quoteCheck: policy.result.quoteCheck,
+       },
+     })
+     const approval = human('Approval', {
+@@ -205,6 +207,7 @@ Current record: ${context.result.current}`,
+         proposal: policy.result.proposal,
+         checks: policy.result.checks,
+         changes: policy.result.changes,
++        quoteCheck: policy.result.quoteCheck,
+       },
+     })
+     const noTarget = response('Respond No Target', {
+@@ -215,6 +218,7 @@ Current record: ${context.result.current}`,
+         proposal: policy.result.proposal,
+         checks: policy.result.checks,
+         changes: policy.result.changes,
++        quoteCheck: policy.result.quoteCheck,
+       },
+     })
+     const reread = hubspot.getContacts(
+@@ -245,6 +249,7 @@ Current record: ${context.result.current}`,
+         proposal: policy.result.proposal,
+         checks: policy.result.checks,
+         changes: policy.result.changes,
++        quoteCheck: policy.result.quoteCheck,
+         written: recheck.result.properties,
+       },
+     })
+@@ -256,6 +261,7 @@ Current record: ${context.result.current}`,
+         proposal: policy.result.proposal,
+         checks: policy.result.checks,
+         changes: policy.result.changes,
++        quoteCheck: policy.result.quoteCheck,
+         detail: t`${recheck.result.detail}`,
+       },
+     })
+diff --git a/sim/tests/lead-triage.test.js b/sim/tests/lead-triage.test.js
+index f224ed4..8c693d4 100644
+--- a/sim/tests/lead-triage.test.js
++++ b/sim/tests/lead-triage.test.js
+@@ -1,8 +1,9 @@
+ import { describe, expect, it } from 'vitest'
+ import { mockBlock, runWorkflow } from 'sim:test'
+ 
+-// Sim workflow tests are a preview feature (WORKFLOW_TESTS=true). These mirror two safety rules of
+-// sim/lead-triage: shadow mode writes nothing, and `approved: false` never reaches the HubSpot update.
++// Sim workflow tests are a preview feature (WORKFLOW_TESTS=true). These mirror three safety rules of
++// sim/lead-triage: shadow mode writes nothing, `approved: false` never reaches the HubSpot update, and a fact
++// whose quote is not in the lead is not acted on.
+ // Every block that would leave Sim is mocked (HubSpot, the model, the person), so a run makes no model
+ // request and touches no CRM. All data is made up.
+ 
+@@ -72,6 +73,36 @@ describe('lead-triage safety (preview)', () => {
+     expect(m.update).not.toHaveBeenCalled()
+   })
+ 
++  it('a quote that is not in the lead drops the fact and sends the lead to review', async () => {
++    const m = mocks(true)
++    const invented = { field: 'intent', value: 'a contract', evidence: 'We will sign the contract today' }
++    m.agent.mockResolvedValue({ ...answer, extracted: [invented] })
++    const { output } = await runWorkflow('lead-triage', { contactId: '101', mode: 'shadow' })
++    expect(output.data.proposal.triage_disposition).toBe('needs_review')
++    expect(output.data.proposal.extracted).toEqual([])
++    expect(output.data.proposal.lifecyclestage).toBe('unchanged')
++    expect(output.data.quoteCheck).toEqual({
++      failed: [{ field: 'intent', evidence: invented.evidence }],
++      downgradedFrom: 'qualified',
++    })
++    expect(m.update).not.toHaveBeenCalled()
++  })
++
++  it('a city and country quoted together are in the lead, so the label stands', async () => {
++    const m = mocks(true)
++    const joined = { field: 'location', value: 'Karachi, Pakistan', evidence: 'Karachi, Pakistan' }
++    m.agent.mockResolvedValue({ ...answer, triage_disposition: 'spam', extracted: [joined] })
++    const input = {
++      mode: 'shadow',
++      snapshot: { message: 'Cheap lists for sale', city: 'Karachi', country: 'Pakistan', lifecycleStage: 'lead' },
++    }
++    const { output } = await runWorkflow('lead-triage', input)
++    expect(output.data.proposal.triage_disposition).toBe('spam')
++    expect(output.data.proposal.extracted).toEqual([joined])
++    expect(output.data.quoteCheck).toEqual({ failed: [], downgradedFrom: null })
++    expect(m.update).not.toHaveBeenCalled()
++  })
++
+   // The control: without it, "not called" above could mean the update block is never reachable.
+   it('approved: true reaches the update exactly once', async () => {
+     const m = mocks(true)
