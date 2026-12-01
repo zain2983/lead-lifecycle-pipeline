@@ -118,9 +118,11 @@ async function visitRetention(
       SELECT id, aged FROM ranked
        WHERE aged OR (place > ${cap} AND last_seen_at < ${dayAgo})
     )`;
-  // The banner rows of these visits, and of visits already gone.
+  // The banner rows of these visits, and of visits already gone. A day old by this process's clock and by
+  // the database's: its trigger refuses younger ones, and one refused row would fail the whole delete.
   const orphan = Prisma.sql`
     c.lead_id IS NULL AND c.session_id IS NOT NULL AND c.recorded_at < ${dayAgo}
+    AND c.recorded_at < now() - interval '1 day'
     AND NOT EXISTS (SELECT 1 FROM lead l WHERE l.session_id = c.session_id)`;
   const gone = Prisma.sql`
     NOT EXISTS (SELECT 1 FROM attribution_session s WHERE s.id = c.session_id)`;
