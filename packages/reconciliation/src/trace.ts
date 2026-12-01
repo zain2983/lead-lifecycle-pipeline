@@ -5,6 +5,7 @@ import {
   type ClickIds,
   type ConversionActionName,
   clickIdsFromUrl,
+  hasReachedDestination,
   platformEventName,
   resolveClickIds,
   type SiteVertical,
@@ -381,20 +382,20 @@ async function check(
   let once: Check;
   if (!event || !lead) once = skip("no conversion was recorded");
   else {
-    // The same person can submit twice: one conversion per person and action is what a platform should see.
-    const twins =
+    // The same person can submit twice: one conversion per person, site and destination is what a platform
+    // should see, counted as routing counts it (ADR 0005, R10).
+    const others =
       stored?.email && lead.site
-        ? await prisma.conversionEvent.count({
+        ? await prisma.conversionEvent.findMany({
             where: {
               action: event.action,
               occurrenceKey: event.occurrenceKey,
               lead: { email: stored.email, siteId: lead.site.id },
-              deliveryStatuses: {
-                some: { destination, state: { in: ["accepted", "pending", "unknown"] } },
-              },
             },
+            select: { deliveryStatuses: { where: { destination } } },
           })
-        : 0;
+        : [];
+    const twins = others.filter((o) => o.deliveryStatuses.some(hasReachedDestination)).length;
     const accepted = event.deliveryAttempts.filter(
       (a) => a.destination === destination && a.mode !== "validate_only" && a.status === "accepted",
     ).length;
