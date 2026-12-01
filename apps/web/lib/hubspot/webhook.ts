@@ -7,6 +7,10 @@ import {
   signedUriFor,
   verifySignatureV3,
 } from "@repo/crm-hubspot";
+import { boundedBody } from "../bounded-body.ts";
+
+/** HubSpot batches at most 100 events, well under 100 kB; a longer body is refused unread. */
+export const MAX_BODY_BYTES = 256 * 1024;
 
 export interface HubSpotWebhookConfig {
   clientSecret: string;
@@ -47,7 +51,15 @@ export async function handleHubSpotWebhook(
 ): Promise<Response> {
   const receivedAt = new Date().toISOString();
   // The raw bytes, before any JSON parsing: the signature covers exactly what was sent.
-  const rawBody = await request.text();
+  const bytes = await boundedBody(request, MAX_BODY_BYTES);
+  if (!bytes) {
+    console.warn(logLine({ msg: "hubspot webhook rejected", reason: "body_too_large" }));
+    return Response.json(
+      { ok: false, error: "body_too_large" },
+      { status: 413, headers: { "cache-control": "no-store" } },
+    );
+  }
+  const rawBody = bytes.toString("utf8");
   const signedUri = signedUriFor(config.publicWebhookUrl, request.url);
   const { status, body } = await evaluate(request, rawBody, signedUri, config);
 
