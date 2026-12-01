@@ -8,7 +8,14 @@ import {
 import type { Rate } from "../scorers/metrics.ts";
 import { leadSuite, REPO } from "./leads.ts";
 import type { Recording } from "./record.ts";
-import type { MetricsLike, ScoreLike, Split, Suite, SuiteScored } from "./suite.ts";
+import {
+  isHeldOut,
+  type MetricsLike,
+  type ScoreLike,
+  type Split,
+  type Suite,
+  type SuiteScored,
+} from "./suite.ts";
 
 /** Markdown from recordings. Every number is computed from the recorded outputs when the report is written. */
 
@@ -19,7 +26,7 @@ import type { MetricsLike, ScoreLike, Split, Suite, SuiteScored } from "./suite.
 export function scoreRecording(recording: Recording, suite: Suite = leadSuite): SuiteScored {
   const { split } = recording.meta;
   const ran = new Set(recording.cases.map((c) => c.key));
-  const specs = suite.loadSplit(split).filter((spec) => split === "test" || ran.has(spec.key));
+  const specs = suite.loadSplit(split).filter((spec) => isHeldOut(split) || ran.has(spec.key));
   return suite.score(specs, recording.cases);
 }
 
@@ -119,7 +126,7 @@ export function versionReport(recordings: Recording[], suite: Suite = leadSuite)
   ].join("\n\n")}\n`;
 }
 
-const SPLIT_ORDER: Split[] = ["dev", "test"];
+const SPLIT_ORDER: Split[] = ["dev", "test", "test-2"];
 
 const scoredRuns = (recordings: Recording[], suite: Suite) =>
   recordings.map((r) => scoreRecording(r, suite));
@@ -394,4 +401,4 @@ export function compareReport(
   ].join("\n\n")}\n`;
 }
 
-export const reportSplits: Split[] = ["dev", "test"];
+export const reportSplits: Split[] = ["dev", "test", "test-2"];

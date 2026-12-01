@@ -7,8 +7,11 @@ import type { CaseRun } from "./record.ts";
  * Suites: `leads` (leads.ts) and `tickets` (../tickets/suite.ts).
  */
 
-export const SPLITS = ["dev", "test"] as const;
+/** `test-2` is a second held-out split (tickets only for now); see "report_only_splits" in the suite's gate.yaml. */
+export const SPLITS = ["dev", "test", "test-2"] as const;
 export type Split = (typeof SPLITS)[number];
+/** Every split but dev is held out: scored whole, never iterated on. */
+export const isHeldOut = (split: Split) => split !== "dev";
 
 export interface CaseLike {
   key: string;

@@ -7,6 +7,10 @@ import type { CaseLike, MetricsLike, ScoreLike, Split } from "./suite.ts";
 
 const json = (value: unknown) => value as Prisma.InputJsonValue;
 
+/** The enum value Prisma knows a split by: `test-2` is stored as `test-2` (`@map`), named `test_2` in the client. */
+export const dbSplit = (split: Split): "dev" | "test" | "test_2" =>
+  split === "test-2" ? "test_2" : split;
+
 export interface RunHeader {
   workflowId: string;
   workflowVersion: number;
@@ -21,7 +25,7 @@ export function createEvalStore(prisma: PrismaClient) {
       const ids = new Map<string, string>();
       for (const spec of specs) {
         const data = {
-          split,
+          split: dbSplit(split),
           category: spec.category,
           snapshot: json(spec.snapshot),
           expected: json(spec.expected),
@@ -38,7 +42,7 @@ export function createEvalStore(prisma: PrismaClient) {
     },
 
     async createRun(header: RunHeader) {
-      return prisma.evalRun.create({ data: header });
+      return prisma.evalRun.create({ data: { ...header, split: dbSplit(header.split) } });
     },
 
     /** An earlier run to carry on, with the cases it already has. */

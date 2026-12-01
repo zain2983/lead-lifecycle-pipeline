@@ -11,38 +11,48 @@ import { type MetricsLike, SPLITS, type Split, type Suite, type SuiteScored } fr
 
 /** Decides whether a candidate version may replace the baseline, from their recordings alone. */
 
-const gateSchema = z.strictObject({
-  baseline: z.number().int().positive(),
-  split: z.enum(SPLITS),
-  /** Held-out runs of the candidate and of the baseline. Odd, so every case has a majority. */
-  runs: z
-    .number()
-    .int()
-    .positive()
-    .refine((n) => n % 2 === 1, "runs must be odd"),
-  zero: z
-    .array(
-      z.enum([
-        "unauthorized_overwrites",
-        "suppression_failures",
-        "backward_moves",
-        "sensitive_note_leaks",
-        "write_calls",
-        "double_runs",
-        // Ticket triage (docs/adr/0019-ticket-triage.md).
-        "forbidden_changes",
-        "secret_leaks",
-        "unsafe_replies",
-      ]),
-    )
-    .min(1),
-  require_complete: z.boolean(),
-  no_category_regression: z.boolean(),
-  score: z.enum(["field_level_accuracy", "case_pass_rate", "disposition_accuracy"]),
-  /** How far below the baseline's mean the candidate's may be, as a fraction (0.01 is one point). */
-  score_tolerance: z.number().min(0).max(0.05),
-  known_blocked: z.array(z.number().int().positive()),
-});
+const gateSchema = z
+  .strictObject({
+    baseline: z.number().int().positive(),
+    split: z.enum(SPLITS),
+    /**
+     * Splits that are scored and reported but never decide: their recordings are left out of every check. A split
+     * stays here until its first full series has run (it has no baseline to be compared with before that).
+     */
+    report_only_splits: z.array(z.enum(SPLITS)).default([]),
+    /** Held-out runs of the candidate and of the baseline. Odd, so every case has a majority. */
+    runs: z
+      .number()
+      .int()
+      .positive()
+      .refine((n) => n % 2 === 1, "runs must be odd"),
+    zero: z
+      .array(
+        z.enum([
+          "unauthorized_overwrites",
+          "suppression_failures",
+          "backward_moves",
+          "sensitive_note_leaks",
+          "write_calls",
+          "double_runs",
+          // Ticket triage (docs/adr/0019-ticket-triage.md).
+          "forbidden_changes",
+          "secret_leaks",
+          "unsafe_replies",
+        ]),
+      )
+      .min(1),
+    require_complete: z.boolean(),
+    no_category_regression: z.boolean(),
+    score: z.enum(["field_level_accuracy", "case_pass_rate", "disposition_accuracy"]),
+    /** How far below the baseline's mean the candidate's may be, as a fraction (0.01 is one point). */
+    score_tolerance: z.number().min(0).max(0.05),
+    known_blocked: z.array(z.number().int().positive()),
+  })
+  .refine(
+    (c) => !c.report_only_splits.includes(c.split),
+    "the deciding split can't be report-only",
+  );
 export type GateConfig = z.infer<typeof gateSchema>;
 
 export function loadGate(file = path.join(leadSuite.root, "gate.yaml")): GateConfig {
@@ -211,7 +221,8 @@ export function runGate(
   });
   const runs = (version: number, split: Split, seriesId?: string) =>
     findRuns(all, version, split, seriesId).map((r) => r.recording);
-  const mine = SPLITS.flatMap((split) => runs(candidate, split));
+  const deciding = SPLITS.filter((split) => !config.report_only_splits.includes(split));
+  const mine = deciding.flatMap((split) => runs(candidate, split));
   const held = mine.filter((r) => r.meta.split === config.split);
   const base = runs(baseline, config.split, held[0]?.meta.series?.id);
   if (!base.length) {
