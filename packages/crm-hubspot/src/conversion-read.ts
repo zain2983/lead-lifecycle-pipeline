@@ -84,6 +84,11 @@ export async function getConversionContact(
 
 export interface ConversionDeal {
   amount: number | null;
+  /**
+   * The deal's own currency code (`deal_currency_code`), when HubSpot says one. A portal with only its home
+   * currency may leave it unset. The amount is in this currency, not necessarily the one we send.
+   */
+  currency: string | null;
   /** The distinct contacts associated with the deal. */
   contactIds: bigint[];
 }
@@ -101,7 +106,7 @@ export async function getConversionDeal(
 ): Promise<ConversionDeal | null> {
   const deal = await read(
     client,
-    `/crm/objects/${HUBSPOT_API_VERSION}/0-3/${dealId}?properties=amount,dealstage&associations=contacts&archived=false`,
+    `/crm/objects/${HUBSPOT_API_VERSION}/0-3/${dealId}?properties=amount,deal_currency_code,dealstage&associations=contacts&archived=false`,
     dealSchema,
   );
   if (!deal) return null;
@@ -111,6 +116,7 @@ export async function getConversionDeal(
     .filter((id) => /^\d+$/.test(id));
   return {
     amount: amount && Number.isFinite(Number(amount)) ? Number(amount) : null,
+    currency: deal.properties.deal_currency_code?.trim().toUpperCase() || null,
     contactIds: [...new Set(ids)].map((id) => BigInt(id)),
   };
 }
