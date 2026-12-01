@@ -12,6 +12,21 @@ describe("securityHeaders", () => {
     expect(of(false, false)).not.toHaveProperty("Strict-Transport-Security");
   });
 
+  it("denies the browser features no page uses, in every environment", () => {
+    for (const [development, production] of [
+      [true, false],
+      [false, false],
+      [false, true],
+    ] as const) {
+      const policy = of(development, production)["Permissions-Policy"] ?? "";
+      for (const feature of ["camera", "microphone", "geolocation", "payment", "usb"]) {
+        expect(policy).toContain(`${feature}=()`);
+      }
+      // Nothing is delegated to another origin, and nothing is switched on.
+      expect(policy).not.toMatch(/=\((self|\*|")/);
+    }
+  });
+
   it("allows eval in next dev only, and no frame around any page", () => {
     expect(of(true, false)["Content-Security-Policy"]).toContain("'unsafe-eval'");
     const built = of(false, true)["Content-Security-Policy"];
