@@ -157,6 +157,8 @@ afterwards.
 - Each has `key_strict_fifo` keyed `portalId:contactId`, `retryLimit` 8, `retryDelay` 30 with exponential backoff
   capped at 3600 s (about 2 to 3 hours of waiting before the dead-letter), `notify`, and its own dead-letter queue
   `<name>-dlq`.
+- Since Phase 14 the retention job deletes completed and cancelled jobs after 40 days; failed ones keep the
+  queue's time ([ADR 0015](0015-retention.md)).
 - A dead-letter queue is `standard`, has no dead-letter queue of its own, and keeps jobs 90 days.
 - No app queue is drained by `after()`: each calls Sim or an outside API. The webhook route has the hook
   (`apps/web/lib/after-drain.ts`) and schedules nothing until a definition says `drainableAfterResponse`.

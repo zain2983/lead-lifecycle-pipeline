@@ -88,9 +88,17 @@ export interface SalesforceChangeFact {
   rereadStatus: string | null;
 }
 
-export type EventFact = Prisma.ConversionEventGetPayload<{
-  include: { deliveryStatuses: true; deliveryAttempts: true; deliveryChecks: true };
-}>;
+/** A conversion and its ledger, without the JSON nothing here reads (it is most of the memory). */
+const EVENT_ROWS = {
+  omit: { routingDecision: true },
+  include: {
+    deliveryStatuses: true,
+    deliveryAttempts: { orderBy: { id: "asc" } },
+    deliveryChecks: { omit: { response: true }, orderBy: { id: "asc" } },
+  },
+} as const satisfies Prisma.ConversionEventDefaultArgs;
+
+export type EventFact = Prisma.ConversionEventGetPayload<typeof EVENT_ROWS>;
 
 export interface JobFact {
   queue: string;
@@ -125,6 +133,31 @@ export interface LoadOptions {
   to: string;
   scope?: Scope;
   pgBossSchema?: string;
+}
+
+/** Values in one `IN` list. Postgres takes 32,767 parameters a statement; past that Prisma fails (P2029). */
+export const IN_CHUNK = 5_000;
+
+/** Run a query once per chunk of `values`, one after another, and join the rows. */
+export async function inChunks<T, R>(
+  values: readonly T[],
+  read: (chunk: T[]) => Promise<R[]>,
+  size = IN_CHUNK,
+): Promise<R[]> {
+  const rows: R[] = [];
+  for (let i = 0; i < values.length; i += size) {
+    for (const row of await read(values.slice(i, i + size))) rows.push(row);
+  }
+  return rows;
+}
+
+/** Of a platform's answer, only the count the status list shows is kept. */
+function compact(event: EventFact): EventFact {
+  for (const attempt of event.deliveryAttempts) {
+    const received = (attempt.response as { events_received?: unknown } | null)?.events_received;
+    attempt.response = typeof received === "number" ? { events_received: received } : null;
+  }
+  return event;
 }
 
 /** A click can precede its submission by Google's 90-day window. */
@@ -163,33 +196,42 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
       : {}),
   };
 
-  const sessionRows = await prisma.attributionSession.findMany({ where: sessionWhere });
-  const submitted = await prisma.lead.groupBy({
-    by: ["sessionId"],
-    where: { sessionId: { in: sessionRows.map((s) => s.id) } },
+  const sessionRows = await prisma.attributionSession.findMany({
+    where: sessionWhere,
+    omit: { userAgent: true, referrer: true, landingUrl: true },
   });
+  const submitted = await inChunks(
+    sessionRows.map((s) => s.id),
+    (ids) => prisma.lead.groupBy({ by: ["sessionId"], where: { sessionId: { in: ids } } }),
+  );
   const withLead = new Set(submitted.map((row) => row.sessionId));
 
   const leadRows = await prisma.lead.findMany({
     where: leadWhere,
     include: { site: true, _count: { select: { agentRuns: true } } },
   });
-  const leadSessions = await prisma.attributionSession.findMany({
-    where: { id: { in: leadRows.flatMap((l) => (l.sessionId ? [l.sessionId] : [])) } },
-  });
+  const leadSessions = await inChunks(
+    leadRows.flatMap((l) => (l.sessionId ? [l.sessionId] : [])),
+    (ids) =>
+      prisma.attributionSession.findMany({
+        where: { id: { in: ids } },
+        omit: { userAgent: true, referrer: true, landingUrl: true },
+      }),
+  );
   const sessionById = new Map(leadSessions.map((s) => [s.id, s]));
 
   // Who holds a contact, by portal and email: the explanation for a repeat submission.
   const waiting = leadRows.filter(
     (l) => l.hubspotContactId === null && l.hubspotTargetPortalId !== null && l.email,
   );
-  const holders = await prisma.lead.findMany({
-    where: {
-      email: { in: waiting.map((l) => l.email as string) },
-      hubspotContactId: { not: null },
-    },
-    select: { email: true, hubspotPortalId: true },
-  });
+  const holders = await inChunks(
+    waiting.map((l) => l.email as string),
+    (emails) =>
+      prisma.lead.findMany({
+        where: { email: { in: emails }, hubspotContactId: { not: null } },
+        select: { email: true, hubspotPortalId: true },
+      }),
+  );
   const held = new Set(holders.map((h) => `${h.hubspotPortalId}|${h.email}`));
 
   const leads: LeadFactRow[] = leadRows.map((lead) => {
@@ -218,15 +260,13 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
   });
 
   const leadIds = leads.map((l) => l.id);
-  const events = await prisma.conversionEvent.findMany({
-    where: { leadId: { in: leadIds } },
-    include: {
-      deliveryStatuses: true,
-      deliveryAttempts: { orderBy: { id: "asc" } },
-      deliveryChecks: { orderBy: { id: "asc" } },
-    },
-    orderBy: [{ eventTime: "asc" }, { id: "asc" }],
-  });
+  const events = await inChunks(leadIds, async (ids) =>
+    (await prisma.conversionEvent.findMany({ where: { leadId: { in: ids } }, ...EVENT_ROWS })).map(
+      compact,
+    ),
+  );
+  // Oldest first, across the chunks.
+  events.sort((a, b) => a.eventTime.getTime() - b.eventTime.getTime() || (a.id < b.id ? -1 : 1));
 
   const portalIds = scoped
     ? [
@@ -246,6 +286,7 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
   };
   const changeRows = await prisma.crmEvent.findMany({
     where: changeWhere,
+    omit: { rawPayload: true },
     orderBy: { id: "asc" },
   });
 
@@ -384,14 +425,14 @@ async function changesOfOtherLeads(
   const unlinked = open.filter((c) => c.leadId === null);
   if (unlinked.length === 0) return found;
 
-  const contacts = await prisma.lead.findMany({
-    where: {
-      hubspotContactId: {
-        in: unlinked.filter((c) => c.objectType === "contact").map((c) => c.objectId),
-      },
-    },
-    select: { hubspotPortalId: true, hubspotContactId: true },
-  });
+  const contacts = await inChunks(
+    unlinked.filter((c) => c.objectType === "contact").map((c) => c.objectId),
+    (ids) =>
+      prisma.lead.findMany({
+        where: { hubspotContactId: { in: ids } },
+        select: { hubspotPortalId: true, hubspotContactId: true },
+      }),
+  );
   const held = new Set(contacts.map((l) => `${l.hubspotPortalId}:${l.hubspotContactId}`));
   const made = new Map(
     jobs.flatMap((job) => {
@@ -400,15 +441,17 @@ async function changesOfOtherLeads(
       return typeof change === "string" && typeof event === "string" ? [[change, event]] : [];
     }),
   );
-  const events = await prisma.conversionEvent.findMany({
-    where: {
-      OR: [
-        { crmEventId: { in: unlinked.map((c) => c.id) } },
-        { id: { in: unlinked.flatMap((c) => made.get(c.id.toString()) ?? []) } },
-      ],
-    },
-    select: { id: true, crmEventId: true },
-  });
+  const select = { id: true, crmEventId: true } as const;
+  const events = [
+    ...(await inChunks(
+      unlinked.map((c) => c.id),
+      (ids) => prisma.conversionEvent.findMany({ where: { crmEventId: { in: ids } }, select }),
+    )),
+    ...(await inChunks(
+      unlinked.flatMap((c) => made.get(c.id.toString()) ?? []),
+      (ids) => prisma.conversionEvent.findMany({ where: { id: { in: ids } }, select }),
+    )),
+  ];
   const byChange = new Set(events.map((e) => e.crmEventId));
   const byId = new Set(events.map((e) => e.id));
   for (const change of unlinked) {
@@ -450,7 +493,15 @@ async function loadJobs(
   const rows = await prisma.$queryRawUnsafe<
     { name: string; state: string; data: unknown; output: unknown }[]
   >(
-    `SELECT name, state::text AS state, data, output FROM ${schema}.job
+    // Only the fields the rules read: a job's whole payload and output would be held for every job.
+    `SELECT name, state::text AS state,
+            jsonb_strip_nulls(jsonb_build_object(
+              'crmEventId', data->'crmEventId', 'conversionEventId', data->'conversionEventId',
+              'leadId', data->'leadId', 'changeId', data->'changeId')) AS data,
+            jsonb_strip_nulls(jsonb_build_object(
+              'outcome', output->'outcome', 'reason', output->'reason',
+              'conversionEventId', output->'conversionEventId', 'errorClass', output->'errorClass')) AS output
+       FROM ${schema}.job
       WHERE name = ANY($1::text[])
         AND (data->>'portalId' = ANY($2::text[])
           OR data->>'conversionEventId' = ANY($3::text[])

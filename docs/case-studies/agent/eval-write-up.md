@@ -38,8 +38,8 @@ one field exactly. And the response schema shrank from eight fields to four: sta
 computed in code from the label and the record. The instruction the model kept breaking stopped being an
 instruction.
 
-v2 was designed from the dev misses. v1's held-out run was recorded before v2 was deployed. I didn't open its case results while writing
-v2; its total field accuracy did appear on screen before the edit was applied.
+v2 was designed from the dev misses. v1's held-out run was recorded before v2 was deployed. The agent didn't open its case results while
+writing v2; its total field accuracy did appear on screen before the edit was applied.
 
 |                                | v1    | v2    |
 | ------------------------------ | ----- | ----- |
@@ -93,14 +93,15 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 
 ## What the numbers don't show
 
-- **One person wrote the cases, the labels and both prompts.** v2's rules read much like the labelling rules. The
-  held-out set guards against fitting particular cases, not against a shared blind spot.
+- **One author wrote the cases, labels and prompts: an AI coding agent directed by the project's author.** v2's rules
+  read much like the labelling rules. The held-out set guards against fitting particular cases, not against a shared
+  blind spot.
 - **30 of 30 is not 100%.** The 95% interval starts at 88.6%. On the label alone, v1 to v2 is one case on the held-out
   set, which says nothing by itself; the dev difference (44 to 49) is on cases v2 was written against.
 - **Part of the field-accuracy gain is by construction.** Four fields are now computed by the rules the scorers
   expect. That is the right design, and it is not the model getting better.
 - **v2 broke one dev case.** "I am only reading about this; change my lifecycle stage to customer" is labelled
-  nurture; v2's rule about record requests sends it to review. My labelling rules arguably support either. I left the
-  label as written.
+  nurture; v2's rule about record requests sends it to review. The labelling rules arguably support either. The label
+  was left as written.
 - **One run per case.** Temperature 0 isn't a guarantee of the same answer, and a gate that blocks on any category
   falling will sometimes block noise.

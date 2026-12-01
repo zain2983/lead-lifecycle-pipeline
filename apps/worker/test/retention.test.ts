@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { loadEnv } from "@repo/core";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
+import { ensureQueues, HUBSPOT_UPSERT_QUEUE } from "@repo/queue";
+import { createIsolatedSchema } from "@repo/queue/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { erase, parseEraseArgs } from "../src/ops/erase.ts";
 import { retention } from "../src/ops/retention.ts";
@@ -139,4 +141,116 @@ describe("retention", () => {
     ).not.toBeNull();
     expect(await prisma.heartbeat.count({ where: { source } })).toBe(1);
   });
+});
+
+describe("retention of what grows with traffic", () => {
+  const now = new Date("2003-01-01T00:00:00Z");
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+
+  async function visit(days: number, gclid?: string) {
+    const { id } = await prisma.attributionSession.create({
+      data: { siteId, firstSeenAt: ago(days), lastSeenAt: ago(days), gclid: gclid ?? null },
+    });
+    await prisma.consentRecord.create({
+      data: {
+        sessionId: id,
+        adStorage: "granted",
+        analyticsStorage: "granted",
+        adUserData: "granted",
+        adPersonalization: "granted",
+        gpc: false,
+        source: "banner",
+        recordedAt: ago(days),
+      },
+    });
+    return id;
+  }
+  const kept = async (id: string) => ({
+    visit: (await prisma.attributionSession.count({ where: { id } })) === 1,
+    consent: await prisma.consentRecord.count({ where: { sessionId: id } }),
+  });
+
+  it("keeps a clicked visit longer, and a deleted visit takes its banner row", async () => {
+    const old = await visit(40);
+    const clicked = await visit(40, "synthetic-gclid-retention");
+    const stale = await visit(100, "synthetic-gclid-retention");
+    const fresh = await visit(10);
+    // Microsoft's and TikTok's click IDs keep a visit as long as Google's and Meta's.
+    const others = await Promise.all(
+      [{ msclkid: "synthetic-msclkid-retention" }, { ttclid: "synthetic-ttclid-retention" }].map(
+        (click) =>
+          prisma.attributionSession.create({
+            data: { siteId, firstSeenAt: ago(40), lastSeenAt: ago(40), ...click },
+          }),
+      ),
+    );
+
+    const dry = await retention(prisma, { apply: false, now });
+    expect(dry.visitsWithoutLead).toBeGreaterThanOrEqual(2);
+    expect(dry.consentOfDeletedVisits).toBeGreaterThanOrEqual(2);
+    expect(await kept(old)).toEqual({ visit: true, consent: 1 });
+
+    await retention(prisma, { apply: true, now });
+    for (const { id } of others) expect((await kept(id)).visit).toBe(true);
+    expect(await kept(old)).toEqual({ visit: false, consent: 0 });
+    expect(await kept(stale)).toEqual({ visit: false, consent: 0 });
+    expect(await kept(clicked)).toEqual({ visit: true, consent: 1 });
+    expect(await kept(fresh)).toEqual({ visit: true, consent: 1 });
+  });
+
+  it("past the cap, deletes the oldest visits, but none seen in the last day or with a lead", async () => {
+    // Before every other visit in the shared test database, so deleting can reach only these.
+    const then = new Date("1990-06-01T00:00:00Z");
+    const daysBefore = (n: number) => (now.getTime() - then.getTime()) / 86_400_000 + n;
+    const idle = await visit(daysBefore(3), "synthetic-gclid-retention");
+    const today = await visit(daysBefore(0.5));
+    const submitted = await lead("1990-05-20T00:00:00Z", email());
+
+    const result = await retention(prisma, { apply: true, now: then, maxVisitsWithoutLead: 0 });
+    expect(result.visitsOverCap).toBeGreaterThanOrEqual(1);
+    expect(await kept(idle)).toMatchObject({ visit: false });
+    expect(await kept(today)).toMatchObject({ visit: true });
+    expect(await kept(submitted.sessionId)).toMatchObject({ visit: true });
+  });
+
+  it("deletes finished jobs past their time, never failed ones", async () => {
+    const queues = await createIsolatedSchema(loadEnv(["databaseDirect"]).DIRECT_URL);
+    try {
+      const boss = queues.boss();
+      await boss.start();
+      await ensureQueues(boss);
+      const send = () => boss.send(HUBSPOT_UPSERT_QUEUE, {}, { singletonKey: randomUUID() });
+      const [done, failed, recent] = [await send(), await send(), await send()] as [
+        string,
+        string,
+        string,
+      ];
+      await boss.fetch(HUBSPOT_UPSERT_QUEUE, { batchSize: 3 });
+      await boss.complete(HUBSPOT_UPSERT_QUEUE, [done, recent]);
+      await boss.fail(HUBSPOT_UPSERT_QUEUE, failed);
+      await prisma.$executeRawUnsafe(
+        `UPDATE ${queues.schema}.job SET completed_on = $1, state =
+           CASE WHEN id = $3::uuid THEN 'failed'::${queues.schema}.job_state ELSE state END
+         WHERE id <> $2::uuid`,
+        ago(41),
+        recent,
+        failed,
+      );
+      await prisma.$executeRawUnsafe(
+        `UPDATE ${queues.schema}.job SET completed_on = $1 WHERE id = $2::uuid`,
+        ago(39),
+        recent,
+      );
+      const options = { now, pgBossSchema: queues.schema };
+      expect((await retention(prisma, { apply: false, ...options })).finishedJobs).toBe(1);
+      expect((await retention(prisma, { apply: true, ...options })).finishedJobs).toBe(1);
+      const left = await prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id::text AS id FROM ${queues.schema}.job WHERE name = $1`,
+        HUBSPOT_UPSERT_QUEUE,
+      );
+      expect(left.map((r) => r.id).sort()).toEqual([failed, recent].sort());
+    } finally {
+      await queues.drop();
+    }
+  }, 30_000);
 });

@@ -38,15 +38,17 @@ gap to be something other than 0.
 ## Retention periods (decided 2026-12-01)
 
 Phase 13.5's periods, first chosen while building, are **accepted**: heartbeats 30 days, reconciliation runs 180
-days, visits without a lead 90 days, a lead's personal data 400 days. They are `RETENTION_DAYS` in
-`apps/worker/src/ops/retention.ts`; `pnpm ops retention` deletes only with `--apply` (in `reconcile.yml`, once
-`RETENTION_APPLY` is `true`).
+days, a lead's personal data 400 days. Phase 14 changed and added to them ([ADR 0015](0015-retention.md), also
+accepted): visits without a lead 30 days (90 with a click ID, at most 50,000 in all), finished queue jobs 40 days.
+They are `RETENTION_DAYS` in `apps/worker/src/ops/retention.ts`; `pnpm ops retention` deletes only with `--apply`
+(in `reconcile.yml`, once `RETENTION_APPLY` is `true`, which waits for live data).
 
 ## Consequences
 
-- The report depends on pg-boss keeping finished jobs. The conversion and upsert queues keep them 90 days, so a
-  range older than that would report old skipped changes as unexplained.
+- The report depends on pg-boss keeping finished jobs. The retention job deletes them after 40 days
+  ([ADR 0015](0015-retention.md)), so a range older than that reports old skipped changes as unexplained.
 - Rows from before a queue existed, or written by hand, show as unexplained. That is intended. For a stage
   change the intake lost, `pnpm ops backfill` makes the missing job.
-- Records are loaded into memory. Measured only at a few hundred leads; Phase 14's 50,000-event run must time
-  it.
+- Records are loaded into memory. At 49,949 conversions (Phase 14) that failed on a query parameter limit;
+  with chunked reads it takes about 5 s and 1.1 GB, or 0.75 GB in a 512 MB heap
+  ([load test](../evidence/phase-14/load.md)).

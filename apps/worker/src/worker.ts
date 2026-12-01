@@ -46,6 +46,8 @@ export interface WorkerOptions {
   pollSeconds?: number;
   stopTimeoutMs?: number;
   listenRestartDelaysMs?: readonly number[];
+  /** Workers per queue in this process, each taking one job at a time. Default 1. */
+  concurrency?: number;
 }
 
 export interface Worker {
@@ -63,6 +65,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     releaseIntervalSeconds = RELEASE_INTERVAL_SECONDS,
     stopTimeoutMs = STOP_TIMEOUT_MS,
     listenRestartDelaysMs = LISTEN_RESTART_DELAYS_MS,
+    concurrency = 1,
   } = options;
   let boss: PgBoss;
   let listenFailed = false;
@@ -97,21 +100,23 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
         const definition = queues.find((queue) => queue.name === name);
         if (!definition) throw new Error(`worker: no queue definition for handler "${name}"`);
         const instance = boss;
-        const workerId: string = await workQueue(
-          instance,
-          name,
-          handler,
-          {
-            pollingIntervalSeconds: options.pollSeconds ?? POLL_SECONDS,
-            notifyPollingIntervalSeconds: options.pollSeconds ?? NOTIFY_POLL_SECONDS,
-            ...(definition.options.heartbeatSeconds
-              ? { heartbeatRefreshSeconds: HEARTBEAT_REFRESH_SECONDS }
-              : {}),
-          },
-          // Look again as soon as this job is settled. Otherwise pg-boss sleeps a whole poll after
-          // every job, and the backlog from a Mac that was off drains one job per poll.
-          () => instance.notifyWorker(workerId),
-        );
+        for (let n = 0; n < concurrency; n++) {
+          const workerId: string = await workQueue(
+            instance,
+            name,
+            handler,
+            {
+              pollingIntervalSeconds: options.pollSeconds ?? POLL_SECONDS,
+              notifyPollingIntervalSeconds: options.pollSeconds ?? NOTIFY_POLL_SECONDS,
+              ...(definition.options.heartbeatSeconds
+                ? { heartbeatRefreshSeconds: HEARTBEAT_REFRESH_SECONDS }
+                : {}),
+            },
+            // Look again as soon as this job is settled. Otherwise pg-boss sleeps a whole poll after
+            // every job, and the backlog from a Mac that was off drains one job per poll.
+            () => instance.notifyWorker(workerId),
+          );
+        }
         consumed.push(name);
       }
       log({

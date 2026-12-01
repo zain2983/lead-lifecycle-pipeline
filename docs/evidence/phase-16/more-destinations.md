@@ -177,5 +177,5 @@ gap: 0.** Counts are of simulated traffic; they say nothing about any platform.
   event age (7 days is ours); that no correction method exists anywhere; whether a lead sent without an IP address
   matches.
 - No live account setup: goal names and the two-hour goal wait, the pixel, token generation.
-- The browser capture of `msclkid` and `ttclid` is unit-tested; it wasn't driven in a real browser (no
-  Playwright run), and `click_ttclid` was not created in a live HubSpot account.
+- Browser capture of `msclkid` and `ttclid` is driven only on the local demo site (`apps/web/e2e/demo-sites.spec.ts`),
+  and `click_ttclid` was not created in a live HubSpot account.
