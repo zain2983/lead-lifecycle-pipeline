@@ -271,6 +271,33 @@ describe("deals", () => {
     expect(await world.run("meta", showed)).toMatchObject({ action: "showed" });
   });
 
+  it("sends no value for a deal in another currency, never its amount labelled USD", async () => {
+    const contact = saas();
+    const dealId = world.hubspot.mutate.addDeal({ amount: "2400", deal_currency_code: "EUR" }, [
+      contact.id.toString(),
+    ]);
+    const won = await world.change({ objectType: "deal", objectId: dealId, value: "closedwon" });
+    const result = await world.run("meta", won);
+    expect(result).toMatchObject({ action: "closed_won" });
+    const event = await world.prisma.conversionEvent.findUniqueOrThrow({
+      where: { id: result.conversionEventId },
+    });
+    expect([event.value, event.currency]).toEqual([null, null]);
+  });
+
+  it("keeps the amount of a deal in USD, in either spelling", async () => {
+    const contact = saas();
+    const dealId = world.hubspot.mutate.addDeal({ amount: "2400", deal_currency_code: "usd" }, [
+      contact.id.toString(),
+    ]);
+    const won = await world.change({ objectType: "deal", objectId: dealId, value: "closedwon" });
+    const result = await world.run("meta", won);
+    const event = await world.prisma.conversionEvent.findUniqueOrThrow({
+      where: { id: result.conversionEventId },
+    });
+    expect([Number(event.value), event.currency]).toEqual([2400, "USD"]);
+  });
+
   it("doesn't guess which contact of several converted", async () => {
     const dealId = world.hubspot.mutate.addDeal({}, [saas().id.toString(), "42"]);
     const job = await world.change({ objectType: "deal", objectId: dealId, value: "closedwon" });

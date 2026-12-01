@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadEnv } from "@repo/core";
+import { createPgPool } from "@repo/db";
 import {
   conversionJobKey,
   drainQueues,
@@ -26,9 +27,13 @@ import { startWorld, type World } from "./helpers.ts";
  * sent is checked against the ledger and against what the fakes received.
  */
 const RETRIES = 2;
+// The time limit is long on purpose. pg-boss's own worker enforces it: a child that took over 4 s from
+// fetching the job to being killed (a slow CI runner) failed its own job into `retry`, and the test saw
+// 'retry' where it expected 'active'. A dead claim is aged in SQL instead (`expireDeadClaim`).
+const TIME_LIMIT_SECONDS = 600;
 const queues = immediateRetries().map((queue) => ({
   ...queue,
-  options: { ...queue.options, retryLimit: RETRIES, expireInSeconds: 4 },
+  options: { ...queue.options, retryLimit: RETRIES, expireInSeconds: TIME_LIMIT_SECONDS },
 }));
 const since = new Date(0);
 
@@ -162,6 +167,26 @@ describe("a worker killed mid-job", () => {
     child.kill("SIGKILL");
     expect(await exited).toBe("SIGKILL");
   }
+  /** The dead process's job has outlived its time limit, without waiting for it. */
+  async function expireDeadClaim() {
+    const pool = createPgPool(loadEnv(["database"]).DATABASE_URL, { max: 1 });
+    try {
+      const { rowCount } = await pool.query(
+        `UPDATE ${isolated.schema}.job
+            SET started_on = started_on - make_interval(secs => $1)
+          WHERE name = $2 AND state = 'active'`,
+        [TIME_LIMIT_SECONDS + 1, META],
+      );
+      expect(rowCount).toBe(1);
+    } finally {
+      await pool.end();
+    }
+  }
+  /** The dead process's `sending` claim is older than the limit, by the database's clock. */
+  const ageClaim = () =>
+    world.prisma.$executeRaw`
+      UPDATE delivery_status SET updated_at = updated_at - make_interval(secs => ${CLAIM_EXPIRES_MS / 1000 + 1})
+       WHERE reason = 'sending'`;
   const sweep = () =>
     sweepOnce(
       boss,
@@ -183,9 +208,8 @@ describe("a worker killed mid-job", () => {
     expect(event.deliveryStatuses[0]).toMatchObject({ state: "pending", reason: "sending" });
     expect(event.deliveryAttempts).toEqual([]);
 
-    await sleep(5_000); // past the 4 s test time limit (really 120 s)
-    // The clock moves past the dead claim (150 s) before the sweep.
-    world.clock.now = new Date(world.clock.now.getTime() + CLAIM_EXPIRES_MS + 1_000);
+    await expireDeadClaim(); // past the time limit (really 120 s)
+    await ageClaim(); // past the dead claim (150 s) before the sweep
     const summary = await sweep();
     expect(summary).toMatchObject({ processed: 1, failed: 0 });
     event = await only();
@@ -203,8 +227,9 @@ describe("a worker killed mid-job", () => {
     const { id } = contact();
     await enqueue(id);
     await killMidSend();
-    await sleep(5_000);
+    await expireDeadClaim();
     // Weeks later: too old for Meta to be sent again.
+    await ageClaim();
     world.clock.now = new Date("2026-12-20T00:00:00Z");
     await sweep();
     const event = await only();
@@ -219,11 +244,11 @@ describe("a worker killed mid-job", () => {
     const { id } = contact();
     await enqueue(id);
     await killMidSend();
-    await sleep(5_000);
+    await expireDeadClaim();
     await sweep(); // the clock has not moved: every retry finds the row busy
     expect(await deadLetters()).toBe(1);
     expect(world.meta.requests).toHaveLength(1);
-    world.clock.now = new Date(world.clock.now.getTime() + CLAIM_EXPIRES_MS + 1_000);
+    await ageClaim();
     await replayDeadLettered(boss, META, { since, queues, schema: isolated.schema });
     await drain();
     expect((await only()).deliveryStatuses[0]?.state).toBe("accepted");

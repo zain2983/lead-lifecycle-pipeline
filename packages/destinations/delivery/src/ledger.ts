@@ -26,7 +26,11 @@ export const SENDING = "sending";
 export const PROCESSING = "processing";
 export const TOO_RECENT = "too_recent_click";
 export const WAITING_FOR_CREDENTIALS = "waiting_for_credentials";
-/** A `sending` claim older than a job's time limit belongs to a process that died: the outcome is unknown. */
+/**
+ * A `sending` claim older than a job's time limit belongs to a process that died: the outcome is unknown.
+ * Its age is the database's: the claim is stamped, and later read, with the server's clock, so a worker on
+ * the Mac and a sweeper on a CI runner agree whatever their own clocks say.
+ */
 export const CLAIM_EXPIRES_MS = 150_000;
 
 type Tx = Prisma.TransactionClient;
@@ -50,6 +54,16 @@ async function lockRow(tx: Tx, row: Row) {
       AND destination = ${row.destination}::ad_destination
     FOR UPDATE`;
   return tx.deliveryStatus.findUniqueOrThrow({ where: key(row) });
+}
+
+/** How long ago the row's claim was stamped, by the database's clock. */
+async function claimAgeMs(tx: Tx, row: Row): Promise<number> {
+  const [found] = await tx.$queryRaw<{ ms: number }[]>`
+    SELECT (EXTRACT(EPOCH FROM clock_timestamp() - updated_at) * 1000)::float8 AS ms
+    FROM delivery_status
+    WHERE conversion_event_id = ${row.conversionEventId}::uuid
+      AND destination = ${row.destination}::ad_destination`;
+  return found?.ms ?? Number.POSITIVE_INFINITY;
 }
 
 /** The request this row is waiting to hear about, if any. */
@@ -77,7 +91,7 @@ export type Standing =
   /** Another job claimed it a moment ago. */
   | { kind: "busy" };
 
-async function standingOf(tx: Tx, row: Row, now: Date): Promise<Standing> {
+async function standingOf(tx: Tx, row: Row, _now: Date): Promise<Standing> {
   const status = await lockRow(tx, row);
   const final = { kind: "final" as const, state: status.state, reason: status.reason };
   if (["accepted", "partial", "duplicate", "rejected"].includes(status.state)) return final;
@@ -95,7 +109,7 @@ async function standingOf(tx: Tx, row: Row, now: Date): Promise<Standing> {
       ? { kind: "processing", requestId: request.platformRequestId, sentAt: request.startedAt }
       : final;
   }
-  if (status.reason === SENDING && now.getTime() - status.updatedAt.getTime() < CLAIM_EXPIRES_MS) {
+  if (status.reason === SENDING && (await claimAgeMs(tx, row)) < CLAIM_EXPIRES_MS) {
     return { kind: "busy" };
   }
   const attempts = await tx.deliveryAttempt.count({ where: row });
@@ -179,6 +193,11 @@ export function createLedger(
         const standing = await standingOf(tx, row, now);
         if (standing.kind === "open") {
           await setStatus(tx, row, standing.unanswered ? "unknown" : "pending", SENDING, now);
+          // The claim's time is the database's, not this worker's (see CLAIM_EXPIRES_MS).
+          await tx.$executeRaw`
+            UPDATE delivery_status SET updated_at = clock_timestamp()
+            WHERE conversion_event_id = ${row.conversionEventId}::uuid
+              AND destination = ${row.destination}::ad_destination`;
         }
         return standing;
       }),
