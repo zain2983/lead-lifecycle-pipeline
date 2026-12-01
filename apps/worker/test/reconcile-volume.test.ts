@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Real Postgres. More records than one statement takes parameters (32,767): the 50,000-event load run made
- * `ops reconcile` fail with Prisma's P2029 (docs/evidence/phase-14/load.md). Its rows are in 2004, later than any clock the
- * retention tests set, so theirs never delete them.
+ * `ops reconcile` fail with Prisma's P2029 (docs/evidence/phase-14/load.md). Its rows are in 2004, later
+ * than any clock the retention tests set, so theirs never delete them.
  */
 const VISITS = 33_000;
 const AT = new Date("2004-03-02T10:00:00Z");
