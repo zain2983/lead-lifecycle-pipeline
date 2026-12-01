@@ -26,6 +26,7 @@ describe("/case-studies/agent", () => {
       "The workflow",
       "Safety by design",
       "Version 1, 2 and 3",
+      "Version 5: a fix the gate blocked",
       "The model swap",
       "Read this before quoting version 2",
       "What I’d build next",
@@ -64,6 +65,20 @@ describe("/case-studies/agent", () => {
         );
       });
     }
+  });
+
+  it("shows version 5 as blocked, with the numbers of its report and repeats", () => {
+    const report = readFileSync(path.join(root, "evals/reports/2026-12-01-v5.md"), "utf8");
+    const shown = html.match(/<span data-v5="test">([^<]+)<\/span>/)?.[1];
+    expect(report.split("## test split")[1]).toContain(`| case_pass_rate | 93.3% (${shown}) |`);
+    const file = (name: string) => readFileSync(path.join(root, "docs/evidence/v5", name), "utf8");
+    expect(file("gate-v5.txt")).toContain("gate: v5 against v2: BLOCKED");
+    const { repeats } = JSON.parse(file("repeat-flipped.json")) as {
+      repeats: { disposition: string }[];
+    };
+    expect(repeats.filter((r) => r.disposition === "spam")).toHaveLength(1);
+    const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Version 2 is still the running version, without this check.");
   });
 
   it("links only to files that are in the repo", () => {

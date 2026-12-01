@@ -67,6 +67,26 @@ at 0.95.
 Its safety counts were still zero. A prompt that bad didn't cause one protected write, because the checks don't read
 the prompt. It also means the safety rows of the gate were never what stopped it: the category and score rows did.
 
+## Version 5: the gate blocked a fix
+
+The gap: only the scorers checked that a quote was in the input. Version 2, the running one, would act on a fact the
+model made up. Version 5 looks every quote up in code, drops the fact when it isn't there, and sends a label left
+without support to a person.
+
+|                                | v2    | v5    |
+| ------------------------------ | ----- | ----- |
+| dev, the 50 cases both ran     | 49/50 | 49/50 |
+| dev, 6 new quote-trap cases    | 6/6   | 6/6   |
+| held-out, cases passed         | 30/30 | 28/30 |
+| held-out, field-level accuracy | 100%  | 93.5% |
+
+The gate blocked it, and it was not promoted. The check removed nothing in any of its 86 runs, and the model was
+sent the same input as under version 2. The two lost cases are the model answering differently. Run twice more,
+version 2 itself called one of them spam once. The six new cases tempted neither version into inventing a quote.
+
+So the fix is written and tested and not running. The tempting move, running it again until it passes, would turn
+the gate into a coin toss that is flipped until it lands. [The runs](../../evidence/v5/README.md).
+
 ## What a real boundary proved wrong
 
 - **I assumed a run either happens or doesn't.** On a Mac deep in swap, Sim's event loop stalled for up to a minute.
@@ -106,5 +126,6 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 - **Version 2's live evidence is thin.** One approved write and one rejection on two easy synthetic leads, decided by
   a script that an AI coding agent ran; no person reviewed them. HubSpot didn't deliver the trigger (a script built
   the new-contact event). [The runs](../../evidence/sim-v2-live/README.md). The numbers above are shadow evals.
-- **One run per case.** Temperature 0 isn't a guarantee of the same answer, and a gate that blocks on any category
-  falling will sometimes block noise.
+- **One run per case.** Temperature 0 doesn't give the same answer every time: on one held-out case version 2 was
+  right in its recorded run and in one repeat, and wrong in the other. A gate that blocks on any category falling
+  blocks noise too, as it did with version 5.
