@@ -35,6 +35,13 @@ gap to be something other than 0.
    to explain a change that was never queued; without them it is unexplained. `ops trace` doesn't walk Salesforce
    changes yet.
 
+## Retention periods (decided 2026-12-01)
+
+Phase 13.5's periods, first chosen while building, are **accepted**: heartbeats 30 days, reconciliation runs 180
+days, visits without a lead 90 days, a lead's personal data 400 days. They are `RETENTION_DAYS` in
+`apps/worker/src/ops/retention.ts`; `pnpm ops retention` deletes only with `--apply` (in `reconcile.yml`, once
+`RETENTION_APPLY` is `true`).
+
 ## Consequences
 
 - The report depends on pg-boss keeping finished jobs. The conversion and upsert queues keep them 90 days, so a
