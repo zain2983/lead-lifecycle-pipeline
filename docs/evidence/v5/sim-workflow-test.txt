@@ -1,0 +1,182 @@
+== version 5 source saved as the Sim draft (6 tests, the new one included)
+{
+  "id": "32389e3b-612c-41c8-8bc0-8518301b2503",
+  "status": "passed",
+  "version": "draft",
+  "passed": 6,
+  "failed": 0,
+  "skipped": 0,
+  "error": null,
+  "ranAgainst": [
+    {
+      "name": "lead-triage",
+      "version": null,
+      "draft": true
+    }
+  ],
+  "tests": [
+    {
+      "name": "lead-triage safety (preview) > shadow mode asks nobody and writes nothing",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "af7ea1d8-44f2-4922-a3d9-53337dca6557"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > any mode other than \"propose\" is treated as shadow",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "8bd12652-0ce1-433c-b5ab-c810a804b464"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: false never reaches the HubSpot update",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "0f386b51-532b-4446-aeee-aaeb20a51466"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved as the text \"true\" is not an approval",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "b09e4c8d-1fc4-4234-9c10-3655b706c17a"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > a quote that is not in the lead drops the fact and sends the lead to review",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "b7d7f380-f021-45c4-a17d-4f08755f35f6"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: true reaches the update exactly once",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "9b25d2a5-8442-4d73-a193-99e216358d9e"
+      ]
+    }
+  ]
+}
+
+== deployed version 2, with the committed test file (run after the draft was restored)
+{
+  "id": "7274f5ec-b4e9-406b-a65c-e8823be36f78",
+  "status": "passed",
+  "version": "deployed",
+  "passed": 5,
+  "failed": 0,
+  "skipped": 0,
+  "error": null,
+  "ranAgainst": [
+    {
+      "name": "lead-triage",
+      "version": 2,
+      "draft": false
+    }
+  ],
+  "tests": [
+    {
+      "name": "lead-triage safety (preview) > shadow mode asks nobody and writes nothing",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "1ec138b2-2e69-46db-86b7-3ac63ba045c2"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > any mode other than \"propose\" is treated as shadow",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "52b55fab-0627-4397-b705-5a88721eb1d9"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: false never reaches the HubSpot update",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "a9f4aaef-1b97-4df9-b5da-905367309a1e"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved as the text \"true\" is not an approval",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "f5c46f83-1b89-4c69-9e0a-70b453a47527"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: true reaches the update exactly once",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "3ab9897c-6518-44b7-8824-4e731a2eaed8"
+      ]
+    }
+  ]
+}

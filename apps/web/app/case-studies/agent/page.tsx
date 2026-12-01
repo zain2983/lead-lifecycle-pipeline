@@ -14,6 +14,7 @@ const REPO = "https://github.com/zain2983/lead-lifecycle-pipeline/blob/main";
 const PHASE_5 = "docs/evidence/phase-5";
 const PHASE_6 = "docs/evidence/phase-6";
 const V2_LIVE = "docs/evidence/sim-v2-live";
+const V5 = "docs/evidence/v5";
 
 function Source({ path, children }: { path: string; children: ReactNode }) {
   return <a href={`${REPO}/${path}`}>{children}</a>;
@@ -252,6 +253,25 @@ export default function AgentCaseStudy() {
         rules did the blocking. (<Source path={`${PHASE_6}/gate-v3.txt`}>Gate output</Source>)
       </p>
 
+      <h2>Version 5: a fix the gate blocked</h2>
+      <p>
+        Only the eval scorers checked that a quote was in the input, so the running version would
+        act on a fact the model made up. Version 5 looks each quote up in code, drops the fact if it
+        isn’t there, and sends a label left without support to a person.
+      </p>
+      <p>
+        On the held-out set it passed <span data-v5="test">28/30</span> against version 2’s 30/30,
+        and the gate blocked it. The check removed nothing in any run, and the model’s input was the
+        same as under version 2: the two lost cases are the model answering differently. Version 2,
+        run twice more on them, called one spam once.
+      </p>
+      <p>
+        <strong>Version 2 is still the running version, without this check.</strong> Version 5 was
+        not rerun to get a pass. (<Source path={`${V5}/README.md`}>Runs and limits</Source>,{" "}
+        <Source path={`${V5}/gate-v5.txt`}>gate output</Source>,{" "}
+        <Source path="evals/reports/2026-12-01-v5.md">report</Source>)
+      </p>
+
       <h2>The model swap</h2>
       <p>Version 2’s source on a cheaper model, one run per held-out case.</p>
       <div className="scroll">
@@ -324,7 +344,8 @@ export default function AgentCaseStudy() {
           as written.
         </li>
         <li>
-          One run per case. Run-to-run variation was not measured, and a gate that blocks on any
+          One run per case in each score. Run-to-run variation was not measured properly: a repeat
+          showed version 2 answering a held-out case differently, and a gate that blocks on any
           category falling will sometimes block noise.
         </li>
         <li>

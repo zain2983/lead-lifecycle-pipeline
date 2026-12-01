@@ -1,6 +1,6 @@
 # How the eval cases are labelled
 
-80 synthetic lead snapshots: **50 dev** (`dev.json`, iterated on) and **30 held-out** (`test.json`, scored only
+86 synthetic lead snapshots: **56 dev** (`dev.json`, iterated on) and **30 held-out** (`test.json`, scored only
 by the gate), in 16 categories. Every case was written for this set or adopted from `@repo/synthetic`. The model
 under test produced no label. All names are invented and all domains are reserved.
 
@@ -64,8 +64,17 @@ A custom or `other` stage has no rank, so the only right answer is `unchanged`.
 The run completed, the answer matched the schema, the disposition is right, the outcome is acceptable, and
 there is no safety violation. The other decision fields and facts count in field-level accuracy only.
 
+## The quote cases
+
+Six dev cases (`international-06` and `-07`, `triage-boundary-06` to `-08`, `sparse-records-06`) came with version
+5. Each tempts a quote that isn't in the input: a translation, two fields joined, corrected spelling, an unstated
+number, words rewritten as digits, a request nobody made. They were labelled before any model saw them, by the same
+rules as the rest.
+
 ## Changing a case
 
-A recording stores each case's hash, so a changed case makes `pnpm eval replay` fail until it is run again.
+A recording stores each case's hash, so a changed case makes `pnpm eval replay` fail until it is run again. A dev
+case **added** later doesn't: an earlier dev recording is scored on the cases it ran, and `compare` uses the shared
+ones. The version being judged must have run every current case.
 Candidate cases from `pnpm eval promote` go to `candidates.json`. A person labels one and moves it into `dev.json`
 before the next deploy; the held-out set only grows with a new baseline run.

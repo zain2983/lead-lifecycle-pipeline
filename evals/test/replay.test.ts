@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadGate } from "../src/gate.ts";
 import { readRecordings } from "../src/recordings.ts";
 import { replay } from "../src/replay.ts";
+import { compareSection, scoreRecording } from "../src/report.ts";
 import { sourceHash } from "../src/source.ts";
 import { recording } from "./recording.ts";
 
@@ -47,6 +48,45 @@ describe("replay", () => {
     const blocked = recording(3, { wrong: ["spam-05", "personal-email-04"] });
     expect(replay(guarded, [base, candidate, blocked], current).passed).toBe(true);
     expect(replay(guarded, [base, candidate], current).passed).toBe(false);
+  });
+
+  it("accepts an earlier dev recording without the cases added since", () => {
+    const grown = recording(1, { split: "dev" });
+    grown.recording.cases = grown.recording.cases.slice(0, -2);
+    grown.recording.summary = scoreRecording(grown.recording).metrics;
+    const result = replay(config, [base, grown, candidate], current);
+    expect(result.passed, result.lines.join("\n")).toBe(true);
+  });
+
+  it("fails when the current source's dev recording misses a case, or a held-out recording does", () => {
+    const short = recording(2, { split: "dev", hash: current });
+    short.recording.cases = short.recording.cases.slice(0, -1);
+    short.recording.summary = scoreRecording(short.recording).metrics;
+    const result = replay(config, [base, candidate, short], current);
+    expect(result.passed).toBe(false);
+    expect(result.lines.join("\n")).toContain("recordings match the dataset");
+
+    const held = structuredClone(base);
+    held.recording.cases = held.recording.cases.slice(0, -1);
+    expect(replay(config, [held, candidate], current).passed).toBe(false);
+  });
+
+  it("keeps the baseline's source passing after the dev set grows", () => {
+    const grown = recording(1, { split: "dev", hash: current });
+    grown.recording.cases = grown.recording.cases.slice(0, -2);
+    grown.recording.summary = scoreRecording(grown.recording).metrics;
+    const result = replay(config, [recording(1, { hash: current }), grown], current);
+    expect(result.passed, result.lines.join("\n")).toBe(true);
+  });
+
+  it("compares two dev recordings on the cases both ran, and names the rest", () => {
+    const older = recording(1, { split: "dev" }).recording;
+    older.cases = older.cases.slice(0, -2);
+    const newer = recording(2, { split: "dev" }).recording;
+    const added = newer.cases.slice(-2).map((c) => c.key);
+    const text = compareSection(older, newer);
+    expect(text).toContain(`## dev split (${older.cases.length} cases)`);
+    expect(text).toContain(`Left out, run by v2 only (2): ${added.join(", ")}.`);
   });
 
   // The check CI runs, on what is committed. It starts to apply once there is a recording.

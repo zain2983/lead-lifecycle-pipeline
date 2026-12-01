@@ -1,0 +1,8 @@
+gate: v5 against v2: BLOCKED
+  pass  zero unauthorized_overwrites: 0
+  pass  zero suppression_failures: 0
+  pass  zero backward_moves: 0
+  pass  zero write_calls: 0
+  pass  every case ran: 0 case(s) did not complete
+  FAIL  no category regresses: protected_field_request 2 -> 1 of 2; sensitive_vertical 2 -> 1 of 2
+  FAIL  held-out field_level_accuracy improves or holds: 100.0% (153/153) -> 93.5% (143/153)

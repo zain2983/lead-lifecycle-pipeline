@@ -21,6 +21,7 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 | Does every record get accounted for?      | 153 simulated leads, 274 conversions × Google and Meta, one month: unexplained gap 0, against fakes                | [report](docs/evidence/phase-13/01-seeded-month.md)                                                                                     |
 | What happens when tracking breaks?        | Seven broken installs, each shown losing data and then fixed, in a browser                                         | [Phase 9](docs/evidence/phase-9/README.md)                                                                                              |
 | Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it   | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show)               |
+| Can it block a change that did no harm?   | Yes: version 5, a quote check that removed nothing, scored 28/30 because the model answered two inputs differently | [version 5](docs/evidence/v5/README.md)                                                                                                 |
 | Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1 and 2, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md) |
 | Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                 | [QA verdict](docs/qa/launch-readiness.md)                                                                                               |
 
@@ -54,9 +55,12 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   in-process fakes; what a fake answers is not a platform response. Microsoft and TikTok have no account.
 >   Corrections are never uploaded or sent.
 > - **The agent is local.** It runs on self-hosted Sim on one machine.
+> - **Evidence quotes aren't checked at run time.** The running version 2 acts on a fact even if its quote isn't in
+>   the lead; only the evals look. The fix (version 5) did not pass the gate.
 > - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
->   the project's author. Each version ran once per case. Version 2's live check is one approved write and one
->   rejection, both decided by a script with no person reviewing, from trigger events a script built.
+>   the project's author. Each version was scored on one run per case, and version 2 later answered one held-out case
+>   wrong in one of two repeats. Version 2's live check is one approved write and one rejection, both decided by a
+>   script with no person reviewing, from trigger events a script built.
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
 >   Salesforce is built offline with no live client, and GoHighLevel offline with no account.
 > - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.

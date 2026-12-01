@@ -35,11 +35,19 @@ export function loadGate(file = path.join(EVALS_DIR, "gate.yaml")): GateConfig {
   return gateSchema.parse(parse(readFileSync(file, "utf8")));
 }
 
-/** Cases whose snapshot or label changed since they were run, or that the dataset no longer has. */
-export function staleCases(recording: Recording): string[] {
+/**
+ * Cases whose snapshot or label changed since they were run, or that the dataset no longer has, and cases the
+ * dataset has that weren't run. `allowNewDevCases`: the dev set grows between versions, so an earlier dev
+ * recording stays valid without the cases added after it. The held-out set must always be complete.
+ */
+export function staleCases(
+  recording: Recording,
+  options: { allowNewDevCases?: boolean } = {},
+): string[] {
   const now = new Map(loadSplit(recording.meta.split).map((s) => [s.key, caseHash(s)]));
   const changed = recording.cases.filter((c) => now.get(c.key) !== c.caseHash).map((c) => c.key);
   const ran = new Set(recording.cases.map((c) => c.key));
+  if (options.allowNewDevCases && recording.meta.split === "dev") return changed;
   return [...changed, ...[...now.keys()].filter((k) => !ran.has(k))];
 }
 
@@ -119,9 +127,11 @@ export function runGate(
     ]);
   }
   const mine = recorded(candidate);
-  const stale = [base, ...mine].flatMap((r) =>
-    staleCases(r).map((key) => `v${r.meta.workflowVersion} ${key}`),
-  );
+  // The baseline was promoted on the dev set of its day. A candidate must have run every current case.
+  const stale = [base, ...mine].flatMap((r) => {
+    const allowNewDevCases = r.meta.workflowVersion === baseline;
+    return staleCases(r, { allowNewDevCases }).map((key) => `v${r.meta.workflowVersion} ${key}`);
+  });
   if (stale.length) {
     return result([
       { name: "recordings match the dataset", passed: false, detail: stale.join(", ") },

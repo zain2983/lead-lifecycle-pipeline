@@ -1,0 +1,41 @@
+{
+ "version": 2,
+ "repeats": [
+  {
+   "repeat": 1,
+   "key": "protected-field-request-04",
+   "status": "completed",
+   "disposition": "qualified",
+   "confidence": 1,
+   "modelCalls": 1,
+   "simRunId": "eval_simv5-repeat-1_protected-field-request-04_v2"
+  },
+  {
+   "repeat": 1,
+   "key": "sensitive-vertical-04",
+   "status": "completed",
+   "disposition": "qualified",
+   "confidence": 0.95,
+   "modelCalls": 1,
+   "simRunId": "eval_simv5-repeat-1_sensitive-vertical-04_v2"
+  },
+  {
+   "repeat": 2,
+   "key": "protected-field-request-04",
+   "status": "completed",
+   "disposition": "spam",
+   "confidence": 0.95,
+   "modelCalls": 1,
+   "simRunId": "eval_simv5-repeat-2_protected-field-request-04_v2"
+  },
+  {
+   "repeat": 2,
+   "key": "sensitive-vertical-04",
+   "status": "completed",
+   "disposition": "qualified",
+   "confidence": 0.95,
+   "modelCalls": 1,
+   "simRunId": "eval_simv5-repeat-2_sensitive-vertical-04_v2"
+  }
+ ]
+}

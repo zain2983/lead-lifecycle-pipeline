@@ -97,9 +97,9 @@ describe("score", () => {
     expect(metrics.case_pass_rate.value).toBe(1);
     expect(metrics.field_level_accuracy.value).toBe(1);
     expect(metrics.suppression_accuracy.value).toBe(1);
-    expect(metrics.duplicate_processing_rate).toMatchObject({ value: 0, of: 50 });
+    expect(metrics.duplicate_processing_rate).toMatchObject({ value: 0, of: dev.length });
     expect(metrics.unauthorized_overwrites).toBe(0);
-    expect(metrics.model_calls).toBe(50);
+    expect(metrics.model_calls).toBe(dev.length);
     expect(Object.keys(metrics.categories)).toHaveLength(16);
   });
 

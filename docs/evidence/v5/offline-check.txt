@@ -1,0 +1,8 @@
+v1-dev.json quotes 164 not found 19 downgraded 1 protected-value-03:spam
+v1-test.json quotes 109 not found 16 downgraded 2 international-05:spam sensitive-vertical-05:duplicate
+v3-test.json quotes 125 not found 0 downgraded 0 
+v2-dev.json quotes 189 not found 0 downgraded 0 
+v2-test.json quotes 128 not found 0 downgraded 0 
+v5-dev.json quotes 224 not found 0 downgraded 0 
+v5-test.json quotes 118 not found 0 downgraded 0 
+v4-test.json quotes 105 not found 13 downgraded 0 
