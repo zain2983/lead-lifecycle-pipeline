@@ -217,10 +217,19 @@ TikTok), consent granted, one website lead per person per site (R10), the event 
 - **Sensitive, TikTok.** Data terms 2.8 forbid sharing data that "includes health or financial information, or
   other categories of sensitive information" (same terms page), and the event needs the page URL. Nothing is sent.
 
+## The send rule
+
+As [ADR 0004's ingest rule](0004-google-data-manager.md#the-ingest-rule) does for Google, each client refuses,
+before anything leaves, a click ID that isn't labelled synthetic: `msclkid` must start with `synthetic-msclkid-`
+and `ttclid` with `synthetic-ttclid-`. Microsoft has no test mode, and TikTok's test code is unverified. There is
+no setting that turns it off. The synthetic seed's older, unlabelled Microsoft click IDs are therefore refused
+(`rejected: local_validation`) if the destination is ever configured.
+
 ## Consequences
 
 - TikTok reports leads only, so it can't optimise toward sales stages from this pipeline.
 - Both destinations count in the reconciliation, mostly as `no_own_click_id`.
+- The rule above and the missing accounts mean nothing here can send a real person's click.
 - The HubSpot property `click_ttclid` is new: run `pnpm hs:setup` on each account before web leads carry it.
 - Before any live send: an account, a goal or pixel, one real request per platform to replace the UNVERIFIED
   points above.

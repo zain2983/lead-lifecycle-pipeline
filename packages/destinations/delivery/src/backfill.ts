@@ -1,4 +1,4 @@
-import { AD_DESTINATIONS, type AdDestinationName } from "@repo/core";
+import { AD_DESTINATIONS } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
 import {
   type ConversionCrmJobData,

@@ -27,14 +27,18 @@ const STAGE: Record<ConversionActionName, 1 | 2 | 3 | 4 | 5> = {
 /** The plain internal name per stage, for sites that aren't sensitive. */
 const PLAIN_NAME = ["lead", "mql", "sql_accepted", "showed", "closed_won"] as const;
 
-/** Meta's `event_name`, or the name of the Google conversion action. Never reveals health information on a sensitive site. */
+/**
+ * Meta's or TikTok's event name, or the name of the Google conversion action or Microsoft goal. Never reveals
+ * health information on a sensitive site.
+ */
 export function platformEventName(
-  destination: AdDestinationName,
+  destination: AdDestinationName | "microsoft" | "tiktok",
   action: ConversionActionName,
   sensitive: boolean,
 ): string {
   const stage = STAGE[action];
-  if (destination === "meta") {
+  // TikTok's one event here is the website lead; a stage name is never sent to it (ADR 0015).
+  if (destination === "meta" || destination === "tiktok") {
     if (stage === 1) return "Lead";
     return sensitive ? `stage_${stage}` : (PLAIN_NAME[stage - 1] as string);
   }
