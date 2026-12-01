@@ -249,18 +249,16 @@ the one input, the reconcile date, goes through an environment variable), `pnpm 
 stack or a path. The console's 503 (passcode unset) can't be seen on a deployment that has the passcode set. The
 commit running was `a58ca13`.
 
-**Listed, not built:** see the findings table in the QA report; the items are repeated here so they stay with the
-model.
+**Fixed in the follow-up (same day, after review):**
 
-- Git history holds local paths (`/Users/<user>/Desktop/...`) from commits before #33. The current tree has none.
-  Rewriting public history is a decision for the owner.
-- The `/api/sim/approvals` and OAuth callback routes read their input without the bounded reader (the first is behind
-  the shared secret, the second takes a query string only). Low.
-- No rate limit on refused HubSpot deliveries, unlike HighLevel and Typeform (the signature check is HMAC-SHA256 over a
-  256 kB body at most, so the cost is small). Low.
-- CI doesn't run `pnpm audit --prod`; this pass found two advisories only because someone ran it. A gate fails
-  unrelated PRs when an advisory lands, so it is a choice, not a fix.
-- Workflow actions are pinned to major tags, not commit SHAs (as in the table above).
-- No `Permissions-Policy` header. The fake helpdesk logs `error.message` and request paths without `redact`
-  (local, synthetic).
-- `/api/health` names the deployed commit (public, by design).
+| Finding                                                                  | Fix                                                                                                                                                                                                                                                                                                                                                                                                                                   | Test                                                    |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `/api/sim/approvals` read its whole body before the size check           | bounded reader, 128 kB                                                                                                                                                                                                                                                                                                                                                                                                                | `test/sim-approvals.test.ts`                            |
+| No limit on refused HubSpot deliveries                                   | `hubspot` route limit, 300 a minute, taken before the body is read and given back once the signature holds ([ADR 0012](../adr/0012-rate-limits.md))                                                                                                                                                                                                                                                                                   | `test/hubspot-webhook.test.ts`                          |
+| CI never ran the audit                                                   | `pnpm audit --prod --audit-level high` in the `ci.yml` check job; a new advisory in what ships fails the PR until it is overridden or fixed                                                                                                                                                                                                                                                                                           | the step itself                                         |
+| Actions pinned to major tags                                             | every `uses:` in all five workflows is a full commit SHA with a `# vX.Y.Z` comment (looked up with `gh api`, read only). Nothing updates them automatically: a bump is a manual edit                                                                                                                                                                                                                                                  | `grep` in the workflows                                 |
+| No `Permissions-Policy`                                                  | camera, microphone, geolocation, payment, USB, serial, Bluetooth, HID, MIDI, motion sensors, display capture and XR denied for the page and its frames (`lib/security-headers.ts`). The capture script and forms use none; the browser tests, including the banner, the lead form with Cloudflare's dummy Turnstile keys and the Typeform embed, pass under it. A real Turnstile challenge on the deployed site hasn't been looked at | `test/security-headers.test.ts`, `e2e/security.spec.ts` |
+| The fake helpdesk logged `error.message` and the request URL as received | `errorText`, and a path with no query and no ID (`logPath`)                                                                                                                                                                                                                                                                                                                                                                           | `apps/worker/test/helpdesk.test.ts`                     |
+
+**Left on purpose:** git history holds local paths from commits before #33 (rewriting public history is the
+owner's decision); `/api/health` names the deployed commit.
