@@ -20,8 +20,21 @@ const V6_LIVE = "docs/evidence/sim-v6-live";
 const TICKETS = "docs/evidence/ticket-triage";
 const PACKAGING = "docs/evidence/agent-packaging";
 
-function Source({ path, children }: { path: string; children: ReactNode }) {
-  return <a href={`${REPO}/${path}`}>{children}</a>;
+function Source({
+  path,
+  children,
+  alone,
+}: {
+  path: string;
+  children: ReactNode;
+  /** The link is a line of its own, so it gets a 44 px tap target. */
+  alone?: boolean;
+}) {
+  return (
+    <a href={`${REPO}/${path}`} className={alone ? "tap" : undefined}>
+      {children}
+    </a>
+  );
 }
 
 const STEPS: { name: string; text: string; exit?: string }[] = [
@@ -387,7 +400,7 @@ export default function AgentCaseStudy() {
         </li>
       </ul>
       <p>
-        <Source path="docs/case-studies/agent/eval-write-up.md">
+        <Source path="docs/case-studies/agent/eval-write-up.md" alone>
           The longer write-up, including what broke
         </Source>
       </p>
@@ -447,7 +460,9 @@ export default function AgentCaseStudy() {
         </li>
       </ul>
       <p>
-        <Source path="docs/case-studies/agent/what-id-build-next.md">Details</Source>
+        <Source path="docs/case-studies/agent/what-id-build-next.md" alone>
+          Details
+        </Source>
       </p>
     </main>
   );
