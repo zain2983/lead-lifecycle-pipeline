@@ -1,0 +1,57 @@
+// Runs version 5's policy.js over every recorded proposal: what the quote check would remove. No model, no Sim.
+// Apply the patch first, then reverse it:
+//   git apply evals/variants/v5-quote-check.patch && node docs/evidence/v5/offline-check.mjs "$PWD"
+//   git apply -R evals/variants/v5-quote-check.patch
+// A recording of version 5 holds proposals already filtered; its own `quoteCheck` says what was removed.
+import { readdirSync, readFileSync } from "node:fs";
+
+const repo = process.argv[2];
+const load = (p) => JSON.parse(readFileSync(`${repo}/${p}`, "utf8"));
+const block = (file) => {
+  const code = readFileSync(`${repo}/sim/lead-triage/functions/${file}`, "utf8").replace(
+    /\$ref\.([a-z0-9]+(?:\.[A-Za-z0-9_]+)*)/g,
+    'ref("$1")',
+  );
+  const f = new Function("ref", code);
+  return (o) => f((k) => k.split(".").reduce((v, p) => v?.[p], o));
+};
+const context = block("context.js"),
+  policy = block("policy.js");
+for (const folder of readdirSync(`${repo}/evals/recordings`).filter((n) => !n.startsWith(".")))
+  for (const file of readdirSync(`${repo}/evals/recordings/${folder}`)) {
+    const rec = load(`evals/recordings/${folder}/${file}`);
+    const specs = new Map(
+      load(`evals/datasets/${rec.meta.split}.json`).cases.map((c) => [c.key, c]),
+    );
+    let quotes = 0,
+      failed = 0;
+    const down = [];
+    for (const run of rec.cases) {
+      const p = run.output?.proposal;
+      if (!p) continue;
+      const ctx = context({ start: { snapshot: specs.get(run.key).snapshot } });
+      const r = policy({
+        context: { result: ctx },
+        validanswer: { passed: true },
+        triageagent: {
+          triage_disposition: p.triage_disposition,
+          extracted: p.extracted,
+          rationale: p.rationale,
+          confidence: p.confidence,
+        },
+      });
+      quotes += p.extracted.length;
+      failed += r.quoteCheck.failed.length;
+      if (r.quoteCheck.downgradedFrom) down.push(`${run.key}:${r.quoteCheck.downgradedFrom}`);
+    }
+    console.log(
+      file,
+      "quotes",
+      quotes,
+      "not found",
+      failed,
+      "downgraded",
+      down.length,
+      down.join(" "),
+    );
+  }

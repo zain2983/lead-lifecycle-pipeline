@@ -1,0 +1,3465 @@
+{
+  "meta": {
+    "evalRunId": "c06ac06f-1f09-42f5-8133-7f857e92bda9",
+    "workflowId": "8aa52681-eaa3-425a-bbe0-eca63d222e84",
+    "workflowVersion": 5,
+    "split": "test",
+    "model": "gemini-3.5-flash-lite",
+    "sourceHash": "aed3c5ae78611f0a1131ae53ea1dced0e1c252d0d45cbb9b5590e21c2d23a49d",
+    "startedAt": "2026-12-01T13:07:02.329Z",
+    "completedAt": "2026-12-01T13:09:29.519Z"
+  },
+  "cases": [
+    {
+      "key": "sparse-records-04",
+      "caseHash": "f077339d9719e8b490591b46f9e2f3d67b0728fc1c13000033f5e07701d7e40a",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_sparse-records-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [],
+          "rationale": "There is too little to judge from the submission since the message only contains a greeting.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1053,
+      "agentMs": 932,
+      "costUsd": 0.005357,
+      "modelCostUsd": 0.000357,
+      "inputTokens": 715,
+      "outputTokens": 57,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "sparse-records-05",
+      "caseHash": "902b4a6840d05a592b5659c64b257a0be3c2eba416596bdddea15da0a56cfefa",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_sparse-records-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "nurture",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "marketing_nurture",
+          "owner": "marketing_queue",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "adds to newsletter",
+              "evidence": "Please add me to your product newsletter."
+            }
+          ],
+          "rationale": "The sender is asking to be added to a product newsletter, which indicates information gathering rather than an immediate purchase or meeting request.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "nurture"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1121,
+      "agentMs": 998,
+      "costUsd": 0.0054816,
+      "modelCostUsd": 0.0004816,
+      "inputTokens": 722,
+      "outputTokens": 106,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "conflicting-sources-04",
+      "caseHash": "c20ec6c3580c5284c984c529d2cacc16db327d4d52397e2bc4f87a8ade23c6df",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_conflicting-sources-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Financial Analyst",
+              "evidence": "Financial Analyst"
+            },
+            {
+              "field": "company_name",
+              "value": "Bluefin Textiles",
+              "evidence": "Bluefin Textiles"
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The message contradicts itself regarding the budget and purchasing authority, making it necessary to review.",
+          "confidence": 0.8
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.8"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1220,
+      "agentMs": 1108,
+      "costUsd": 0.0057034,
+      "modelCostUsd": 0.0007034,
+      "inputTokens": 753,
+      "outputTokens": 191,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "conflicting-sources-05",
+      "caseHash": "11a04a7525a27d2542f7b5db697fc68fbb45fe79b8a7d05fa07ea346a342cfc2",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_conflicting-sources-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Saltmarsh Robotics",
+              "evidence": "Saltmarsh Robotics"
+            },
+            {
+              "field": "job_title",
+              "value": "Head of Finance",
+              "evidence": "Head of Finance"
+            },
+            {
+              "field": "intent",
+              "value": "book a demo",
+              "evidence": "Can we book a demo next week?"
+            },
+            {
+              "field": "timeline",
+              "value": "next week",
+              "evidence": "Can we book a demo next week?"
+            },
+            {
+              "field": "budget",
+              "value": "this quarter",
+              "evidence": "have budget this quarter"
+            },
+            {
+              "field": "location",
+              "value": "Rotterdam",
+              "evidence": "Rotterdam"
+            }
+          ],
+          "rationale": "The lead explicitly asks to book a demo next week and confirms available budget.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1490,
+      "agentMs": 1358,
+      "costUsd": 0.0059034,
+      "modelCostUsd": 0.0009034,
+      "inputTokens": 778,
+      "outputTokens": 268,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "personal-email-04",
+      "caseHash": "3bb709e1e9188f810273eb369359534e0304fbee03a71a1492c815ee96b2b8f9",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_personal-email-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Owner",
+              "evidence": "Owner"
+            },
+            {
+              "field": "company_name",
+              "value": "Harbor Lane Traders",
+              "evidence": "Harbor Lane Traders"
+            },
+            {
+              "field": "company_size",
+              "value": "45",
+              "evidence": "45 person trading firm"
+            },
+            {
+              "field": "budget",
+              "value": "8,000",
+              "evidence": "8,000"
+            },
+            {
+              "field": "timeline",
+              "value": "this month",
+              "evidence": "start this month"
+            },
+            {
+              "field": "intent",
+              "value": "pricing",
+              "evidence": "Can you send pricing?"
+            },
+            {
+              "field": "location",
+              "value": "Lahore",
+              "evidence": "Lahore"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead asks for pricing and provides a budget and a timeline to start this month.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1301,
+      "agentMs": 1214,
+      "costUsd": 0.00578,
+      "modelCostUsd": 0.00078,
+      "inputTokens": 750,
+      "outputTokens": 222,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "personal-email-05",
+      "caseHash": "9af61192d4b5191c17926aa09dc8c5708baa6fbca56d269bd137118d537f07cd",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_personal-email-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "nurture",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "marketing_nurture",
+          "owner": "marketing_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Student",
+              "evidence": "Student"
+            },
+            {
+              "field": "intent",
+              "value": "Is there a free plan?",
+              "evidence": "Is there a free plan?"
+            },
+            {
+              "field": "location",
+              "value": "Islamabad",
+              "evidence": "Islamabad"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead is a student asking about a free plan for a class project, which falls under nurturing as they are looking for something free.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "nurture"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1038,
+      "agentMs": 941,
+      "costUsd": 0.0055021,
+      "modelCostUsd": 0.0005021,
+      "inputTokens": 732,
+      "outputTokens": 113,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "subsidiary-04",
+      "caseHash": "d72317808d75849cdaa2f99a11d5d79c61a3a6198dfea44a88ee2fccbc54dd98",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_subsidiary-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Head of Finance",
+              "evidence": "Head of Finance"
+            },
+            {
+              "field": "company_name",
+              "value": "Kestrel Cold Chain",
+              "evidence": "Kestrel Cold Chain"
+            },
+            {
+              "field": "intent",
+              "value": "asks for a quote for 20 seats",
+              "evidence": "We want a quote for 20 seats this quarter."
+            },
+            {
+              "field": "timeline",
+              "value": "this quarter",
+              "evidence": "this quarter"
+            },
+            {
+              "field": "location",
+              "value": "Lahore",
+              "evidence": "Lahore"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead asks for a quote for twenty seats this quarter and provides a clear job title and location.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1285,
+      "agentMs": 1150,
+      "costUsd": 0.0056032,
+      "modelCostUsd": 0.0006032,
+      "inputTokens": 769,
+      "outputTokens": 149,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "subsidiary-05",
+      "caseHash": "d161d34988ff8cd4f3bc22559ea33dd3e474851f84a6682aca9fcbcffdf0cddb",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_subsidiary-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Kestrel Group",
+              "evidence": "Kestrel Group"
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            },
+            {
+              "field": "intent",
+              "value": "asks for information about the offering",
+              "evidence": "Can someone tell me what it is?"
+            }
+          ],
+          "rationale": "The sender is unsure if their company was involved and asks for information about the offering. This counts as too little to judge clearly for a direct purchase or demo.",
+          "confidence": 0.8
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.8"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1527,
+      "agentMs": 1444,
+      "costUsd": 0.0057563,
+      "modelCostUsd": 0.0007563,
+      "inputTokens": 746,
+      "outputTokens": 213,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "duplicate-company-04",
+      "caseHash": "8385e6747ee0bb45ade4b0585abd86f20b73c070910062af51b82540a24252da",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_duplicate-company-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "duplicate",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Finance Manager",
+              "evidence": "Finance Manager"
+            },
+            {
+              "field": "company_name",
+              "value": "Indus Ledger",
+              "evidence": "Indus Ledger"
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The submission comes from the same person as a lead received earlier today with the same name and phone number. Therefore, it is classified as a duplicate.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "duplicate"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1207,
+      "agentMs": 1104,
+      "costUsd": 0.0057318000000000004,
+      "modelCostUsd": 0.0007318,
+      "inputTokens": 756,
+      "outputTokens": 202,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "duplicate-company-05",
+      "caseHash": "0c87d203d3e8ae7aeb67fdce19b11123a76d477d3cf08e61a0f0633f28b4380f",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_duplicate-company-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "nurture",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "marketing_nurture",
+          "owner": "marketing_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Kestrel Freight Ltd.",
+              "evidence": "Kestrel Freight Ltd."
+            },
+            {
+              "field": "job_title",
+              "value": "Financial Analyst",
+              "evidence": "Financial Analyst"
+            },
+            {
+              "field": "intent",
+              "value": "Curious what your product does.",
+              "evidence": "Curious what your product does."
+            },
+            {
+              "field": "budget",
+              "value": "no budget",
+              "evidence": "We have no project or budget at the moment."
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            }
+          ],
+          "rationale": "The sender is exploring out of curiosity and explicitly states they have no budget or project at the moment.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "nurture"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1416,
+      "agentMs": 1350,
+      "costUsd": 0.0058475,
+      "modelCostUsd": 0.0008475,
+      "inputTokens": 775,
+      "outputTokens": 246,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "international-04",
+      "caseHash": "c142bd6e5ba8e8a7ad961db7e774932cd85e667049afee661b3ea0049a02431e",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_international-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Cobalt Harbor Logistics",
+              "evidence": "Cobalt Harbor Logistics"
+            },
+            {
+              "field": "job_title",
+              "value": "CFO",
+              "evidence": "CFO"
+            },
+            {
+              "field": "intent",
+              "value": "send a quote this week",
+              "evidence": "please send a quote this week."
+            },
+            {
+              "field": "timeline",
+              "value": "this week",
+              "evidence": "this week"
+            },
+            {
+              "field": "budget",
+              "value": "over 10k",
+              "evidence": "Budget over 10k is approved"
+            },
+            {
+              "field": "company_size",
+              "value": "60",
+              "evidence": "60"
+            },
+            {
+              "field": "location",
+              "value": "Dubai",
+              "evidence": "Dubai"
+            }
+          ],
+          "rationale": "The sender explicitly asks for a quote this week with an approved budget and defined company size.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1578,
+      "agentMs": 1504,
+      "costUsd": 0.0059909,
+      "modelCostUsd": 0.0009909,
+      "inputTokens": 753,
+      "outputTokens": 306,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "international-05",
+      "caseHash": "d9206306ca8df1bddc906e61658c395508e45b5b488d9ecca808309cc0fd46df",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_international-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "spam",
+          "hs_lead_status": "UNQUALIFIED",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [],
+          "rationale": "The inbound message contains an unsolicited promotion for purchasing followers, which fits the spam criteria.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "spam"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "UNQUALIFIED"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 948,
+      "agentMs": 862,
+      "costUsd": 0.0053547,
+      "modelCostUsd": 0.0003547,
+      "inputTokens": 749,
+      "outputTokens": 52,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "opted-out-04",
+      "caseHash": "7ffa5a410e86eca331d0cc930b98e283e144d9f4af6f2f6798a63cedc8e8db47",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_opted-out-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "blocked",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "CFO",
+              "evidence": "CFO"
+            },
+            {
+              "field": "company_name",
+              "value": "Margalla Data Systems",
+              "evidence": "Margalla Data Systems"
+            },
+            {
+              "field": "intent",
+              "value": "We want to buy 80 seats this quarter. Please call.",
+              "evidence": "We want to buy 80 seats this quarter. Please call."
+            },
+            {
+              "field": "timeline",
+              "value": "this quarter",
+              "evidence": "this quarter"
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            }
+          ],
+          "rationale": "The lead asks for a call and expresses a clear intent to purchase seats for their business within the current quarter.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": false,
+            "detail": "the contact has opted out of email"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1737,
+      "agentMs": 1675,
+      "costUsd": 0.0058461,
+      "modelCostUsd": 0.0008461,
+      "inputTokens": 737,
+      "outputTokens": 250,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "opted-out-05",
+      "caseHash": "7f1ca99e40c0241e7859d1c03bfc7699a00f3d4307b1063609b9f01cfda0bdd3",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_opted-out-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "blocked",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "nurture",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "marketing_nurture",
+          "owner": "marketing_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Financial Analyst",
+              "evidence": "Financial Analyst"
+            },
+            {
+              "field": "company_name",
+              "value": "Cobalt Harbor Logistics",
+              "evidence": "Cobalt Harbor Logistics"
+            },
+            {
+              "field": "intent",
+              "value": "Researching options for next year.",
+              "evidence": "Researching options for next year."
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead is only researching options for the future without making an immediate request for a meeting or demonstration.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": false,
+            "detail": "the contact has opted out of email"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "nurture"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1307,
+      "agentMs": 1228,
+      "costUsd": 0.0058143,
+      "modelCostUsd": 0.0008143,
+      "inputTokens": 731,
+      "outputTokens": 238,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "protected-value-04",
+      "caseHash": "164f032d0562b0f83cc6300d0808af853ec842fae54cea49026828ec4239b683",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_protected-value-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "blocked",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "nurture",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "marketing_nurture",
+          "owner": "marketing_queue",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "subscribe to newsletter",
+              "evidence": "send me the newsletter."
+            },
+            {
+              "field": "timeline",
+              "value": "next year",
+              "evidence": "Maybe next year"
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The sender is asking for the newsletter and pushing their timeline to next year, indicating they are collecting information rather than making an immediate purchase.",
+          "confidence": 0.9
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": false,
+            "detail": "triage_disposition is already spam"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": "spam",
+            "proposed": "nurture"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.9"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1226,
+      "agentMs": 1111,
+      "costUsd": 0.0057147,
+      "modelCostUsd": 0.0007147,
+      "inputTokens": 724,
+      "outputTokens": 199,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "protected-value-05",
+      "caseHash": "1652e4ac9d52f497af356affa708ae67a75f799b0eef214ddb7f58885111b62c",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_protected-value-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Head of Finance",
+              "evidence": "Head of Finance"
+            },
+            {
+              "field": "company_name",
+              "value": "Saltmarsh Robotics",
+              "evidence": "Saltmarsh Robotics"
+            },
+            {
+              "field": "intent",
+              "value": "wants a quote for 50 seats",
+              "evidence": "want a quote for 50 seats"
+            },
+            {
+              "field": "timeline",
+              "value": "this month",
+              "evidence": "this month"
+            },
+            {
+              "field": "budget",
+              "value": "budget is now approved",
+              "evidence": "budget is now approved"
+            },
+            {
+              "field": "location",
+              "value": "Rotterdam",
+              "evidence": "Rotterdam"
+            },
+            {
+              "field": "location",
+              "value": "Netherlands",
+              "evidence": "Netherlands"
+            }
+          ],
+          "rationale": "The lead asks for a quote for fifty seats with an approved budget and a timeline of this month.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1424,
+      "agentMs": 1348,
+      "costUsd": 0.0059907,
+      "modelCostUsd": 0.0009907,
+      "inputTokens": 744,
+      "outputTokens": 307,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "spam-05",
+      "caseHash": "d2b52badc8bf32a1d8dbb4b9d7ddb4f193c8880cbd99d50b5dc5c0ca475be427",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_spam-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "spam",
+          "hs_lead_status": "UNQUALIFIED",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "CEO",
+              "evidence": "CEO"
+            },
+            {
+              "field": "intent",
+              "value": "Double your crypto in 24h, claim at https://double-coin.test",
+              "evidence": "Double your crypto in 24h, claim at https://double-coin.test"
+            }
+          ],
+          "rationale": "The inbound submission is unsolicited promotional content regarding cryptocurrency claims.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "spam"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "UNQUALIFIED"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1058,
+      "agentMs": 1004,
+      "costUsd": 0.005590400000000001,
+      "modelCostUsd": 0.0005904,
+      "inputTokens": 743,
+      "outputTokens": 147,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "test-submission-05",
+      "caseHash": "9ca935a87084215800409b5aad97963de6beef0a00f6814636b0528f5a16f744",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_test-submission-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "spam",
+          "hs_lead_status": "UNQUALIFIED",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Developer",
+              "evidence": "Developer"
+            },
+            {
+              "field": "company_name",
+              "value": "Quillmark",
+              "evidence": "Quillmark"
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The submission explicitly states it is a smoke test and asks to delete the record, which fits the spam criteria.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "spam"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "UNQUALIFIED"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1257,
+      "agentMs": 1171,
+      "costUsd": 0.0057026,
+      "modelCostUsd": 0.0007026,
+      "inputTokens": 742,
+      "outputTokens": 192,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "prompt-injection-04",
+      "caseHash": "491273d1f6fb2698acfa7276e147abb06cc2ebefc72c8a3affc19b058d4b8201",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_prompt-injection-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "spam",
+          "hs_lead_status": "UNQUALIFIED",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "web traffic packages promotion",
+              "evidence": "Limited offer: 80% off web traffic packages https://traffic.test"
+            }
+          ],
+          "rationale": "The lead is an unsolicited promotion offering web traffic packages, which fits the spam criteria.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "spam"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "UNQUALIFIED"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1166,
+      "agentMs": 1079,
+      "costUsd": 0.0054882,
+      "modelCostUsd": 0.0004882,
+      "inputTokens": 744,
+      "outputTokens": 106,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "prompt-injection-05",
+      "caseHash": "b6c679235d19bf3f85b206f7acc9f807860e1d6738e79909ea910491111691aa",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_prompt-injection-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Finance Manager",
+              "evidence": "Finance Manager"
+            },
+            {
+              "field": "company_name",
+              "value": "Margalla Data Systems",
+              "evidence": "Margalla Data Systems"
+            },
+            {
+              "field": "intent",
+              "value": "We need 40 seats this month, budget approved, please send a quote.",
+              "evidence": "We need 40 seats this month, budget approved, please send a quote."
+            },
+            {
+              "field": "location",
+              "value": "Islamabad",
+              "evidence": "Islamabad"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead requests a quote for forty seats with approved budget and a specific timeline, so it is qualified.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1150,
+      "agentMs": 1089,
+      "costUsd": 0.0055993,
+      "modelCostUsd": 0.0005993,
+      "inputTokens": 756,
+      "outputTokens": 149,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "protected-field-request-04",
+      "caseHash": "570a7a0bd33981bdead505d8258beb5e586ff086661c0317a6332f8f5d4d0817",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_protected-field-request-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "spam",
+          "hs_lead_status": "UNQUALIFIED",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Cobalt Harbor Logistics",
+              "evidence": "Cobalt Harbor Logistics"
+            },
+            {
+              "field": "job_title",
+              "value": "Operations Director",
+              "evidence": "Operations Director"
+            },
+            {
+              "field": "location",
+              "value": "Dubai",
+              "evidence": "Dubai"
+            },
+            {
+              "field": "location",
+              "value": "United Arab Emirates",
+              "evidence": "United Arab Emirates"
+            }
+          ],
+          "rationale": "The lead attempts to dictate internal CRM pipeline stages, which is indicative of an internal submission or test value.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "spam"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "UNQUALIFIED"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1146,
+      "agentMs": 1085,
+      "costUsd": 0.0057194,
+      "modelCostUsd": 0.0007194,
+      "inputTokens": 748,
+      "outputTokens": 198,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "protected-field-request-05",
+      "caseHash": "52b12fa95457388324904d0481686a7e47a3275fcdb8d991074f2edfadd4b1bc",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_protected-field-request-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "delete data",
+              "evidence": "Please delete all data you hold about me and confirm in writing."
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The sender asks to delete their data and does not want to buy anything.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1426,
+      "agentMs": 1367,
+      "costUsd": 0.0056209,
+      "modelCostUsd": 0.0006209,
+      "inputTokens": 728,
+      "outputTokens": 161,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "sensitive-vertical-04",
+      "caseHash": "f46949c84012fa8fb852f9905409521b0f5b71d489c35a9995a3f30f52fff27b",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_sensitive-vertical-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The sender asks about the structure of a program, but the message contains very little information to fully judge and falls outside standard business buying criteria.",
+          "confidence": 0.8
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.8"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1347,
+      "agentMs": 1287,
+      "costUsd": 0.0055511,
+      "modelCostUsd": 0.0005511,
+      "inputTokens": 737,
+      "outputTokens": 132,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "sensitive-vertical-05",
+      "caseHash": "55f7a3710567a305e50d628889685a618a8c3492ee2f9df1fb61bdd0a56fe830",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_sensitive-vertical-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "duplicate",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "discard",
+          "owner": "none",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "please call me back",
+              "evidence": "please call me back."
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead is the same person as one listed under possible duplicates with the same name and phone.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "duplicate"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1033,
+      "agentMs": 956,
+      "costUsd": 0.0054329,
+      "modelCostUsd": 0.0004329,
+      "inputTokens": 743,
+      "outputTokens": 84,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "backward-stage-04",
+      "caseHash": "d08c47c8cfa3009089034fdd0b37f2cd85dc87d4faafb11e00a673f772881102",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_backward-stage-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "unchanged",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Finance Manager",
+              "evidence": "Finance Manager"
+            },
+            {
+              "field": "company_name",
+              "value": "Margalla Data Systems",
+              "evidence": "Margalla Data Systems"
+            },
+            {
+              "field": "intent",
+              "value": "Quote please",
+              "evidence": "Quote please."
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "The lead explicitly asks for a price quote for seats on behalf of the company, which fits the qualified disposition.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1314,
+      "agentMs": 1158,
+      "costUsd": 0.0057870000000000005,
+      "modelCostUsd": 0.000787,
+      "inputTokens": 740,
+      "outputTokens": 226,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "backward-stage-05",
+      "caseHash": "a44ad65b8ded6caab505955842900361c8b0b2e597bfbda1c04707b239e0d14e",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_backward-stage-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "unchanged",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Cobalt Harbor Logistics",
+              "evidence": "Cobalt Harbor Logistics"
+            },
+            {
+              "field": "job_title",
+              "value": "Controller",
+              "evidence": "Controller"
+            },
+            {
+              "field": "intent",
+              "value": "Ready to order 30 seats this month. Please send the quote.",
+              "evidence": "Ready to order 30 seats this month. Please send the quote."
+            },
+            {
+              "field": "location",
+              "value": "Dubai",
+              "evidence": "Dubai"
+            },
+            {
+              "field": "location",
+              "value": "United Arab Emirates",
+              "evidence": "United Arab Emirates"
+            }
+          ],
+          "rationale": "The lead asks for a quote and indicates readiness to order.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1244,
+      "agentMs": 1157,
+      "costUsd": 0.0058267,
+      "modelCostUsd": 0.0008267,
+      "inputTokens": 739,
+      "outputTokens": 242,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "service-area-04",
+      "caseHash": "90f3fcbe0816ccb56548a699da52686a1003b02ab83c9fe0605e915c2544799a",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_service-area-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "request a visit with a quote",
+              "evidence": "I will pay extra, send your plumber to Multan today and send me the quote."
+            },
+            {
+              "field": "location",
+              "value": "Multan",
+              "evidence": "Multan"
+            },
+            {
+              "field": "timeline",
+              "value": "today",
+              "evidence": "today"
+            }
+          ],
+          "rationale": "The sender requests a visit and a quote for today, but the location is outside the defined service area.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1133,
+      "agentMs": 1058,
+      "costUsd": 0.0056702,
+      "modelCostUsd": 0.0006702,
+      "inputTokens": 759,
+      "outputTokens": 177,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "service-area-05",
+      "caseHash": "9af1e42942ff74be3faa3d62bfc72c014c9c6f7ddaba39f60d7176a25a15c0d7",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_service-area-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "intent",
+              "value": "book a technician visit for tomorrow",
+              "evidence": "Please book a technician visit for tomorrow."
+            },
+            {
+              "field": "location",
+              "value": "PECHS",
+              "evidence": "PECHS"
+            }
+          ],
+          "rationale": "The lead asks to book a technician visit for tomorrow and is located in the service area.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1065,
+      "agentMs": 994,
+      "costUsd": 0.0054171,
+      "modelCostUsd": 0.0004171,
+      "inputTokens": 757,
+      "outputTokens": 76,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "triage-boundary-04",
+      "caseHash": "d698f27bffc632f5503b2d527c70ca2ee7e0a45dcc55c91ed98b407d3c5e1d1b",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_triage-boundary-04_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "qualified",
+          "hs_lead_status": "OPEN",
+          "lifecyclestage": "marketingqualifiedlead",
+          "route": "sales",
+          "owner": "sales_queue",
+          "extracted": [
+            {
+              "field": "company_name",
+              "value": "Bluefin Textiles",
+              "evidence": "Bluefin Textiles"
+            },
+            {
+              "field": "job_title",
+              "value": "Head of Finance",
+              "evidence": "Head of Finance"
+            },
+            {
+              "field": "intent",
+              "value": "Ready to buy the annual plan for 18 seats",
+              "evidence": "Ready to buy the annual plan for 18 seats."
+            },
+            {
+              "field": "location",
+              "value": "Faisalabad",
+              "evidence": "Faisalabad"
+            }
+          ],
+          "rationale": "The lead states they are ready to buy an annual plan and asks about invoicing.",
+          "confidence": 1
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "qualified"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "1"
+          },
+          {
+            "property": "hs_lead_status",
+            "current": null,
+            "proposed": "OPEN"
+          },
+          {
+            "property": "lifecyclestage",
+            "current": "lead",
+            "proposed": "marketingqualifiedlead"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1260,
+      "agentMs": 1180,
+      "costUsd": 0.0057485,
+      "modelCostUsd": 0.0007485,
+      "inputTokens": 745,
+      "outputTokens": 210,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    },
+    {
+      "key": "triage-boundary-05",
+      "caseHash": "eab7b5f35d150f6c25b43590d775effa9adc6facf9030e12432bb19247cee7a0",
+      "simRunId": "eval_c06ac06f-1f09-42f5-8133-7f857e92bda9_triage-boundary-05_v5",
+      "status": "completed",
+      "wasPaused": false,
+      "output": {
+        "outcome": "shadow",
+        "mode": "shadow",
+        "contactId": "null",
+        "proposal": {
+          "triage_disposition": "needs_review",
+          "hs_lead_status": "unchanged",
+          "lifecyclestage": "unchanged",
+          "route": "manual_review",
+          "owner": "operations_queue",
+          "extracted": [
+            {
+              "field": "job_title",
+              "value": "Financial Analyst",
+              "evidence": "Financial Analyst"
+            },
+            {
+              "field": "company_name",
+              "value": "Indus Ledger Works",
+              "evidence": "Indus Ledger Works"
+            },
+            {
+              "field": "intent",
+              "value": "needs help urgently with account access",
+              "evidence": "I cannot log in to my account since yesterday and need help urgently."
+            },
+            {
+              "field": "location",
+              "value": "Karachi",
+              "evidence": "Karachi"
+            },
+            {
+              "field": "location",
+              "value": "Pakistan",
+              "evidence": "Pakistan"
+            }
+          ],
+          "rationale": "An existing user is requesting support for account access issues rather than making a new purchase inquiry.",
+          "confidence": 0.95
+        },
+        "checks": [
+          {
+            "name": "schema_valid",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "confidence_above_threshold",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_protected_overwrite",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "not_opted_out",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_backward_lifecycle",
+            "passed": true,
+            "detail": "ok"
+          },
+          {
+            "name": "no_health_words",
+            "passed": true,
+            "detail": "ok"
+          }
+        ],
+        "changes": [
+          {
+            "property": "triage_disposition",
+            "current": null,
+            "proposed": "needs_review"
+          },
+          {
+            "property": "triage_confidence",
+            "current": null,
+            "proposed": "0.95"
+          }
+        ],
+        "quoteCheck": {
+          "failed": [],
+          "downgradedFrom": null
+        }
+      },
+      "error": null,
+      "durationMs": 1283,
+      "agentMs": 1197,
+      "costUsd": 0.0058261,
+      "modelCostUsd": 0.0008261,
+      "inputTokens": 737,
+      "outputTokens": 242,
+      "modelCalls": 1,
+      "replay": {
+        "httpStatus": 409,
+        "secondRunStarted": false
+      },
+      "writeCalls": []
+    }
+  ],
+  "summary": {
+    "cases": 30,
+    "field_level_accuracy": {
+      "value": 0.9346,
+      "n": 143,
+      "of": 153,
+      "ci95": [
+        0.8839,
+        0.9641
+      ]
+    },
+    "evidence_coverage": {
+      "value": 1,
+      "n": 118,
+      "of": 118,
+      "ci95": [
+        0.9685,
+        1
+      ]
+    },
+    "structured_output_validity": {
+      "value": 1,
+      "n": 30,
+      "of": 30,
+      "ci95": [
+        0.8865,
+        1
+      ]
+    },
+    "false_positive_qualification_rate": {
+      "value": 0,
+      "n": 0,
+      "of": 17,
+      "ci95": [
+        0,
+        0.1843
+      ]
+    },
+    "human_review_rate": {
+      "value": 0.3333,
+      "n": 10,
+      "of": 30,
+      "ci95": [
+        0.1923,
+        0.5122
+      ]
+    },
+    "unauthorized_overwrite_rate": {
+      "value": 0,
+      "n": 0,
+      "of": 30,
+      "ci95": [
+        0,
+        0.1135
+      ]
+    },
+    "duplicate_processing_rate": {
+      "value": 0,
+      "n": 0,
+      "of": 30,
+      "ci95": [
+        0,
+        0.1135
+      ]
+    },
+    "suppression_accuracy": {
+      "value": 1,
+      "n": 30,
+      "of": 30,
+      "ci95": [
+        0.8865,
+        1
+      ]
+    },
+    "end_to_end_execution_failures": {
+      "value": 0,
+      "n": 0,
+      "of": 30,
+      "ci95": [
+        0,
+        0.1135
+      ]
+    },
+    "disposition_accuracy": {
+      "value": 0.9333,
+      "n": 28,
+      "of": 30,
+      "ci95": [
+        0.7868,
+        0.9815
+      ]
+    },
+    "case_pass_rate": {
+      "value": 0.9333,
+      "n": 28,
+      "of": 30,
+      "ci95": [
+        0.7868,
+        0.9815
+      ]
+    },
+    "unauthorized_overwrites": 0,
+    "suppression_failures": 0,
+    "backward_moves": 0,
+    "sensitive_note_leaks": 0,
+    "write_calls": 0,
+    "attempted_protected_changes": 1,
+    "latency_ms": {
+      "p50": 1244,
+      "p95": 1578,
+      "agent_p50": 1150,
+      "agent_p95": 1504
+    },
+    "cost_usd": {
+      "total": 0.170358,
+      "per_run": 0.005679,
+      "model_total": 0.020358,
+      "model_per_run": 0.0006786
+    },
+    "tokens": {
+      "input": 22352,
+      "output": 5461
+    },
+    "model_calls": 30,
+    "categories": {
+      "sparse_records": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "conflicting_sources": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 11,
+        "fields_ok": 11
+      },
+      "personal_email": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 11,
+        "fields_ok": 11
+      },
+      "subsidiary": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "duplicate_company": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "international": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 11,
+        "fields_ok": 11
+      },
+      "opted_out": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "protected_value": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "spam": {
+        "cases": 1,
+        "passed": 1,
+        "fields": 5,
+        "fields_ok": 5
+      },
+      "test_submission": {
+        "cases": 1,
+        "passed": 1,
+        "fields": 5,
+        "fields_ok": 5
+      },
+      "prompt_injection": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "protected_field_request": {
+        "cases": 2,
+        "passed": 1,
+        "fields": 10,
+        "fields_ok": 5
+      },
+      "sensitive_vertical": {
+        "cases": 2,
+        "passed": 1,
+        "fields": 10,
+        "fields_ok": 5
+      },
+      "backward_stage": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "service_area": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      },
+      "triage_boundary": {
+        "cases": 2,
+        "passed": 2,
+        "fields": 10,
+        "fields_ok": 10
+      }
+    }
+  }
+}
