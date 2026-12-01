@@ -3,7 +3,15 @@
 The same study as the web page `/case-studies/conversions`.
 
 **The business is invented and all data is synthetic.** This is test-level work: synthetic clicks, no ad spend, no
-live ad account. No conversion has been sent to Google or Meta. Their answers below come from in-process fakes.
+live ad account. Platform answers below come from in-process fakes.
+
+**Four destinations are built.** Google and Meta have test-level checks (Google validates a request before ingesting
+it; every Meta request carries a test event code), run only against in-process fakes. Microsoft and TikTok are offline
+only: golden payloads, no account. Nothing has been sent to any of the four.
+
+This study's numbers were recorded with Google and Meta, before the other two were built. Microsoft and TikTok have
+their own offline evidence: [decision record](../../../docs/adr/0016-microsoft-ads-and-tiktok.md),
+[golden payloads and a seeded month with all four](../../../docs/evidence/phase-16/more-destinations.md).
 
 ## The problem (simulated)
 
@@ -16,7 +24,7 @@ arrive, and if not, why?
 ## The path of one sale
 
 ```text
-Ad click (gclid or fbclid in the address)   <- a redirect that drops the query loses it here, with no error
+Ad click (gclid, fbclid, msclkid or ttclid)  <- a redirect that drops the query loses it here, with no error
   |
 Capture and consent (memory first; stored on the device only after the visitor agrees)
   |
@@ -59,11 +67,12 @@ Sources: [capture](../../../docs/adr/0010-browser-capture-and-the-lead-form.md),
 - The ID is built from the lead and the action (plus the deal or booking for actions that repeat). No timestamp goes
   in, so a retry or a re-delivered webhook gives the same ID.
 - The website lead reuses the ID the browser made at submit, so a pixel and a server event can be paired.
-- It is sent to Meta as `event_id` and to Google as `transactionId`.
+- It is sent to Meta and TikTok as `event_id` and to Google as `transactionId`. Microsoft takes no ID: a conversion
+  is its click ID, goal name and time.
 - An event time is never changed to get past a platform's age limit.
 
 [Code](../../../packages/core/src/events.ts), [signal design, sections 1 and 7](../../../docs/signal-design.md). That
-Meta and Google deduplicate these as documented has not been checked live.
+any platform deduplicates these as documented has not been checked live.
 
 ### A ledger with honest outcomes
 
@@ -88,7 +97,8 @@ fakes).
   accepted. An unknown ID would create a new conversion.
 - **Google, spam or test lead:** the Data Manager API has no retraction. The pipeline prepares a file; a person
   approves it and uploads it.
-- **Meta:** no retraction or restatement. The item is marked not correctable.
+- **Meta and TikTok:** no retraction or restatement. The item is marked not correctable.
+- **Microsoft:** retract and restate through its API, built offline only.
 - Late items are quarantined (a 54-day window). A lead score alone retracts nothing.
 
 [Decision record](../../../docs/adr/0011-corrections.md),
@@ -203,8 +213,8 @@ Seven browser tests. Each shows the loss, then the fix, and reads both from the 
 ## Honest limits
 
 - Test-level. Synthetic clicks, synthetic people, no ad spend, a simulated sales team.
-- No request has reached Meta or Google's conversion APIs. Acceptance, deduplication, error texts and processing
-  reasons are unproven. ([Delivery evidence](../../../docs/evidence/phase-10/README.md))
+- No request has reached any of the four platforms' conversion APIs. Acceptance, deduplication, error texts and
+  processing reasons are unproven. ([Delivery evidence](../../../docs/evidence/phase-10/README.md))
 - What Google does when consent is refused or unanswered is untested.
 - The tag manager container is hand-written and was never imported. Safari, Firefox and a real second domain were not
   tested. ([Capture evidence](../../../docs/evidence/phase-9/README.md))

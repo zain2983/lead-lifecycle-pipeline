@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { DestinationsNote } from "../../../lib/destinations-note.tsx";
 
 // Every number on this page comes from a file in the repo and links to it.
 // test/case-study-conversions.test.ts compares the tables with those files and checks that each linked file
@@ -24,7 +25,7 @@ function Source({ path, children }: { path: string; children: ReactNode }) {
 const PATH: { name: string; text: string; exit?: string }[] = [
   {
     name: "Ad click",
-    text: "The visitor lands with a click ID in the address: gclid (Google) or fbclid (Meta).",
+    text: "The visitor lands with a click ID in the address: gclid (Google), fbclid (Meta), msclkid (Microsoft) or ttclid (TikTok).",
     exit: "A redirect that drops the query loses it here, with no error.",
   },
   {
@@ -189,8 +190,18 @@ export default function ConversionsCaseStudy() {
       <h1>Conversions you can account for</h1>
       <p>
         <strong>The business is invented and all data is synthetic.</strong> This is test-level
-        work: synthetic clicks, no ad spend, no live ad account. No conversion has been sent to
-        Google or Meta. Their answers below come from in-process fakes.
+        work: synthetic clicks, no ad spend, no live ad account. Platform answers below come from
+        in-process fakes.
+      </p>
+      <DestinationsNote />
+      <p>
+        This study’s numbers were recorded with Google and Meta, before the other two were built.
+        Microsoft and TikTok have their own offline evidence:{" "}
+        <Source path={`${ADR}/0016-microsoft-ads-and-tiktok.md`}>decision record</Source>,{" "}
+        <Source path="docs/evidence/phase-16/more-destinations.md">
+          golden payloads and a seeded month with all four
+        </Source>
+        .
       </p>
 
       <h2>The problem (simulated)</h2>
@@ -266,14 +277,16 @@ export default function ConversionsCaseStudy() {
           can be paired.
         </li>
         <li>
-          It is sent to Meta as <code>event_id</code> and to Google as <code>transactionId</code>.
+          It is sent to Meta and TikTok as <code>event_id</code> and to Google as{" "}
+          <code>transactionId</code>. Microsoft takes no ID: a conversion is its click ID, goal name
+          and time.
         </li>
         <li>An event time is never changed to get past a platform’s age limit.</li>
       </ul>
       <p>
         <Source path="packages/core/src/events.ts">Code</Source>,{" "}
-        <Source path="docs/signal-design.md">signal design, sections 1 and 7</Source>. That Meta and
-        Google deduplicate these as documented has not been checked live.
+        <Source path="docs/signal-design.md">signal design, sections 1 and 7</Source>. That any
+        platform deduplicates these as documented has not been checked live.
       </p>
 
       <h3>A ledger with honest outcomes</h3>
@@ -316,7 +329,11 @@ export default function ConversionsCaseStudy() {
           pipeline prepares a file; a person approves it and uploads it.
         </li>
         <li>
-          <strong>Meta:</strong> no retraction or restatement. The item is marked not correctable.
+          <strong>Meta and TikTok:</strong> no retraction or restatement. The item is marked not
+          correctable.
+        </li>
+        <li>
+          <strong>Microsoft:</strong> retract and restate through its API, built offline only.
         </li>
         <li>Late items are quarantined (a 54-day window). A lead score alone retracts nothing.</li>
       </ul>
@@ -514,8 +531,8 @@ export default function ConversionsCaseStudy() {
           Test-level. Synthetic clicks, synthetic people, no ad spend, a simulated sales team.
         </li>
         <li>
-          No request has reached Meta or Google’s conversion APIs. Acceptance, deduplication, error
-          texts and processing reasons are unproven. (
+          No request has reached any of the four platforms’ conversion APIs. Acceptance,
+          deduplication, error texts and processing reasons are unproven. (
           <Source path="docs/evidence/phase-10/README.md">Delivery evidence</Source>)
         </li>
         <li>What Google does when consent is refused or unanswered is untested.</li>

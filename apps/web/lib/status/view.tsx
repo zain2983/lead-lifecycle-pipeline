@@ -1,3 +1,4 @@
+import { DestinationsNote } from "../destinations-note.tsx";
 import type { Status } from "./load.ts";
 
 const minute = (value: Date) => `${value.toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -55,6 +56,7 @@ export function StatusView({ status }: { status: Status | null }) {
         Counts only: no lead text, names, contact details or record IDs. All data is synthetic: test
         level, synthetic clicks, no ad spend, a simulated customer.
       </p>
+      <DestinationsNote />
       {status === null ? (
         <p role="alert">The database could not be read, so the state of the pipeline is unknown.</p>
       ) : (
