@@ -128,6 +128,14 @@ enum ApprovalDecision {
   @@map("approval_decision")
 }
 
+/// What an agent run (and so its approval) is about. SQL checks that the matching link is set, and only it.
+enum AgentSubject {
+  lead
+  ticket
+
+  @@map("agent_subject")
+}
+
 /// `dev` is iterated on; `test` is held out and only scored by the gate.
 enum EvalSplit {
   dev
@@ -403,12 +411,35 @@ model CrmEvent {
   @@map("crm_event")
 }
 
-/// One triage run on Sim. `proposalRunId` is the `X-Run-Id` we send (`triage_<sha256(crmEventKey|version)>`),
+/// A helpdesk ticket as an agent subject (ADR 0019): IDs and dates only, never the ticket's text. What
+/// quotes the ticket is on its runs and approvals, and a purge removes it.
+model TicketSubject {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The intake's idempotency key.
+  externalId  String    @unique @map("external_id")
+  /// The helpdesk's own ticket ID, as the workflow knows it.
+  ref         String    @unique
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  piiPurgedAt DateTime? @map("pii_purged_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  agentRuns AgentRun[]
+
+  @@index([receivedAt])
+  @@map("ticket_subject")
+}
+
+/// One triage run on Sim. `proposalRunId` is the `X-Run-Id` we send (`triage_<sha256(eventKey|version)>`),
 /// so a queue retry hits the unique index and Sim's 409 instead of starting a second run. A resume gets a
 /// new run ID that Sim assigns, so `resumeRunId` is filled in from Sim's answer.
 model AgentRun {
   id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  leadId              String             @map("lead_id") @db.Uuid
+  subjectType         AgentSubject       @default(lead) @map("subject_type")
+  /// Set for a `lead` run, and only then.
+  leadId              String?            @map("lead_id") @db.Uuid
+  /// Set for a `ticket` run, and only then.
+  ticketId            String?            @map("ticket_id") @db.Uuid
   /// The webhook event that triggered the run, when there was one.
   crmEventId          BigInt?            @map("crm_event_id")
   /// Sim workflow ID and the deployed version that ran (`run.version`).
@@ -436,11 +467,13 @@ model AgentRun {
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  lead     Lead      @relation(fields: [leadId], references: [id], onDelete: Restrict)
-  crmEvent CrmEvent? @relation(fields: [crmEventId], references: [id], onDelete: SetNull)
+  lead     Lead?          @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  ticket   TicketSubject? @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  crmEvent CrmEvent?      @relation(fields: [crmEventId], references: [id], onDelete: SetNull)
   approval Approval?
 
   @@index([leadId, createdAt])
+  @@index([ticketId, createdAt])
   @@index([workflowId, workflowVersion])
   @@index([status])
   @@index([crmEventId])

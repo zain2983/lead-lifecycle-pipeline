@@ -204,7 +204,7 @@ describe("POST /api/console/approvals/{id}", () => {
       include: { lead: true },
     });
     expect(run.status).toBe("paused");
-    expect(run.lead.triageDisposition).toBeNull();
+    expect(run.lead?.triageDisposition).toBeNull();
     expect(JSON.stringify(logged)).not.toContain(passcode);
   });
 

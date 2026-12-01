@@ -14,6 +14,9 @@ Sim Cloud. Design: [ADR 0019](../../adr/0019-ticket-triage.md).
 - **Both live decisions were posted by a script that an AI coding agent ran. No person clicked**, and no person
   reviewed either proposal.
 
+Later work: [packaging](../agent-packaging/README.md) put ticket approvals in the database and console, and built
+(but did not promote) a check in code for the repeat described under "Redaction missed one planted secret".
+
 ## Ticket source
 
 The `demo` HubSpot service key has no ticket scope: tickets, ticket properties and ticket pipelines answer `403`

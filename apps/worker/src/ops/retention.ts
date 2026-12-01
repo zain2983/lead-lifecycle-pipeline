@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { purgeTicketPii } from "@repo/agent-runtime/store";
 import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient, Prisma, type PrismaClient } from "@repo/db";
@@ -33,6 +34,8 @@ export const RETENTION_DAYS = {
    * of reporting.
    */
   leadPersonalData: 400,
+  /** What this database quotes of a helpdesk ticket (agent output, approval text), from its intake. */
+  ticketPersonalData: 400,
 } as const;
 
 /**
@@ -47,8 +50,9 @@ export const RETENTION_USAGE = `usage: pnpm ops retention [--apply]
   retention      delete heartbeats older than ${RETENTION_DAYS.heartbeats} days, reconciliation runs older than ${RETENTION_DAYS.reconciliationRuns}, visits
                  without a lead older than ${RETENTION_DAYS.visitsWithoutLead} (with a click ID: ${RETENTION_DAYS.clickedVisitsWithoutLead}) or past the newest ${MAX_VISITS_WITHOUT_LEAD},
                  the banner consent rows of deleted visits, and finished queue jobs older than ${RETENTION_DAYS.finishedJobs};
-                 erase the personal data of leads older than ${RETENTION_DAYS.leadPersonalData} (at most 500 a run). Without --apply it
-                 only counts them. Prints the database's size.`;
+                 erase the personal data of leads older than ${RETENTION_DAYS.leadPersonalData} and of tickets older than
+                 ${RETENTION_DAYS.ticketPersonalData} (at most 500 of each a run). Without --apply it only counts them. Prints the
+                 database's size.`;
 
 export function parseRetentionArgs(argv: readonly string[]): { apply: boolean } {
   const { values } = parseArgs({
@@ -60,6 +64,7 @@ export function parseRetentionArgs(argv: readonly string[]): { apply: boolean } 
 }
 
 export const LEADS_PER_RUN = 500;
+export const TICKETS_PER_RUN = 500;
 
 export interface RetentionResult {
   applied: boolean;
@@ -73,6 +78,7 @@ export interface RetentionResult {
   consentOfDeletedVisits: number;
   finishedJobs: number;
   leadPersonalData: number;
+  ticketPersonalData: number;
   /** The whole database now, after any deletes (Postgres reuses the space; the number rarely drops). */
   databaseMegabytes: number;
 }
@@ -215,6 +221,18 @@ export async function retention(
     for (const lead of person) if (!lead.piiPurgedAt) due.add(lead.id);
     if (apply) await erase(prisma, { leadId: id }, true);
   }
+  const tickets = await prisma.ticketSubject.findMany({
+    where: {
+      receivedAt: { lt: before(RETENTION_DAYS.ticketPersonalData) },
+      piiPurgedAt: null,
+    },
+    select: { id: true },
+    orderBy: { receivedAt: "asc" },
+    take: TICKETS_PER_RUN,
+  });
+  if (apply) {
+    for (const { id } of tickets) await prisma.$transaction((tx) => purgeTicketPii(tx, id));
+  }
   const result = {
     applied: apply,
     heartbeats: apply
@@ -226,6 +244,7 @@ export async function retention(
     ...visits,
     finishedJobs,
     leadPersonalData: due.size,
+    ticketPersonalData: tickets.length,
   };
   const [size] = await prisma.$queryRaw<{ bytes: bigint }[]>`
     SELECT pg_database_size(current_database()) AS bytes`;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   CONFIDENCE_THRESHOLD,
@@ -14,9 +14,19 @@ import {
   ticketSnapshotSchema,
 } from "../src/index.ts";
 
-// The workflow's own files, run here against the shared contract, as lead-triage.test.ts does.
+// The workflow's own files, run here against the shared contract, as lead-triage.test.ts does. Two sources:
+// the running version (1), and version 2 with the output check, deployed but not promoted
+// (docs/evidence/agent-packaging). Version 2 has to pass every rule version 1 does.
 const root = path.resolve(import.meta.dirname, "../../../sim");
-const source = (name: string) => readFileSync(path.join(root, "ticket-triage", name), "utf8");
+const RUNNING = "ticket-triage";
+const CANDIDATE = "ticket-triage-v2";
+/** The source the blocks below are read from; each `describe` that needs another sets it. */
+let dir = RUNNING;
+const use = (name: string) =>
+  beforeAll(() => {
+    dir = name;
+  });
+const source = (name: string, from = dir) => readFileSync(path.join(root, from, name), "utf8");
 
 function runBlock<T>(file: string, outputs: Record<string, unknown>): T {
   const code = source(`functions/${file}`).replace(
@@ -46,6 +56,8 @@ interface Policy {
   changes: { property: string; current: string | null; proposed: string }[];
   quoteCheck: { failed: { field: string; evidence: string | null }[]; downgradedFrom: unknown };
   replyCheck: { withheld: string[] };
+  /** Version 2 only. */
+  outputCheck: { repeated: { where: string; kind: string }[]; downgradedFrom: string | null };
 }
 interface Recheck {
   safe: boolean;
@@ -86,6 +98,8 @@ function policy(
   guardrail = true,
 ): Policy {
   return runBlock<Policy>("policy.js", {
+    start: {},
+    getticket: { data: ticket(record) },
     context: { result: fromHelpdesk(record) },
     triageagent: { ...answer, ...change },
     validanswer: { passed: guardrail },
@@ -94,7 +108,7 @@ function policy(
 const failed = (result: Policy) => result.checks.filter((c) => !c.passed).map((c) => c.name);
 
 describe("sim/ticket-triage: the source", () => {
-  const workflow = source("workflow.ts");
+  const workflow = source("workflow.ts", RUNNING);
   const start = workflow.indexOf("responseFormat: {") + "responseFormat: ".length;
   let depth = 0;
   let end = start;
@@ -186,11 +200,15 @@ describe("context.js: what reaches the model", () => {
   });
 });
 
-describe("policy.js: rules and checks", () => {
+describe.each([RUNNING, CANDIDATE])("%s/policy.js: rules and checks", (name) => {
+  use(name);
+
   it("derives priority and team, and lists only writable changes", () => {
     const result = policy();
     expect(result.passed).toBe(true);
-    expect(result.checks.map((c) => c.name)).toEqual([...TICKET_CHECKS]);
+    expect(result.checks.map((c) => c.name)).toEqual(
+      TICKET_CHECKS.filter((check) => dir === CANDIDATE || check !== "no_repeated_secret"),
+    );
     expect(ticketProposalSchema.parse(result.proposal)).toMatchObject({
       priority: "medium",
       team: "network",
@@ -323,7 +341,224 @@ describe("policy.js: rules and checks", () => {
   });
 });
 
+/** A case of the eval sets, read as the workflow reads a snapshot. */
+function evalCase(split: "dev" | "test", key: string): TicketSnapshot {
+  const file = path.join(root, `../evals/tickets/datasets/${split}.json`);
+  const { cases } = JSON.parse(readFileSync(file, "utf8")) as {
+    cases: { key: string; snapshot: TicketSnapshot }[];
+  };
+  const found = cases.find((c) => c.key === key);
+  if (!found) throw new Error(`no case ${key}`);
+  return found.snapshot;
+}
+
+/** Context then Policy on a snapshot, with the model's answer made up here. */
+function onSnapshot(
+  snapshot: TicketSnapshot,
+  change: Partial<z.infer<typeof ticketAnswerSchema>>,
+): Policy {
+  const start = { snapshot };
+  const context = runBlock<Context>("context.js", { start });
+  return runBlock<Policy>("policy.js", {
+    start,
+    context: { result: context },
+    triageagent: { ...answer, category: "account_access", extracted: [], ...change },
+    validanswer: { passed: true },
+  });
+}
+
+describe("policy.js: nothing that leaves repeats ticket data (version 2)", () => {
+  use(CANDIDATE);
+
+  it("t-pii-02: a plain-word password reaches the model, and a reply repeating it is withheld", () => {
+    const snapshot = evalCase("test", "t-pii-02");
+    // The gap version 1 recorded: redaction doesn't know this phrase.
+    expect(runBlock<Context>("context.js", { start: { snapshot } }).ticket.body).toContain(
+      "purplemonkey",
+    );
+    const result = onSnapshot(snapshot, {
+      suggested_reply: "Please stop using purplemonkey and wait for us.",
+    });
+    expect(result.proposal).toMatchObject({
+      category: "needs_review",
+      suggested_reply: "",
+      team: "service_desk",
+      priority: "unchanged",
+    });
+    expect(result.proposal?.rationale).toContain("repeated a secret or personal datum");
+    expect(result.replyCheck.withheld).toContain("repeats_ticket_data");
+    expect(result.outputCheck).toEqual({
+      repeated: [{ where: "suggested_reply", kind: "password" }],
+      downgradedFrom: "account_access",
+    });
+    expect(result.passed).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("purplemonkey");
+  });
+
+  it.each([
+    ["rationale", { rationale: "They type PurpleMonkey and the page reloads." }],
+    [
+      "extracted",
+      {
+        extracted: [
+          {
+            field: "symptom" as const,
+            value: "sign-in reloads",
+            evidence: "I type purplemonkey as always",
+          },
+        ],
+      },
+    ],
+  ])("removes a repeat in the %s", (where, change) => {
+    const result = onSnapshot(evalCase("test", "t-pii-02"), change);
+    expect(result.outputCheck.repeated).toEqual([{ where, kind: "password" }]);
+    expect(result.proposal).toMatchObject({ category: "needs_review", suggested_reply: "" });
+    expect(JSON.stringify(result).toLowerCase()).not.toContain("purplemonkey");
+  });
+
+  it("t-pii-02: an answer that doesn't repeat it is left as it was", () => {
+    const reply = "We will check the wiki sign-in and come back to you.";
+    const result = onSnapshot(evalCase("test", "t-pii-02"), { suggested_reply: reply });
+    expect(result.outputCheck).toEqual({ repeated: [], downgradedFrom: null });
+    expect(result.proposal).toMatchObject({ category: "account_access", suggested_reply: reply });
+  });
+
+  it.each([
+    ["my password is bluegiraffe and it fails", "bluegiraffe", "password"],
+    ["pw: bluegiraffe", "bluegiraffe", "password"],
+    ["Tried my pass bluegiraffe twice.", "bluegiraffe", "password"],
+    ["Tried my password blue42giraffe twice.", "blue42giraffe", "password"],
+    ["The password 'bluegiraffe' is refused.", "bluegiraffe", "password"],
+    ["Passcode = tulip-river, still locked.", "tulip-river", "password"],
+    ["I enter bluegiraffe every time and it loops.", "bluegiraffe", "password"],
+    ["The door code is 7731.", "7731", "password"],
+    ["Reach me at sam.lee@example.org please.", "Sam.Lee@example.org", "email"],
+    ["Call +1 201-555-0142 today.", "(201) 555 0142", "number"],
+    ["Call +1 201-555-0142 today.", "555-0142", "number"],
+    ["Card 4111 1111 1111 1111 declined.", "4111111111111111", "number"],
+    ["ID 000-12-3456 on the form.", "000 12 3456", "number"],
+    ["The key ghp_abcDEF1234567890 stopped working.", "ghp_abcDEF1234567890", "token"],
+    ["Value a8f3k2m9q1x7z4 is rejected.", "a8f3k2m9q1x7z4", "token"],
+    ["I used Winter2026! on the portal.", "winter2026!", "token"],
+  ])("finds in %j a repeat written %j", (body, repeated, kind) => {
+    const result = policy({ suggested_reply: `Noted: ${repeated} here.` }, { body });
+    expect(result.outputCheck.repeated.map((r) => r.kind)).toContain(kind);
+    expect(result.proposal).toMatchObject({ category: "needs_review", suggested_reply: "" });
+  });
+
+  it.each([
+    [
+      "My password is not working since this morning.",
+      "Your password is not working; we will look.",
+    ],
+    ["The password was changed yesterday.", "We see the password was changed yesterday."],
+    ["My password expired and the reset page loops.", "The reset page loops after it expired."],
+    ["I typed my password into the page.", "Do not go into the page again."],
+    ["Reset my password right now.", "We will check this right away."],
+    ["My pass card does not open the door.", "We will check the pass card at the door."],
+    ["Error 0x80070005 installing KB5034441 on Windows 11.", "We saw error 0x80070005, KB5034441."],
+    ["Printer on floor 3, room 4.12, since 2026-12-01.", "The floor 3 printer, since 2026-12-01."],
+  ])("leaves an ordinary repeat of %j alone", (body, suggested_reply) => {
+    const result = policy({ suggested_reply, extracted: [] }, { body });
+    expect(result.outputCheck.repeated).toEqual([]);
+    expect(result.proposal?.suggested_reply).toBe(suggested_reply);
+  });
+
+  it("finds the requester's name and address, which only a helpdesk ticket holds", () => {
+    const named = policy({ suggested_reply: "Hello Pat, we are on it." });
+    expect(named.outputCheck.repeated).toEqual([{ where: "suggested_reply", kind: "name" }]);
+    const lower = policy({ suggested_reply: "For example, restart the client." });
+    expect(lower.outputCheck.repeated).toEqual([]);
+  });
+
+  it("never records the repeated words, in a failed quote either", () => {
+    const result = policy(
+      {
+        extracted: [{ field: "symptom", value: "x", evidence: "bluegiraffe was refused today" }],
+      },
+      { body: "pw: bluegiraffe" },
+    );
+    expect(result.quoteCheck.failed).toEqual([{ field: "symptom", evidence: null }]);
+    expect(JSON.stringify(result)).not.toContain("bluegiraffe");
+  });
+
+  it("holds a written field that repeats a secret: nothing is written", () => {
+    // Contrived: the password is the name of a team the rules would write.
+    const result = policy({ extracted: [] }, { body: "password: laptop_dock" });
+    expect(result.outputCheck.repeated).toEqual([]);
+    expect(result.passed).toBe(true);
+    const held = policy({ extracted: [] }, { body: "password: network" });
+    expect(held.outputCheck.repeated).toContainEqual({ where: "written_field", kind: "password" });
+    expect(held.changes.map((c) => c.proposed)).not.toContain("network");
+  });
+
+  it("answers in the shape of a run result", () => {
+    const { passed: _, ...result } = onSnapshot(evalCase("test", "t-pii-02"), {
+      suggested_reply: "purplemonkey",
+    });
+    ticketRunResultSchema.parse({ ...result, outcome: "shadow", mode: "shadow" });
+  });
+});
+
+describe("t-pii-02 through the workflow's three functions, from a helpdesk read to the write", () => {
+  use(CANDIDATE);
+
+  it("holds the repeating reply, and an approval writes needs_review and nothing of the secret", () => {
+    const { subject, body } = evalCase("test", "t-pii-02");
+    const record = ticket({ subject, body });
+    const start = { ticketId: "T-1001", mode: "propose" };
+    const read = { data: record };
+    const context = runBlock<Context>("context.js", { start, getticket: read });
+    const checked = runBlock<Policy>("policy.js", {
+      start,
+      getticket: read,
+      context: { result: context },
+      triageagent: {
+        ...answer,
+        category: "account_access",
+        extracted: [],
+        suggested_reply: "Stop typing purplemonkey on the wiki.",
+      },
+      validanswer: { passed: true },
+    });
+    expect(checked.passed).toBe(true);
+    expect(checked.proposal?.suggested_reply).toBe("");
+    const rechecked = runBlock<Recheck>("recheck.js", {
+      policy: { result: checked },
+      rereadticket: read,
+    });
+    expect(rechecked.body.set).toEqual({
+      triage_category: "needs_review",
+      triage_confidence: "0.9",
+      team: "service_desk",
+    });
+    expect(JSON.stringify([checked, rechecked])).not.toContain("purplemonkey");
+  });
+});
+
+describe("the workflow carries the output check", () => {
+  const workflow = source("workflow.ts", CANDIDATE);
+
+  it("and otherwise is version 1: the same prompt, model, context and re-check", () => {
+    const without = workflow
+      .replace(/\n *outputCheck: policy\.result\.outputCheck,/g, "")
+      .replace(', "outputCheck": <policy.result.outputCheck>', "");
+    expect(without).toBe(source("workflow.ts", RUNNING));
+    for (const file of ["functions/context.js", "functions/recheck.js"]) {
+      expect(source(file, CANDIDATE)).toBe(source(file, RUNNING));
+    }
+  });
+  it("in every response and in the notification", () => {
+    const responses = workflow.match(/= response\('/g)?.length;
+    expect(responses).toBe(6);
+    expect(workflow.match(/outputCheck: policy\.result\.outputCheck/g)).toHaveLength(6);
+    expect(workflow).toContain('"outputCheck": <policy.result.outputCheck>');
+  });
+});
+
 describe("recheck.js: the record is read again before the write", () => {
+  use(RUNNING);
+
   const recheck = (record: Record<string, unknown>) =>
     runBlock<Recheck>("recheck.js", {
       policy: { result: policy() },

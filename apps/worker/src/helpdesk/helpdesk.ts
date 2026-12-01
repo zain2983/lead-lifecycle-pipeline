@@ -1,33 +1,43 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import {
   parseResumeEndpoint,
-  type RunStatus,
-  SimApiError,
   type SimClient,
   SimOutcomeUnknownError,
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
   TICKET_TEAMS,
-  type TicketNotification,
+  ticketApprovalDiffSchema,
   ticketNotificationSchema,
-  triageRunId,
 } from "@repo/agent-runtime";
+import {
+  decideApproval,
+  ensureTicketRun,
+  recordPendingApproval,
+  type TransactionLimits,
+} from "@repo/agent-runtime/store";
 import { errorText } from "@repo/core";
+import type { Prisma, PrismaClient } from "@repo/db";
 import { z } from "zod";
+import { syncAgentRuns } from "../approvals.ts";
+import { executeProposalRun } from "../propose.ts";
 
 /**
  * A fake helpdesk for `sim/ticket-triage` (docs/adr/0019-ticket-triage.md): ticket intake, the reads and the one
  * conditional write the workflow makes, and the approval of a paused run. It stands in for a real ticket system,
- * because the test account's key has no ticket scope. Everything is held in memory and gone on restart: it is a
- * test double with the same safety rules, not a service.
+ * because the test account's key has no ticket scope. The tickets themselves are held in memory and gone on
+ * restart: it is a test double with the same safety rules, not a service. Runs and approvals are rows in this
+ * project's database, the same as a lead's, so the console shows them and the worker's sync follows them.
  *
- * - Intake is idempotent on `externalId`, and the run ID comes from it, so a retry can't start a second run.
+ * - Intake is idempotent on `externalId`, and the ticket and run IDs come from it, so a retry can't start a
+ *   second run, before or after a restart.
  * - The write takes only the four triage properties, on an open ticket, at the version the caller read.
  * - The first decision on an approval wins, and a pause point is resumed once.
  */
 
 export interface HelpdeskDeps {
+  prisma: PrismaClient;
   sim: Pick<SimClient, "execute" | "getRun" | "resume">;
+  transaction?: TransactionLimits;
   workflowId: string;
   version: number;
   /** Bearer token for intake, reads and writes. */
@@ -56,19 +66,6 @@ export interface Ticket {
   triage_category: string | null;
   triage_confidence: string | null;
   history: { property: string; from: string | null; to: string; at: string; version: number }[];
-}
-
-export interface TicketApproval {
-  id: string;
-  runId: string;
-  ticketId: string;
-  contextId: string;
-  proposal: TicketNotification["proposal"];
-  changes: TicketNotification["changes"];
-  decision: { approved: boolean; approver: string; comment: string; at: string } | null;
-  /** The run Sim started for the resume. Null until it answered. */
-  resumeRunId: string | null;
-  resumed: boolean;
 }
 
 export type RunState = "started" | "already_started" | "unknown" | "failed";
@@ -124,39 +121,41 @@ export function createHelpdesk(deps: HelpdeskDeps) {
   const log = deps.log ?? (() => {});
   const now = deps.now ?? (() => new Date());
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
+  const { prisma, transaction } = deps;
   const tickets = new Map<string, Ticket>();
-  const approvals = new Map<string, TicketApproval>();
   const delivering = new Set<string>();
-  let next = 1001;
-
-  const runIdOf = (ticket: Ticket) => triageRunId(`ticket:${ticket.externalId}`, deps.version);
-
-  /** Starts the ticket's one `propose` run. Safe to repeat: Sim refuses a claimed run ID. */
-  async function startRun(ticket: Ticket): Promise<RunState> {
-    try {
-      await deps.sim.execute(deps.workflowId, {
-        runId: runIdOf(ticket),
-        version: deps.version,
-        input: { ticketId: ticket.id, mode: "propose" },
-      });
-      return "started";
-    } catch (error) {
-      if (error instanceof SimApiError && error.isRunIdConflict) return "already_started";
-      log({ msg: "run start problem", ticketId: ticket.id, error: errorText(error) });
-      // No answer is not a failure: the same intake sent again reuses the run ID.
-      return error instanceof SimOutcomeUnknownError ? "unknown" : "failed";
-    }
-  }
+  /** This helpdesk's runs: tickets of its one workflow. */
+  const mine = { subjectType: "ticket", workflowId: deps.workflowId } as const;
 
   async function intake(body: unknown): Promise<Response> {
     const parsed = intakeSchema.safeParse(body);
     if (!parsed.success) return reply(400, { error: z.prettifyError(parsed.error) });
     const input = parsed.data;
-    let ticket = [...tickets.values()].find((t) => t.externalId === input.externalId);
+    const inputHash = digest(JSON.stringify(input)).toString("hex");
+    // From the intake key, so a ticket sent again after a restart keeps its ID, and no other ticket gets it.
+    const id = `T-${digest(input.externalId).toString("hex").slice(0, 12)}`;
+    const ensured = await ensureTicketRun(
+      prisma,
+      {
+        externalId: input.externalId,
+        ref: id,
+        workflowId: deps.workflowId,
+        version: deps.version,
+        inputHash,
+      },
+      transaction,
+    );
+    if (!ensured) return reply(410, { error: "this ticket's data was erased" });
+    const { run } = ensured;
+    let ticket = tickets.get(id);
     const created = !ticket;
     if (!ticket) {
+      // After a restart the run may be waiting for approval: only the ticket it was started for may take its place.
+      if (run.inputHash !== inputHash) {
+        return reply(409, { error: "this externalId was used for a different ticket" });
+      }
       ticket = {
-        id: `T-${next++}`,
+        id,
         externalId: input.externalId,
         version: 1,
         status: "open",
@@ -171,13 +170,23 @@ export function createHelpdesk(deps: HelpdeskDeps) {
         triage_confidence: null,
         history: [],
       };
-      tickets.set(ticket.id, ticket);
+      tickets.set(id, ticket);
     }
-    const state = await startRun(ticket);
-    log({ msg: "ticket intake", ticketId: ticket.id, created, run: state });
+    let state: RunState;
+    try {
+      state = await executeProposalRun({ prisma, sim: deps.sim }, run, {
+        ticketId: id,
+        mode: "propose",
+      });
+    } catch (error) {
+      log({ msg: "run start problem", ticketId: id, error: errorText(error) });
+      // No answer is not a failure: the same intake sent again reuses the run ID.
+      state = error instanceof SimOutcomeUnknownError ? "unknown" : "failed";
+    }
+    log({ msg: "ticket intake", ticketId: id, created, run: state });
     return reply(created ? 201 : 200, {
-      ticketId: ticket.id,
-      run: { runId: runIdOf(ticket), version: deps.version, state },
+      ticketId: id,
+      run: { runId: run.proposalRunId, version: run.workflowVersion, state },
     });
   }
 
@@ -205,93 +214,104 @@ export function createHelpdesk(deps: HelpdeskDeps) {
     return reply(200, ticket);
   }
 
-  function notified(body: unknown): Response {
+  async function notified(body: unknown): Promise<Response> {
     const parsed = ticketNotificationSchema.safeParse(body);
     if (!parsed.success) return reply(400, { error: z.prettifyError(parsed.error) });
-    const resume = parseResumeEndpoint(parsed.data.resumeEndpoint);
-    const ticket = tickets.get(parsed.data.ticketId);
+    const { resumeEndpoint, ticketId, proposal, checks, changes, outputCheck } = parsed.data;
+    const resume = parseResumeEndpoint(resumeEndpoint);
     if (!resume || resume.workflowId !== deps.workflowId) {
       return reply(422, { error: "another workflow" });
     }
     // Only the run this ticket's intake started may ask for its approval.
-    if (!ticket || resume.runId !== runIdOf(ticket)) {
+    const recorded = await recordPendingApproval(
+      prisma,
+      {
+        workflowId: resume.workflowId,
+        proposalRunId: resume.runId,
+        contextId: resume.contextId,
+        diff: { ticketId, proposal, checks, changes, ...(outputCheck ? { outputCheck } : {}) },
+      },
+      transaction,
+    );
+    if (recorded.outcome === "unknown_run" || recorded.outcome === "mismatch") {
       return reply(422, { error: "not this ticket's run" });
     }
-    const existing = [...approvals.values()].find((a) => a.runId === resume.runId);
-    if (existing) return reply(200, { approvalId: existing.id, outcome: "exists" });
-    const approval: TicketApproval = {
-      id: randomUUID(),
-      runId: resume.runId,
-      ticketId: ticket.id,
-      contextId: resume.contextId,
-      proposal: parsed.data.proposal,
-      changes: parsed.data.changes,
-      decision: null,
-      resumeRunId: null,
-      resumed: false,
-    };
-    approvals.set(approval.id, approval);
-    log({ msg: "approval pending", approvalId: approval.id, ticketId: ticket.id });
-    return reply(201, { approvalId: approval.id, outcome: "created" });
+    log({ msg: "approval notification", ticketId, ...recorded });
+    return reply(recorded.outcome === "created" ? 201 : 200, recorded);
   }
 
-  const waiting = (status: RunStatus, contextId: string) =>
-    status.status === "paused" &&
-    status.paused?.points.some((p) => p.contextId === contextId && p.status === "paused") === true;
+  const readApprovals = (where: Prisma.ApprovalWhereInput) =>
+    prisma.approval.findMany({
+      where: { ...where, agentRun: mine },
+      include: { agentRun: { include: { ticket: { select: { ref: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
 
-  /** Resumes the pause point once, after reading that the run is waiting there. */
-  async function deliver(approval: TicketApproval): Promise<void> {
-    const { decision } = approval;
-    if (!decision || approval.resumed || delivering.has(approval.id)) return;
-    delivering.add(approval.id);
+  /** An approval as `GET /approvals` shows it. The proposal is null once the ticket is purged. */
+  function shown({ agentRun, ...row }: Awaited<ReturnType<typeof readApprovals>>[number]) {
+    const diff = ticketApprovalDiffSchema.safeParse(row.diff);
+    return {
+      id: row.id,
+      runId: agentRun.proposalRunId,
+      ticketId: agentRun.ticket?.ref ?? null,
+      contextId: row.simContextId,
+      proposal: diff.success ? diff.data.proposal : null,
+      changes: diff.success ? diff.data.changes : [],
+      decision: row.decision && {
+        approved: row.decision === "approved",
+        approver: row.approver,
+        comment: row.comment ?? "",
+        at: row.decidedAt?.toISOString(),
+      },
+      resumeRunId: agentRun.resumeRunId,
+      resumed: row.resumedAt !== null,
+    };
+  }
+
+  /**
+   * Resume the decided pause point now, with the worker's own steps, which read the run first and resume once.
+   * One that Sim isn't ready for is picked up by the sync loop or by the same decision sent again.
+   */
+  async function deliver(approvalId: string, agentRunId: string): Promise<void> {
+    if (delivering.has(approvalId)) return;
+    delivering.add(approvalId);
     try {
       for (let i = 0; i < RESUME_TRIES; i++) {
-        const status = await deps.sim.getRun(deps.workflowId, approval.runId);
-        if (["completed", "failed", "cancelled"].includes(status.status)) {
-          approval.resumed = true;
-          return;
-        }
-        if (waiting(status, approval.contextId)) {
-          try {
-            const answer = await deps.sim.resume(deps.workflowId, approval.runId, {
-              contextId: approval.contextId,
-              input: { approved: decision.approved, comment: decision.comment },
-            });
-            approval.resumeRunId = answer.runId;
-            approval.resumed = true;
-            return;
-          } catch (error) {
-            // A 409 means this pause can't be resumed now. Only a run that moved on was decided.
-            if (!(error instanceof SimApiError && error.status === 409)) throw error;
-          }
-        }
+        await syncAgentRuns({ prisma, sim: deps.sim, transaction, log, only: { id: agentRunId } });
+        const now = await prisma.approval.findUnique({ where: { id: approvalId } });
+        if (now?.resumedAt) return;
         await sleep(1000);
       }
     } catch (error) {
-      log({ msg: "resume problem", approvalId: approval.id, error: errorText(error) });
+      log({ msg: "resume problem", approvalId, error: errorText(error) });
     } finally {
-      delivering.delete(approval.id);
+      delivering.delete(approvalId);
     }
   }
 
-  async function decide(approval: TicketApproval, body: unknown): Promise<Response> {
+  async function decide(approvalId: string, body: unknown): Promise<Response> {
     const parsed = decisionSchema.safeParse(body);
     if (!parsed.success) return reply(400, { result: "invalid" });
     const { decision, passcode, approver, comment } = parsed.data;
     if (!matches(passcode, deps.passcode)) return reply(401, { result: "wrong_passcode" });
+    const isId = z.uuid().safeParse(approvalId).success;
+    const [found] = isId ? await readApprovals({ id: approvalId }) : [];
+    if (!found) return reply(404, { error: "not found" });
     const approved = decision === "approve";
-    // Checked and set with no await in between: two requests can't both decide.
-    const first = approval.decision === null;
-    if (first) {
-      approval.decision = { approved, approver, comment: comment ?? "", at: now().toISOString() };
-    }
+    const first =
+      (await decideApproval(prisma, approvalId, { approved, approver, comment })) === "decided";
+    const [after] = await readApprovals({ id: approvalId });
     // The same decision sent again delivers one that Sim hasn't confirmed yet.
-    if (first || approval.decision?.approved === approved) await deliver(approval);
-    log({ msg: "approval decision", approvalId: approval.id, first, decision });
+    if (after?.decision === (approved ? "approved" : "rejected")) {
+      await deliver(approvalId, found.agentRunId);
+    }
+    const [last] = await readApprovals({ id: approvalId });
+    log({ msg: "approval decision", approvalId, first, decision });
     return reply(first ? 200 : 409, {
       result: first ? "decided" : "already_decided",
-      resumed: approval.resumed,
-      resumeRunId: approval.resumeRunId,
+      resumed: Boolean(last?.resumedAt),
+      resumeRunId: last?.agentRun.resumeRunId ?? null,
     });
   }
 
@@ -318,16 +338,15 @@ export function createHelpdesk(deps: HelpdeskDeps) {
           }
           return notified(body);
         }
-        const approval = approvals.get(id);
-        if (!approval || action !== "decision") return reply(404, { error: "not found" });
-        return decide(approval, body);
+        if (action !== "decision") return reply(404, { error: "not found" });
+        return decide(id, body);
       }
 
       if (!matches(request.headers.get("authorization"), `Bearer ${deps.token}`)) {
         return reply(401, { error: "unauthorized" });
       }
       if (resource === "approvals" && request.method === "GET" && !id) {
-        return reply(200, { approvals: [...approvals.values()] });
+        return reply(200, { approvals: (await readApprovals({})).map(shown) });
       }
       if (resource !== "tickets" || action) return reply(404, { error: "not found" });
       if (!id) {

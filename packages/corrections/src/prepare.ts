@@ -113,10 +113,13 @@ async function candidatesFrom(tx: Tx, portalId: bigint | undefined): Promise<Can
     orderBy: { decidedAt: "asc" },
   });
   for (const approval of approvals) {
+    const { leadId } = approval.agentRun;
+    // Never null here: only a lead's run has a disposition (the `agent_run_one_subject` CHECK).
+    if (!leadId) continue;
     const diff = approvalDiffSchema.safeParse(approval.diff);
     const evidence = diff.success ? diff.data.proposal.extracted.length : 0;
-    found.set(approval.agentRun.leadId, {
-      leadId: approval.agentRun.leadId,
+    found.set(leadId, {
+      leadId,
       disposition: approval.agentRun.proposedDisposition as string,
       hasEvidence: evidence > 0,
       confirmation: {

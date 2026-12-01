@@ -41,6 +41,7 @@ Whoever can run these already holds the database URL, so the operating-system ac
 | `pnpm scenario sales`                                                        | HubSpot deals in the demo account                                          |
 | `pnpm hs:setup \| hs:seed \| hs:ping \| hs:replay`                           | HubSpot test accounts; `hs:replay` posts a signed fixture to the webhook   |
 | `pnpm eval …`                                                                | eval tables, recordings                                                    |
+| `pnpm --filter @repo/worker helpdesk` (listens on `127.0.0.1`)               | `ticket_subject`, ticket agent runs and approvals; Sim                     |
 | `pnpm --filter @repo/crm-gohighlevel run install-app`                        | `gohighlevel_oauth_token`                                                  |
 | `pnpm db:deploy`, `db:migrate`, `@repo/queue migrate` and `reset-local`      | schema; `reset-local` empties local queues                                 |
 
@@ -52,6 +53,11 @@ Whoever can run these already holds the database URL, so the operating-system ac
 | `evals-replay.yml` | pull request, push to `main`   | none                                                                   | nothing                                                                 |
 | `migrate.yml`      | push to `main` (paths), manual | `production`: `DIRECT_URL`                                             | production schema                                                       |
 | `sweeper.yml`      | schedule, manual               | `production`: database, HubSpot, HighLevel app, ad platform, heartbeat | production queues and ledger. Its logs are as visible as the repository |
+
+The local fake helpdesk (`127.0.0.1` only; Sim reaches it from Docker) takes the Human block's notification
+with the shared approval secret, decisions with the admin passcode, and intake, reads and the one conditional
+write with its bearer token. Its approvals are `approval` rows, which the console above also lists and decides;
+for a ticket the console shows no free text (ADR 0019).
 
 ## Signatures
 

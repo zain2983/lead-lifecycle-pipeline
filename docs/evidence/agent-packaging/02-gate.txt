@@ -1,0 +1,8 @@
+$ pnpm --filter @repo/evals run eval --suite tickets gate 2
+$ tsx src/cli.ts --suite tickets gate 2
+gate: v2 against v1: BLOCKED
+  FAIL  recorded: no test recording
+<repo>/evals:
+[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @repo/evals@0.0.0 eval: `tsx src/cli.ts --suite tickets gate 2`
+Exit status 1
+[ELIFECYCLE] Command failed with exit code 1.

@@ -25,6 +25,7 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 | What did it do about that?                | Three held-out runs a side: version 6 passed 30/30 on the majority, version 2 29/30; the check removed nothing        | [version 6](docs/evidence/v6/README.md)                                                                                                                                            |
 | Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1, 2 and 6, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md), [v6](docs/evidence/sim-v6-live/README.md) |
 | Does the agent pattern carry over?        | IT ticket triage on the same harness and gate: 29/30 dev, 45/45 held-out runs of 15 cases; a fake helpdesk            | [ticket triage](docs/evidence/ticket-triage/README.md)                                                                                                                             |
+| Is the second agent finished?             | **Not fully.** Approvals serve both (tests only); version 2's output check is unpromoted: quota stopped its gate run  | [packaging](docs/evidence/agent-packaging/README.md)                                                                                                                               |
 | Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                    | [QA verdict](docs/qa/launch-readiness.md)                                                                                                                                          |
 
 Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
@@ -141,7 +142,7 @@ apps/web        Next.js: overview, demo sites, public status, API routes, operat
 apps/worker     local worker and operations CLIs
 packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforce, crm-gohighlevel, agent-runtime
                 (Sim v2 API client), synthetic, capture, identity, destinations/*, corrections, reconciliation
-sim/            the lead and ticket triage workflows as code (Sim CLI source directories)
+sim/            the lead and ticket triage workflows as code (Sim CLI source directories), and ticket version 2
 evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
 integrations/   HubSpot app configuration; a Tag Manager container (untested in Tag Manager)
@@ -155,7 +156,8 @@ leads and triage runs, and the conversion side: attribution sessions, consent, i
 deliveries, corrections and reconciliation. pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few
 rules live in the migrations as CHECK constraints and triggers: reserved-domain emails only; a timed-out run or send
 is `unknown`; a decision always has an approver and a time; an agent-approved event is never primary; consent records
-and delivery attempts are append-only; and purging a lead deletes its hashed identifiers.
+and delivery attempts are append-only; purging a lead deletes its hashed identifiers; and an agent run belongs to
+a lead or to a helpdesk ticket, never both.
 
 The diagram is generated from the schema (`pnpm --filter @repo/db erd`), and a test fails if it is stale.
 
@@ -258,9 +260,20 @@ erDiagram
     DateTime receivedAt
     String leadId FK "nullable"
   }
+  TicketSubject {
+    String id PK
+    String externalId UK
+    String ref UK
+    DateTime receivedAt
+    DateTime piiPurgedAt "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
   AgentRun {
     String id PK
-    String leadId FK
+    AgentSubject subjectType
+    String leadId FK "nullable"
+    String ticketId FK "nullable"
     BigInt crmEventId FK "nullable"
     String workflowId
     Int workflowVersion
@@ -578,7 +591,8 @@ erDiagram
   Site |o--o{ Lead : "siteId"
   Lead ||--o{ TypeformResponse : "leadId"
   Lead |o--o{ CrmEvent : "leadId"
-  Lead ||--o{ AgentRun : "leadId"
+  Lead |o--o{ AgentRun : "leadId"
+  TicketSubject |o--o{ AgentRun : "ticketId"
   CrmEvent |o--o{ AgentRun : "crmEventId"
   AgentRun ||--o| Approval : "agentRunId"
   Approval |o--o| EvalCase : "promotedFromApprovalId"
@@ -610,6 +624,7 @@ Enums:
 - `LeadSource`: `web_form` · `hubspot_direct`
 - `AgentRunMode`: `shadow` · `propose`
 - `ApprovalDecision`: `approved` · `rejected`
+- `AgentSubject`: `lead` · `ticket`
 - `EvalSplit`: `dev` · `test`
 - `AdDestination`: `google` · `meta` · `microsoft` · `tiktok`
 - `ConsentState`: `granted` · `denied` · `unspecified`
