@@ -10,6 +10,7 @@ import {
   resolveClickIds,
   type SiteVertical,
 } from "@repo/core";
+import { mapGoHighLevelChange } from "@repo/crm-gohighlevel";
 import { mapCrmChange } from "@repo/crm-hubspot";
 import { mapSalesforceChange } from "@repo/crm-salesforce";
 import type { PrismaClient } from "@repo/db";
@@ -19,6 +20,7 @@ import { dateInZone } from "./dates.ts";
 import {
   type EventFact,
   type Facts,
+  type GoHighLevelChangeFact,
   type LeadFactRow,
   loadFacts,
   type SalesforceChangeFact,
@@ -67,7 +69,7 @@ export interface TracedRecord {
   stratum: Stratum;
   /** A conversion event, or a CRM change that made none. */
   kind: "conversion" | "change_without_conversion";
-  /** The event's ID; of a change, its row ID, written `sf:<id>` for a Salesforce one. */
+  /** The event's ID; of a change, its row ID, written `sf:<id>` or `ghl:<id>` for another CRM's. */
   recordId: string;
   leadId: string | null;
   action: string;
@@ -92,6 +94,7 @@ export interface TraceOptions {
   pgBossSchema?: string;
   showedStageIds?: ReadonlyMap<string, string>;
   salesforce?: ClassifyOptions["salesforce"];
+  gohighlevel?: ClassifyOptions["gohighlevel"];
   /** `portalId` → the sales simulator's `sourceId`s. */
   simulatorSourceIds?: ReadonlyMap<string, readonly string[]>;
   sample: number;
@@ -192,10 +195,11 @@ function candidates(facts: Facts, options: TraceOptions & ClassifyOptions): Cand
       });
     }
   }
-  // HubSpot's changes and Salesforce's, under the record IDs the reconciliation gives them.
+  // Every CRM's changes, under the record IDs the reconciliation gives them.
   const changeById = new Map<string, { leadId: string | null; occurredAt: Date }>([
     ...facts.changes.map((c) => [c.id.toString(), c] as const),
     ...facts.salesforce.map((c) => [`sf:${c.id}`, c] as const),
+    ...facts.gohighlevel.map((c) => [`ghl:${c.id}`, c] as const),
   ]);
   for (const p of [...result.placements, ...result.unexplained]) {
     if (p.hop !== "stage_events" || !inRange(p.clickDate)) continue;
@@ -259,6 +263,43 @@ function salesforceStageCheck(
     : fail(`today's rules don't make ${event.action} from ${from}`);
 }
 
+/** The GoHighLevel event behind a conversion, or the one being traced: as for Salesforce. */
+function gohighlevelChangeOf(
+  facts: Facts,
+  candidate: Candidate,
+  event: EventFact | undefined,
+): GoHighLevelChangeFact | undefined {
+  if (!event) return facts.gohighlevel.find((c) => `ghl:${c.id}` === candidate.recordId);
+  if (event.crmEventId !== null) return undefined;
+  const pointing = facts.gohighlevel.filter((c) => c.conversionEventId === event.id);
+  return pointing.find((c) => c.occurredAt.getTime() === event.eventTime.getTime()) ?? pointing[0];
+}
+
+function gohighlevelStageCheck(
+  change: GoHighLevelChangeFact,
+  event: EventFact | undefined,
+  lead: LeadFactRow | undefined,
+  options: TraceOptions,
+  reconciliation: string,
+): Check {
+  if (!event) return fail(reconciliation);
+  if (!options.gohighlevel) return skip("no GoHighLevel settings were given");
+  const mapped = mapGoHighLevelChange(change, {
+    vertical: (lead?.site?.vertical ?? "b2b_saas") as SiteVertical,
+    config: options.gohighlevel,
+    // A change that made a conversion wasn't one of our own writes.
+    ownWrite: false,
+  });
+  const won = change.status === "won" && change.eventType !== "OpportunityStageUpdate";
+  const [field, value] = won ? ["status", change.status] : ["stage", change.pipelineStageId];
+  const from = `GoHighLevel ${change.eventType} ${field} = ${value ?? "(unset)"}`;
+  return mapped.type === "conversion" &&
+    mapped.action === event.action &&
+    mapped.tier === event.tier
+    ? pass(`${from}, by ${mapped.recordedBy}`)
+    : fail(`today's rules don't make ${event.action} from ${from}`);
+}
+
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 const firstOf = (value: unknown) => record(Array.isArray(value) ? value[0] : undefined);
@@ -277,7 +318,13 @@ async function check(
   const change = facts.changes.find((c) =>
     event ? c.id === event.crmEventId : c.id.toString() === candidate.recordId,
   );
-  const salesforce = change ? undefined : salesforceChangeOf(facts, candidate, event);
+  let salesforce = change ? undefined : salesforceChangeOf(facts, candidate, event);
+  let gohighlevel = change ? undefined : gohighlevelChangeOf(facts, candidate, event);
+  // Both CRMs can point at one conversion: the change at its time is the one that made it.
+  if (event && salesforce && gohighlevel) {
+    if (salesforce.occurredAt.getTime() === event.eventTime.getTime()) gohighlevel = undefined;
+    else salesforce = undefined;
+  }
   const lead: LeadFactRow | undefined = facts.leads.find((l) => l.id === candidate.leadId);
   const own = (ids: ClickIds) => OWN[destination].filter((name) => ids[name]);
 
@@ -329,7 +376,9 @@ async function check(
       ? skip(
           salesforce
             ? "no HubSpot contact is linked, and Salesforce records aren't read"
-            : "no CRM contact is linked",
+            : gohighlevel
+              ? "no HubSpot contact is linked, and GoHighLevel's click values aren't read"
+              : "no CRM contact is linked",
         )
       : !crm
         ? fail("the CRM has no such contact")
@@ -348,6 +397,8 @@ async function check(
   if (website) stage = pass("the form submission itself");
   else if (salesforce) {
     stage = salesforceStageCheck(salesforce, event, lead, options, candidate.reconciliation);
+  } else if (gohighlevel) {
+    stage = gohighlevelStageCheck(gohighlevel, event, lead, options, candidate.reconciliation);
   } else if (!change) stage = skip("no CRM change is linked");
   else if (!event) stage = fail(candidate.reconciliation);
   else {
@@ -407,7 +458,7 @@ async function check(
   let timestamp: Check;
   if (!event) timestamp = skip("no conversion was recorded");
   else {
-    const source = website ? lead?.submittedAt : (change ?? salesforce)?.occurredAt;
+    const source = website ? lead?.submittedAt : (change ?? salesforce ?? gohighlevel)?.occurredAt;
     const sentAt = shape.time(sentEvent);
     const seconds = (ms: number) => Math.floor(ms / 1000);
     if (source && seconds(source.getTime()) !== seconds(event.eventTime.getTime())) {

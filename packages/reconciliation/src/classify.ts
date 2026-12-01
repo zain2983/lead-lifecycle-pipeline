@@ -6,6 +6,12 @@ import {
   type SiteVertical,
   stageConversion,
 } from "@repo/core";
+import {
+  GOHIGHLEVEL_MAPPING_VERSION,
+  type GoHighLevelConfig,
+  gohighlevelStage,
+  judgedFields,
+} from "@repo/crm-gohighlevel";
 import { CLOSED_WON_STAGE } from "@repo/crm-hubspot";
 import {
   SALESFORCE_MAPPING_VERSION,
@@ -57,6 +63,8 @@ export interface ClassifyOptions {
    * told apart from one that converts nothing, and is reported as unexplained.
    */
   salesforce?: SalesforceConfig;
+  /** The same, for GoHighLevel. */
+  gohighlevel?: GoHighLevelConfig;
 }
 
 export interface Classified {
@@ -201,6 +209,8 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
   const jobsByLead = group(facts.jobs, (j) => text(j.data.leadId));
   const jobsBySalesforce = group(facts.jobs, (j) => text(j.data.changeId));
   const salesforceByEvent = group(facts.salesforce, (c) => c.conversionEventId);
+  const jobsByGoHighLevel = group(facts.jobs, (j) => text(j.data.ghlChangeId));
+  const gohighlevelByEvent = group(facts.gohighlevel, (c) => c.conversionEventId);
 
   // Visits.
   for (const session of facts.sessions) {
@@ -232,7 +242,8 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       const staged =
         (changesByLead.get(lead.id) ?? []).some((c) => stageOfChange(c, showedStageIds)) ||
         (eventsByLead.get(lead.id) ?? []).some(
-          (e) => e.crmEventId !== null || salesforceByEvent.has(e.id),
+          (e) =>
+            e.crmEventId !== null || salesforceByEvent.has(e.id) || gohighlevelByEvent.has(e.id),
         );
       if (staged) passed(contact);
       else if (lead.purged) excluded(contact, "privacy_deleted");
@@ -362,6 +373,64 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       );
   }
 
+  // GoHighLevel's opportunity events, the same way; `counted` is shared, so one conversion passes once
+  // whichever CRMs point at it.
+  for (const change of facts.gohighlevel) {
+    const lead = change.leadId ? leadById.get(change.leadId) : undefined;
+    const made = change.conversionEventId ? eventById.get(change.conversionEventId) : undefined;
+    const stage = options.gohighlevel ? gohighlevelStage(change, options.gohighlevel) : null;
+    const vertical = (lead?.site?.vertical ?? "b2b_saas") as SiteVertical;
+    const base: Base = {
+      hop: "stage_events",
+      clickDate: made?.clickAt
+        ? date(made.clickAt)
+        : lead
+          ? leadDate(lead)
+          : date(change.occurredAt),
+      action: made?.action ?? (stage ? stageConversion(vertical, stage).action : "all"),
+      destination: "all",
+      recordId: `ghl:${change.id}`,
+    };
+    if (made) {
+      if (made.crmEventId !== null || counted.has(made.id)) excluded(base, "already_counted");
+      else passed(base);
+      counted.add(made.id);
+      continue;
+    }
+    if (lead?.purged) {
+      excluded(base, "privacy_deleted");
+      continue;
+    }
+    const jobs = jobsByGoHighLevel.get(change.id.toString()) ?? [];
+    const outcome =
+      change.outcome ??
+      text(jobs.map((j) => j.output).find((o) => o?.outcome === "skipped")?.reason);
+    const judged = judgedFields(change.eventType);
+    const incomplete =
+      (judged.stage && !change.pipelineStageId) || (judged.status && !change.status);
+    if (jobs.some(isLive)) lost(base, "recording_pending");
+    else if (outcome === "own_change" || outcome === "not_a_sales_pipeline")
+      excluded(base, outcome, GOHIGHLEVEL_MAPPING_VERSION);
+    else if (outcome === "no_stage_change")
+      excluded(base, "no_rule_for_change", GOHIGHLEVEL_MAPPING_VERSION);
+    else if (outcome === "privacy_deleted") excluded(base, outcome);
+    else if (outcome === "not_linked") lost(base, "gohighlevel_contact_not_linked");
+    else if (outcome === "field_missing") lost(base, "gohighlevel_field_missing");
+    else if (outcome === "no_site") lost(base, outcome);
+    else if (outcome) lost(base, `recording_failed:${code(outcome)}`);
+    else if (jobs.some(isDead)) lost(base, withClass("recording_dead_lettered", jobs));
+    else if (options.gohighlevel && !stage && !incomplete)
+      excluded(base, "no_rule_for_change", GOHIGHLEVEL_MAPPING_VERSION);
+    else if (recent(change.occurredAt)) lost(base, "too_recent");
+    else
+      noCause(
+        base,
+        options.gohighlevel
+          ? "a GoHighLevel stage change with no conversion, no queued job and no recorded reason"
+          : "a GoHighLevel change with no recorded reason (no GoHighLevel settings were given)",
+      );
+  }
+
   // A web form's own `lead` conversion is written in the lead's transaction: it can't be missing.
   for (const lead of facts.leads) {
     if (lead.source !== "web_form" || lead.purged) continue;
@@ -424,6 +493,9 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       ...(event.crmEventId === null ? [] : (jobsByChange.get(event.crmEventId.toString()) ?? [])),
       ...(salesforceByEvent.get(event.id) ?? []).flatMap(
         (c) => jobsBySalesforce.get(c.id.toString()) ?? [],
+      ),
+      ...(gohighlevelByEvent.get(event.id) ?? []).flatMap(
+        (c) => jobsByGoHighLevel.get(c.id.toString()) ?? [],
       ),
       // A job still recording or fanning out stands for every destination.
     ].filter((j) => j.queue === QUEUE[destination] || j.queue === CONVERSION_RECORD_QUEUE);

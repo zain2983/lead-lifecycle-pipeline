@@ -25,7 +25,7 @@ export {
   type Unexplained,
 } from "./classify.ts";
 export { addDays, dateInZone, isDate, isImmature } from "./dates.ts";
-export { type Facts, loadFacts, type Scope } from "./facts.ts";
+export { type Facts, type GoHighLevelChangeFact, loadFacts, type Scope } from "./facts.ts";
 export { identifiersSent, type MatchCoverage, type StageLag, spread } from "./quality.ts";
 export { formatReport, type GapTotal, gapTotals, type HopTotal, hopTotals } from "./report.ts";
 export {

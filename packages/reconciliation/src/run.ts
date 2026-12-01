@@ -30,6 +30,8 @@ export interface ReconcileOptions {
   showedStageIds?: ReadonlyMap<string, string>;
   /** Salesforce's stage mapping settings, where it is set up. */
   salesforce?: ClassifyOptions["salesforce"];
+  /** GoHighLevel's, likewise. */
+  gohighlevel?: ClassifyOptions["gohighlevel"];
   /** False: count and report, store nothing. */
   write?: boolean;
 }
@@ -70,7 +72,13 @@ export function unaccountedRecords(facts: Facts, result: Classified) {
   const gaps: [Hop, number][] = [
     ["sessions", facts.counts.sessions - looked("sessions")],
     ["leads", facts.counts.leads - looked("leads")],
-    ["stage_events", facts.counts.changes + facts.counts.salesforce - looked("stage_events")],
+    [
+      "stage_events",
+      facts.counts.changes +
+        facts.counts.salesforce +
+        facts.counts.gohighlevel -
+        looked("stage_events"),
+    ],
     [
       "conversion_events",
       facts.counts.events * AD_DESTINATIONS.length -
@@ -173,6 +181,7 @@ export async function reconcile(prisma: PrismaClient, options: ReconcileOptions)
       now,
       showedStageIds: options.showedStageIds,
       salesforce: options.salesforce,
+      gohighlevel: options.gohighlevel,
     });
     const unaccounted = unaccountedRecords(facts, result);
     const inRange = (date: string) => date >= from && date <= to;

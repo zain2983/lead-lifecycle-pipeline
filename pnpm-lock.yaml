@@ -628,6 +628,9 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../core
+      '@repo/crm-gohighlevel':
+        specifier: workspace:*
+        version: link:../crm-gohighlevel
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../crm-hubspot
