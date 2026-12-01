@@ -269,6 +269,7 @@ export async function deliver(
   const websiteEvent = event.action === "lead" && event.recordedBy === "website";
   const decision = routeToDestination(destination, {
     site,
+    action: event.action,
     destinationConfigured: true,
     websiteEvent,
     repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),

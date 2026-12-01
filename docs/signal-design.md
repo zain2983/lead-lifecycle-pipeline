@@ -106,6 +106,10 @@ stage reached within 28 days and a 1% to 40% rate, and says its payload isn't fo
 Our leads come from web forms, so stage events sent to Meta are measurement signals: **we don't claim they train
 Conversion Leads.**
 
+The choice per platform, with counting, windows and volume guidance, is the
+[measurement plan](measurement-plan.md) ([ADR 0021](adr/0021-measurement-plan.md)), checked against the ledger by
+`pnpm ops measurement`.
+
 ## 4. Values, currency and windows
 
 ### Values
@@ -151,16 +155,16 @@ account must be created in USD; check it in Spike D.
 
 ### Windows and age limits
 
-| Limit                                  | Value                                                                          | Source                                                                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Google click-through conversion window | set per action, 1 to 90 days; default 30. **We set 90** on the offline actions | [conversion windows](https://support.google.com/google-ads/answer/3123169)                                                      |
-| Google click ID retention              | 90 days; a later conversion can't be imported                                  | [import errors](https://support.google.com/google-ads/answer/13321563)                                                          |
-| Google, matched by user data only      | 63 days (we send no user data: ADR 0004)                                       | [offline imports FAQ](https://support.google.com/google-ads/answer/10029210)                                                    |
-| Google, click too recent               | wait 6 hours after the click                                                   | [import errors](https://support.google.com/google-ads/answer/13321563)                                                          |
-| Google, new conversion action          | wait 4 to 6 hours before its first upload                                      | [file import guide](https://support.google.com/google-ads/answer/7014069)                                                       |
-| Meta `event_time`                      | at most 7 days before sending; one older event rejects the whole request       | [server event parameters](https://developers.facebook.com/documentation/ads-commerce/conversions-api/parameters/server-event)   |
-| Meta browser/server deduplication      | same `event_id` and name within 48 hours                                       | [deduplication](https://developers.facebook.com/documentation/ads-commerce/conversions-api/deduplicate-pixel-and-server-events) |
-| Meta attribution window                | **UNVERIFIED** (an ad-set setting; no page read)                               |                                                                                                                                 |
+| Limit                                  | Value                                                                                  | Source                                                                                                                          |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Google click-through conversion window | set per action, 1 to 90 days; default 30. **We set 90** on the offline actions         | [conversion windows](https://support.google.com/google-ads/answer/3123169)                                                      |
+| Google click ID retention              | 90 days; a later conversion can't be imported                                          | [import errors](https://support.google.com/google-ads/answer/13321563)                                                          |
+| Google, matched by user data only      | 63 days (we send no user data: ADR 0004)                                               | [offline imports FAQ](https://support.google.com/google-ads/answer/10029210)                                                    |
+| Google, click too recent               | wait 6 hours after the click                                                           | [import errors](https://support.google.com/google-ads/answer/13321563)                                                          |
+| Google, new conversion action          | wait 4 to 6 hours before its first upload                                              | [file import guide](https://support.google.com/google-ads/answer/7014069)                                                       |
+| Meta `event_time`                      | at most 7 days before sending; one older event rejects the whole request               | [server event parameters](https://developers.facebook.com/documentation/ads-commerce/conversions-api/parameters/server-event)   |
+| Meta browser/server deduplication      | same `event_id` and name within 48 hours                                               | [deduplication](https://developers.facebook.com/documentation/ads-commerce/conversions-api/deduplicate-pixel-and-server-events) |
+| Meta attribution window                | an ad-set setting: click 1 or 7 days, view 1 day; 7-day click or 1-day view by default | [attribution settings](https://www.facebook.com/business/help/460276478298895) (read 2026-12-01)                                |
 
 Reconciliation (Phase 13) groups by click date and marks a date immature until the action's usual lag has passed:
 `lead` 1 day, `mql`/`qualified_call` 7, `sql_accepted`/`verified` 14, `showed` 30, `closed_won`/`admit` 90. These

@@ -3,6 +3,7 @@ import { ALERTS_USAGE, parseAlertsArgs, runAlerts } from "./alerts.ts";
 import { ERASE_USAGE, parseEraseArgs, runErase } from "./erase.ts";
 import { HEARTBEAT_USAGE, parseHeartbeatArgs, runHeartbeat } from "./heartbeat.ts";
 import { main } from "./main.ts";
+import { MEASUREMENT_USAGE, parseMeasurementArgs, runMeasurement } from "./measurement.ts";
 import { parseReconcileArgs, RECONCILE_USAGE, runReconcile } from "./reconcile.ts";
 import { parseRetentionArgs, RETENTION_USAGE, runRetention } from "./retention.ts";
 import { parseTraceArgs, runTrace, TRACE_USAGE } from "./trace.ts";
@@ -27,6 +28,7 @@ async function command<A>(
 
 export const PHASE13_USAGE = [
   RECONCILE_USAGE,
+  MEASUREMENT_USAGE,
   TRACE_USAGE,
   ALERTS_USAGE,
   HEARTBEAT_USAGE,
@@ -37,6 +39,7 @@ export const PHASE13_USAGE = [
 export async function dispatch(argv: readonly string[]): Promise<number> {
   const [name, ...rest] = argv;
   if (name === "reconcile") return command(rest, parseReconcileArgs, runReconcile);
+  if (name === "measurement") return command(rest, parseMeasurementArgs, runMeasurement);
   if (name === "trace") return command(rest, parseTraceArgs, runTrace);
   if (name === "alerts") return command(rest, parseAlertsArgs, runAlerts);
   if (name === "heartbeat") return command(rest, parseHeartbeatArgs, runHeartbeat);

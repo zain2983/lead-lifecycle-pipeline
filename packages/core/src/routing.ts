@@ -1,12 +1,15 @@
+import type { ConversionActionName } from "./events.ts";
+import { MEASUREMENT } from "./measurement.ts";
+
 /**
- * The routing policy of docs/adr/0005-routing-policy.md, and docs/adr/0016-microsoft-ads-and-tiktok.md for
- * Microsoft and TikTok: per destination, whether a conversion event is
+ * The routing policy of docs/adr/0005-routing-policy.md, docs/adr/0016-microsoft-ads-and-tiktok.md for
+ * Microsoft and TikTok, and the measurement guard of docs/adr/0021-measurement-plan.md: per destination, whether a conversion event is
  * sent, withheld (a policy outcome, with one reason code) or has to wait. Pure: every fact is passed in, so
  * the same facts always give the same decision. Every decision carries the rule version that made it.
  *
  * Any change to a rule here is a new version.
  */
-export const ROUTING_RULE_VERSION = "routing-3";
+export const ROUTING_RULE_VERSION = "routing-4";
 
 export const AD_DESTINATIONS = ["google", "meta", "microsoft", "tiktok"] as const;
 export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
@@ -109,6 +112,7 @@ export function hasReachedDestination(row: { state: string; reason: string | nul
 
 export interface RoutingFacts {
   site: { sensitive: boolean; routingConfig?: unknown };
+  action: ConversionActionName;
   /** False when the site, or this destination's account, isn't set up to receive this event. */
   destinationConfigured: boolean;
   /** An event that happened on the website (the form `lead`), as opposed to a CRM stage. */
@@ -138,6 +142,7 @@ export type WithholdReason =
   | "sensitive_google_offline_off"
   | "sensitive_microsoft_offline_off"
   | "crm_stage_unsupported"
+  | "measurement_not_sent"
   | "repeat_submission"
   | "consent_denied"
   | "consent_unspecified"
@@ -225,6 +230,10 @@ export function routeToDestination(
 
   // TikTok takes `ttclid` on web events only, and the website lead is the one web event (ADR 0016).
   if (destination === "tiktok" && !facts.websiteEvent) return withhold("crm_stage_unsupported");
+
+  // The measurement plan says this destination is never sent this action (ADR 0021). It comes after the
+  // rules above so that a more specific reason is the one recorded.
+  if (!MEASUREMENT[destination][facts.action].sent) return withhold("measurement_not_sent");
 
   if (facts.repeatSubmission) return withhold("repeat_submission");
 

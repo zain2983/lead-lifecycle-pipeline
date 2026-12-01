@@ -39,6 +39,8 @@ submissions only when real bot-check (Turnstile) keys are configured on it. Run 
 2. [A reconciliation report](docs/evidence/phase-13/01-seeded-month.md): every record, hop by hop
 3. [A record trace](docs/evidence/phase-13/02-trace.md): ten records, seven checks each
 4. [The QA write-up](docs/qa/launch-readiness.md): should anyone spend on ads yet?
+5. [The measurement plan](docs/measurement-plan.md): which action each platform should bid on, with the
+   [check against the ledger](docs/evidence/measurement/)
 
 **Reviewing the agent:**
 
