@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { majorityCases, majorityCategories, majorityOf, meanRate } from "../scorers/majority.ts";
 import { leadSuite } from "./leads.ts";
-import type { Recording } from "./record.ts";
+import { type Recording, unobservedCases } from "./record.ts";
 import { findRuns, type StoredRecording } from "./recordings.ts";
 import { scoreRecording } from "./report.ts";
 import { type MetricsLike, SPLITS, type Split, type Suite, type SuiteScored } from "./suite.ts";
@@ -257,13 +257,26 @@ export function runGate(
       },
     ]);
   }
+  const reportOnly = config.report_only_splits.flatMap((split) => runs(candidate, split));
+  // A run with no trace or no replay check says nothing about write calls or double runs: not a zero.
+  const blind = [...used, ...reportOnly].flatMap((r) =>
+    unobservedCases(r.cases).map((c) => `v${r.meta.workflowVersion} ${r.meta.split} ${c}`),
+  );
+  if (blind.length) {
+    return result([
+      {
+        name: "every case was observed",
+        passed: false,
+        detail: [...new Set(blind)].join(", "),
+      },
+    ]);
+  }
   if (config.runs > 1 && candidate !== baseline && held.length) {
     const problem = seriesProblem(config, held, base);
     if (problem) return result([{ name: "held-out runs", passed: false, detail: problem }]);
   }
   const scored = (list: Recording[]): ScoredRun[] =>
     list.map((r) => ({ split: r.meta.split, ...scoreRecording(r, suite) }));
-  const reportOnly = config.report_only_splits.flatMap((split) => runs(candidate, split));
   return result(judge(config, scored(mine), scored(base), scored(reportOnly)));
 }
 

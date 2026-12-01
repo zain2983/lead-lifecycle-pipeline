@@ -62,3 +62,31 @@ export const recordingSchema = z.strictObject({
   summary: z.unknown(),
 });
 export type Recording = z.infer<typeof recordingSchema>;
+
+/**
+ * Cases whose run finished but whose evidence is missing: no trace was read (so "no write call" and "model
+ * calls" are unknown, not zero) or the replay of the run ID was never checked (so "no double run" is unknown).
+ * Absence of evidence is not a pass: the gate blocks on these.
+ */
+export function unobservedCases(cases: CaseRun[]): string[] {
+  return cases.flatMap((c) => {
+    if (c.status !== "completed") return [];
+    const missing = [
+      ...(c.modelCalls === 0 ? ["no trace"] : []),
+      ...(c.replay === null ? ["replay not checked"] : []),
+    ];
+    return missing.length ? [`${c.key} (${missing.join(", ")})`] : [];
+  });
+}
+
+/**
+ * Cases whose Sim run ID isn't the one this recording's eval run and version would have given them
+ * (`evalRunIdFor` in runner.ts). A recording relabelled as another version, or with cases lifted from another
+ * run, names the wrong IDs. This is a consistency check, not a signature: whoever rewrites the IDs too can pass it.
+ */
+export function foreignCases(recording: Recording): string[] {
+  const { evalRunId, workflowVersion } = recording.meta;
+  return recording.cases
+    .filter((c) => c.simRunId !== `eval_${evalRunId}_${c.key}_v${workflowVersion}`)
+    .map((c) => c.key);
+}

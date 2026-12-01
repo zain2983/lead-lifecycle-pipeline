@@ -1,6 +1,7 @@
 import { canonicalJson } from "./dataset.ts";
 import { type GateConfig, gateText, runGate, staleCases } from "./gate.ts";
 import { leadSuite } from "./leads.ts";
+import { foreignCases } from "./record.ts";
 import { hashFolder, type StoredRecording } from "./recordings.ts";
 import { scoreRecording } from "./report.ts";
 import { harnessFailures } from "./runner.ts";
@@ -21,6 +22,8 @@ export function replay(
   all: StoredRecording[],
   currentHash: string,
   suite: Suite = leadSuite,
+  /** The model the checked-out source names: a recording of this source must say the same. */
+  currentModel?: string,
 ): ReplayResult {
   const lines: string[] = [];
   let passed = true;
@@ -34,6 +37,20 @@ export function replay(
     const { meta } = recording;
     const run = meta.series ? ` run ${meta.series.run} of ${meta.series.of}` : "";
     const name = `v${meta.workflowVersion} ${meta.split}${run} (${hashFolder(meta.sourceHash)})`;
+    if (
+      currentModel !== undefined &&
+      meta.sourceHash === currentHash &&
+      meta.model !== currentModel
+    ) {
+      fail(`${name}: recorded model ${meta.model}, but this source names ${currentModel}`);
+    }
+    const foreign = foreignCases(recording);
+    if (foreign.length) {
+      fail(
+        `${name}: cases not run under this recording's eval run and version: ${foreign.join(", ")}`,
+      );
+      continue;
+    }
     // The gate below demands every current case of the version being judged.
     const stale = staleCases(recording, { allowNewDevCases: true }, suite);
     if (stale.length) {
