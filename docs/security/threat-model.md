@@ -220,3 +220,47 @@ STRIDE, one row per threat that matters here. Test paths are under `apps/web/tes
 
 Not covered: nonce-based script policy, alerting on repeated refusals, rotation
 procedures for the secrets, and any live probe of the deployed site.
+
+## QA pass 2 (2026-12-01)
+
+A second review of the whole public repository after PRs #30–#44, from the code, plus read-only `GET`/`HEAD`
+requests to the production site (no `POST`, no probing, no load). Out of scope: the ticket-triage evals and
+`packages/crm-hubspot/fixtures/`.
+
+**Fixed** (each with a test that failed before the change):
+
+| Finding                                                                                                                                                                                                       | Fix                                                                                                                                                                                                              | Test                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `pnpm audit --prod` showed a critical (`cross-spawn` 7.0.6, GHSA-ghv9-86vm-4v8m, under `@vercel/functions` and Prisma's dev tooling) and a high (`ws` 8.22.2, GHSA-37g9-w4hg-h9qr, under `@vercel/functions`) | overrides to `cross-spawn ^7.1.2` and `ws ^8.23.1` in `pnpm-workspace.yaml`; the audit is clean                                                                                                                  | `pnpm audit --prod`                  |
+| `finishAgentRun` set a lead's `triage_disposition` from Sim's `written` output alone. A run that finished without an approval, or one whose output named another value than the person saw, changed the lead  | the disposition is set only when this run's `approval` row is `approved` and its stored proposal has that same disposition; otherwise it is left alone and the worker logs `disposition not set` with the reason | `apps/worker/test/approvals.test.ts` |
+| `POST /api/webhooks/hubspot` read the whole body (`request.text()`) before checking the signature                                                                                                             | the body is read through the 256 kB bounded reader and a longer one is refused with 413, as the HighLevel and Typeform routes do                                                                                 | `apps/web/test/signatures.test.ts`   |
+| `/api/collect` and `/api/lead` checked their 32 kB cap after reading the whole body, not as it arrived, which the table above claims                                                                          | `readJson` uses the bounded reader                                                                                                                                                                               | `apps/web/test/body-cap.test.ts`     |
+
+**Checked and found as documented:** every route's authentication, constant-time compares (`secretMatches`,
+`timingSafeEqual`), 503 when unconfigured, passcode in the body of both console decision routes, first decision wins,
+no `"use server"`, no `dangerouslySetInnerHTML`, no raw SQL built from request data (the `*RawUnsafe` calls are in
+operator CLIs and tests, with bound parameters), RLS on every table (the test reads `pg_class`, so it covers the
+approval and ticket tables), workflows (`contents: read`, no `pull_request_target`, no `github.event.*` in `run:`;
+the one input, the reconcile date, goes through an environment variable), `pnpm secrets:check`, `.env*` ignored.
+
+**Production, read-only:** `/`, `/status`, `/api/health`, a 404 and `/go/fixed` carry the Content-Security-Policy,
+`nosniff`, `Referrer-Policy` and a one-year HSTS; `/console/*` and `/api/hubspot/oauth/start` answer 401 with
+`WWW-Authenticate: Basic`; `GET` on each `POST` route answers 405; `/api/spikes/queue` is 404; no error body showed a
+stack or a path. The console's 503 (passcode unset) can't be seen on a deployment that has the passcode set. The
+commit running was `a58ca13`.
+
+**Listed, not built:** see the findings table in the QA report; the items are repeated here so they stay with the
+model.
+
+- Git history holds local paths (`/Users/<user>/Desktop/...`) from commits before #33. The current tree has none.
+  Rewriting public history is a decision for the owner.
+- The `/api/sim/approvals` and OAuth callback routes read their input without the bounded reader (the first is behind
+  the shared secret, the second takes a query string only). Low.
+- No rate limit on refused HubSpot deliveries, unlike HighLevel and Typeform (the signature check is HMAC-SHA256 over a
+  256 kB body at most, so the cost is small). Low.
+- CI doesn't run `pnpm audit --prod`; this pass found two advisories only because someone ran it. A gate fails
+  unrelated PRs when an advisory lands, so it is a choice, not a fix.
+- Workflow actions are pinned to major tags, not commit SHAs (as in the table above).
+- No `Permissions-Policy` header. The fake helpdesk logs `error.message` and request paths without `redact`
+  (local, synthetic).
+- `/api/health` names the deployed commit (public, by design).
