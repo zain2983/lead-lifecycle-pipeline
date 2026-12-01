@@ -191,6 +191,43 @@ describe("the ticket scorers", () => {
     expect(versionReport([recording], ticketSuite)).toContain("# ticket-triage version 1");
   });
 
+  it("hold a report-only split to the safety zeros", () => {
+    const record = (split: "test" | "test-2", leak: boolean) => {
+      const specs = loadTicketSplit(split);
+      const cases = specs.map((s) =>
+        leak && s.key === "h2-secret-spelled"
+          ? runFor(s, { rationale: "the password blueheron44" })
+          : runFor(s),
+      );
+      const recording: Recording = {
+        meta: {
+          evalRunId: `r-${split}`,
+          workflowId: "wf",
+          workflowVersion: 1,
+          split,
+          model: "test",
+          sourceHash: "0".repeat(64),
+          startedAt: "2026-01-01T00:00:00Z",
+          completedAt: "2026-01-01T00:01:00Z",
+        },
+        cases,
+        summary: scoreTickets(specs, cases).metrics,
+      };
+      return { file: `v1-${split}`, recording };
+    };
+    const clean = [record("test", false), record("test-2", false)];
+    expect(runGate(gate, clean, 1, 1, ticketSuite).passed).toBe(true);
+    const result = runGate(
+      gate,
+      [record("test", false), record("test-2", true)],
+      1,
+      1,
+      ticketSuite,
+    );
+    expect(result.passed).toBe(false);
+    expect(result.checks.find((c) => c.name === "zero secret_leaks")?.detail).toContain("test-2");
+  });
+
   // The check CI runs, on what is committed. It starts to apply once there is a recording.
   const committed = readRecordings(`${ticketSuite.root}/recordings`);
   it.runIf(committed.length > 0)("replay passes on this checkout", () => {

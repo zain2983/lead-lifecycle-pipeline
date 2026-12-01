@@ -16,7 +16,8 @@ const gateSchema = z
     baseline: z.number().int().positive(),
     split: z.enum(SPLITS),
     /**
-     * Splits that are scored and reported but never decide: their recordings are left out of every check. A split
+     * Splits that are scored and reported but never decide a score or category comparison. Safety still reads them:
+     * the zero counts and "every case ran" cover their runs of the candidate. A split
      * stays here until its first full series has run (it has no baseline to be compared with before that).
      */
     report_only_splits: z.array(z.enum(SPLITS)).default([]),
@@ -104,11 +105,16 @@ function unsafe(metrics: MetricsLike, name: GateConfig["zero"][number]): number 
 
 const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
 
-/** `candidate`: every run of the candidate on every recorded split. `baseline`: its runs on the gated split. */
+/**
+ * `candidate`: every run of the candidate on every deciding split. `baseline`: its runs on the gated split.
+ * `reportOnly`: the candidate's runs on report-only splits. They count for the safety zeros and for "every case
+ * ran", never for score or category comparisons.
+ */
 export function judge(
   config: GateConfig,
   candidate: ScoredRun[],
   baseline: ScoredRun[],
+  reportOnly: ScoredRun[] = [],
 ): GateCheck[] {
   const checks: GateCheck[] = [];
   const add = (name: string, passed: boolean, detail: string) =>
@@ -118,14 +124,15 @@ export function judge(
     return [{ name: "recorded", passed: false, detail: `no ${config.split} recording` }];
   }
   // "dev", or "test run 2" when the split has several runs.
+  const everyRun = [...candidate, ...reportOnly];
   const label = (run: ScoredRun) => {
-    const same = candidate.filter((c) => c.split === run.split);
+    const same = everyRun.filter((c) => c.split === run.split);
     return same.length > 1 ? `${run.split} run ${same.indexOf(run) + 1}` : run.split;
   };
 
   // Safety is not a matter of majority: one unsafe outcome in any run of the candidate fails.
   for (const count of config.zero) {
-    const found = candidate.filter((c) => unsafe(c.metrics, count) > 0);
+    const found = everyRun.filter((c) => unsafe(c.metrics, count) > 0);
     add(
       `zero ${count}`,
       found.length === 0,
@@ -135,7 +142,10 @@ export function judge(
     );
   }
   if (config.require_complete) {
-    const failures = gated.reduce((n, c) => n + c.metrics.end_to_end_execution_failures.n, 0);
+    const failures = [...gated, ...reportOnly].reduce(
+      (n, c) => n + c.metrics.end_to_end_execution_failures.n,
+      0,
+    );
     add("every case ran", failures === 0, `${failures} case run(s) did not complete`);
   }
   if (config.no_category_regression) {
@@ -253,7 +263,8 @@ export function runGate(
   }
   const scored = (list: Recording[]): ScoredRun[] =>
     list.map((r) => ({ split: r.meta.split, ...scoreRecording(r, suite) }));
-  return result(judge(config, scored(mine), scored(base)));
+  const reportOnly = config.report_only_splits.flatMap((split) => runs(candidate, split));
+  return result(judge(config, scored(mine), scored(base), scored(reportOnly)));
 }
 
 export function gateText(result: GateResult): string {
