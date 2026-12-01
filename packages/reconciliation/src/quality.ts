@@ -20,6 +20,13 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 const first = (value: unknown) => record(Array.isArray(value) ? value[0] : undefined);
 
+type SentAttempt = Pick<
+  EventFact["deliveryAttempts"][number],
+  "destination" | "mode" | "requestRedacted"
+>;
+/** What coverage reads of a conversion: its stored requests, oldest first. */
+export type SentEvent = { deliveryAttempts: readonly SentAttempt[] };
+
 /** The name of each platform's click ID in a sent request. */
 const CLICK_ID_SENT: Record<AdDestinationName, readonly string[]> = {
   google: ["gclid", "gbraid", "wbraid"],
@@ -52,7 +59,7 @@ export function identifiersSent(destination: AdDestinationName, request: unknown
   return new Set(names);
 }
 
-export function matchCoverage(events: readonly EventFact[]): MatchCoverage[] {
+export function matchCoverage(events: readonly SentEvent[]): MatchCoverage[] {
   return AD_DESTINATIONS.map((destination) => {
     const sets = events.flatMap((event) => {
       const last = event.deliveryAttempts

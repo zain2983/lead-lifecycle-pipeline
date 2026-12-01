@@ -26,6 +26,24 @@ export {
 } from "./classify.ts";
 export { addDays, dateInZone, isDate, isImmature } from "./dates.ts";
 export { type Facts, type GoHighLevelChangeFact, loadFacts, type Scope } from "./facts.ts";
+export {
+  formatMeasurement,
+  lookbackDays,
+  MEASUREMENT_FLAGS,
+  type MeasurementEvent,
+  type MeasurementFlag,
+  type MeasurementFlagCode,
+  type MeasurementReport,
+  type MeasurementRow,
+  type MeasureOptions,
+  measure,
+  measurementReport,
+  type SentValue,
+  VALUE_PROBLEMS,
+  type ValueProblem,
+  valueProblem,
+  valueSent,
+} from "./measurement.ts";
 export { identifiersSent, type MatchCoverage, type StageLag, spread } from "./quality.ts";
 export { formatReport, type GapTotal, gapTotals, type HopTotal, hopTotals } from "./report.ts";
 export {
