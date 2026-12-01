@@ -359,22 +359,27 @@ export interface FinishedRun {
   costUsd?: number | null;
 }
 
+/** Why a `written` result didn't set the lead's disposition. */
+export type DispositionRefusal = "no_approval" | "not_approved" | "differs_from_approved";
+
 /**
  * Record how a run ended. A lead's `written` result also sets its approved disposition, which nothing else
- * does: a proposal never counts. A ticket's written values are the helpdesk's to hold. A purged subject keeps
- * the status and timings but no text.
+ * does: a proposal never counts. Sim's output is data, so the value is set only when this run's `Approval`
+ * row says a person approved exactly that disposition; otherwise it is left alone and the reason returned.
+ * A ticket's written values are the helpdesk's to hold. A purged subject keeps the status and timings but no
+ * text.
  */
 export async function finishAgentRun(
   prisma: PrismaClient,
   runId: string,
   finished: FinishedRun,
   limits?: TransactionLimits,
-): Promise<void> {
+): Promise<{ dispositionRefused?: DispositionRefusal }> {
   const run = await prisma.agentRun.findUniqueOrThrow({
     where: { id: runId },
     select: { leadId: true, ticketId: true },
   });
-  await underSubjectLock(prisma, run, limits, async (tx, { purged }) => {
+  return underSubjectLock(prisma, run, limits, async (tx, { purged }) => {
     const { result } = finished;
     let output: Prisma.InputJsonValue | undefined;
     if (result && !purged) {
@@ -402,11 +407,26 @@ export async function finishAgentRun(
       },
     });
     const written = result?.outcome === "written" ? result.proposal : null;
-    if (run.leadId !== null && written && "triage_disposition" in written) {
+    if (run.leadId !== null && written && "triage_disposition" in written && !purged) {
+      const approval = await tx.approval.findUnique({
+        where: { agentRunId: runId },
+        select: { decision: true, diff: true },
+      });
+      const shown = (approval?.diff as { proposal?: { triage_disposition?: unknown } } | null)
+        ?.proposal?.triage_disposition;
+      const refused: DispositionRefusal | null = !approval
+        ? "no_approval"
+        : approval.decision !== "approved"
+          ? "not_approved"
+          : shown !== written.triage_disposition
+            ? "differs_from_approved"
+            : null;
+      if (refused) return { dispositionRefused: refused };
       await tx.lead.update({
         where: { id: run.leadId },
         data: { triageDisposition: written.triage_disposition, dispositionAt: new Date() },
       });
     }
+    return {};
   });
 }
