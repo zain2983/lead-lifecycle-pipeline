@@ -12,7 +12,8 @@
     "demo:seed": "tsx src/cli/demo-seed.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "scenario": "tsx src/cli/scenario.ts"
+    "scenario": "tsx src/cli/scenario.ts",
+    "helpdesk": "tsx src/helpdesk/server.ts"
   },
   "dependencies": {
     "@repo/agent-runtime": "workspace:*",

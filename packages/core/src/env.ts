@@ -144,6 +144,17 @@ export const envGroups = {
     /** Shared secret the Human block's notification webhook sends to /api/sim/approvals. */
     SIM_APPROVAL_SECRET: z.string().min(24),
   }),
+  /**
+   * Ticket triage (docs/adr/0019-ticket-triage.md): the local fake helpdesk and the version of
+   * sim/ticket-triage it starts.
+   */
+  helpdesk: z.object({
+    SIM_TICKET_WORKFLOW_ID: z.string().min(1),
+    SIM_TICKET_WORKFLOW_VERSION: z.coerce.number().int().positive(),
+    /** The bearer token for ticket reads and writes; also a Sim workspace secret. */
+    HELPDESK_TOKEN: z.string().min(24),
+    HELPDESK_PORT: z.coerce.number().int().min(1).max(65535).default(3110),
+  }),
   /** Approve and Reject on the console's Approvals page (web). */
   consoleAdmin: z.object({
     ADMIN_PASSCODE: z.string().min(16),
