@@ -119,3 +119,11 @@ export function pollJob(
     startAfter,
   };
 }
+
+/**
+ * `startAfter` for pg-boss as seconds from now. A date is compared with the database's clock, so a worker
+ * whose clock is off would start the job early or late by that much; seconds are counted by the database.
+ */
+export function relativeStartAfter(startAfter: Date, now: Date): number {
+  return Math.max(0, Math.ceil((startAfter.getTime() - now.getTime()) / 1000));
+}

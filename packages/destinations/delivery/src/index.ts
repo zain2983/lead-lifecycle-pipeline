@@ -57,6 +57,7 @@ export {
   gohighlevelJobKey,
   parseDeliveryJob,
   pollJob,
+  relativeStartAfter,
   type SalesforceChangeJobData,
   salesforceJobKey,
   sendJob,

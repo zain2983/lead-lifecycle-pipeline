@@ -185,7 +185,9 @@ export async function recordConversion(
       // Which of several contacts converted isn't ours to guess.
       if (others.length > 0) return skipped("deal_has_several_contacts");
       contactId = only;
-      dealAmount = deal.amount;
+      // Every value we send is labelled USD. A deal in another currency has no value we can state truthfully
+      // (converting would be a guess), so the conversion goes without one.
+      dealAmount = deal.currency === null || deal.currency === CURRENCY ? deal.amount : null;
     }
 
     const upsert = await upsertHubSpotDirectLead(
