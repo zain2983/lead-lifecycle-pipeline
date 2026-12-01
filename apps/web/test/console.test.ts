@@ -1,46 +1,89 @@
+import { randomUUID } from "node:crypto";
 import { loadEnv } from "@repo/core";
 import { createPgPool, createPrismaClient, type PgPool, type PrismaClient } from "@repo/db";
 import { poolDb } from "@repo/queue";
 import { createIsolatedSchema, type IsolatedSchema, immediateRetries } from "@repo/queue/testing";
-import { NextRequest } from "next/server";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { deadLetterPage, deliveryDetail, requestHash } from "../lib/console/deliveries.ts";
+import { consoleGate } from "../lib/console/gate.ts";
 import { DeadLetterView, DeliveryDetailView } from "../lib/console/views.tsx";
-import { config, proxy } from "../proxy.ts";
+import { RATE_LIMITS } from "../lib/rate-limit.ts";
+import { config } from "../proxy.ts";
 
 // The read-only console pages (PLAN Phase 11.4): the passcode, and the reads against a real Postgres.
 const passcode = "test-admin-passcode-00000000";
 const basic = (password: string) => `Basic ${Buffer.from(`admin:${password}`).toString("base64")}`;
 
 describe("the passcode in front of the console", () => {
-  const call = (authorization?: string) =>
-    proxy(
-      new NextRequest("http://localhost:3100/console/dlq", {
-        headers: authorization ? { authorization } : {},
-      }),
-    );
+  let prisma: PrismaClient;
+  beforeAll(() => {
+    prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
+  });
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
 
-  it("asks for it, refuses a wrong one, and shows nothing when none is configured", () => {
-    vi.stubEnv("ADMIN_PASSCODE", passcode);
-    expect(call().status).toBe(401);
-    expect(call().headers.get("www-authenticate")).toContain("Basic");
-    expect(call(basic("wrong-passcode-000000000")).status).toBe(401);
-    expect(call("Bearer x").status).toBe(401);
-    expect(call(basic(passcode)).headers.get("x-middleware-next")).toBe("1");
-    vi.stubEnv("ADMIN_PASSCODE", "");
-    expect(call(basic("")).status).toBe(503);
-    vi.unstubAllEnvs();
+  // Each test has its own address, so counts left by other runs don't matter.
+  const visitor = () => {
+    const address = `console-test-${randomUUID()}`;
+    const at = Math.floor(Date.now() / 300_000) * 300_000 + 15_000;
+    return (authorization?: string) =>
+      consoleGate(
+        new Request("http://localhost:3100/console/dlq", {
+          headers: { "x-forwarded-for": address, ...(authorization ? { authorization } : {}) },
+        }),
+        passcode,
+        () => prisma,
+        { now: () => at, env: { DATABASE_URL: "test" } },
+      );
+  };
+  const wrong = basic("wrong-passcode-000000000");
+  const { limit } = RATE_LIMITS.console_auth;
+
+  it("asks for it, refuses a wrong one, and lets the right one through", async () => {
+    const call = visitor();
+    expect((await call())?.status).toBe(401);
+    expect((await call())?.headers.get("www-authenticate")).toContain("Basic");
+    expect((await call(wrong))?.status).toBe(401);
+    expect((await call("Bearer x"))?.status).toBe(401);
+    expect(await call(basic(passcode))).toBeNull();
+  });
+
+  it("limits failed attempts only, then makes even the right passcode wait", async () => {
+    const call = visitor();
+    for (let i = 0; i < limit * 2; i++) expect(await call(basic(passcode))).toBeNull();
+    for (let i = 0; i < limit * 2; i++) await call();
+    for (let i = 0; i < limit; i++) expect((await call(wrong))?.status).toBe(401);
+    const refused = await call(wrong);
+    expect(refused?.status).toBe(429);
+    expect(Number(refused?.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await call(basic(passcode)))?.status).toBe(429);
+    expect(await visitor()(basic(passcode))).toBeNull();
+  });
+
+  it("compares no more guesses than the limit when they arrive at once", async () => {
+    const call = visitor();
+    const answers = await Promise.all(Array.from({ length: limit + 15 }, () => call(wrong)));
+    expect(answers.filter((answer) => answer?.status === 401)).toHaveLength(limit);
+  });
+
+  it("shows nothing when no passcode is configured, or the count can't be kept", async () => {
+    const request = new Request("http://localhost:3100/console/dlq", {
+      headers: { authorization: basic(passcode) },
+    });
+    const noDatabase = () => {
+      throw new Error("no database");
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await consoleGate(request, "", noDatabase))?.status).toBe(503);
+    expect((await consoleGate(request, passcode, noDatabase))?.status).toBe(503);
+    vi.restoreAllMocks();
   });
 
   it("covers every console page", () => {
-    expect(config.matcher).toEqual([
-      "/console/approvals/:path*",
-      "/console/dlq",
-      "/console/deliveries/:path*",
-      "/console/corrections/:path*",
-    ]);
+    expect(config.matcher).toEqual(["/console/:path*"]);
   });
 });
 

@@ -32,6 +32,8 @@ export default defineConfig({
       LEAD_DAILY_CAP: "10000",
       // Every test submits from one address.
       RATE_LIMIT_SCALE: "100",
+      // The tests' own, so a console page can be opened and a developer's passcode is never used.
+      ADMIN_PASSCODE: "e2e-passcode-000000000000",
       // Empty, so a developer's .env can't make a browser test write to HubSpot.
       HUBSPOT_FORM_PORTAL_ID: "",
       BOOKING_BASE_URL: "http://127.0.0.1:3100",

@@ -109,7 +109,22 @@ describe("POST /api/sim/approvals", () => {
     );
   const stored = () => prisma.approval.count({ where: { agentRun: { proposalRunId: runId } } });
 
-  // A shared secret has no timestamp: the stale case is a secret that has been rotated out.
+  it("refuses the right secret with a stale timestamp, before parsing", async () => {
+    const stale = await simApprovals(
+      new Request("http://localhost:3100/api/sim/approvals", {
+        method: "POST",
+        headers: {
+          "x-sim-approval-secret": simSecret,
+          "x-webhook-timestamp": String(Date.now() - 3_600_000),
+        },
+        body: "{",
+      }),
+    );
+    expect(stale.status).toBe(401);
+    expect(await stored()).toBe(0);
+  });
+
+  // The secret is also checked on its own: a rotated-out one is refused.
   it.each([
     ["no secret", null],
     ["a wrong secret", "wrong-secret-000000000000000"],
