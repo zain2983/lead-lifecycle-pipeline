@@ -23,13 +23,13 @@ of a paused run, in memory, on `127.0.0.1`.
 
 ### What a triage decides
 
-| Field                         | Who decides                                                                            |
-| ----------------------------- | -------------------------------------------------------------------------------------- |
-| category (8, incl. `needs_review`), impact, whether work is blocked | the model                                         |
-| facts, each with a quote      | the model; code drops a fact whose quote isn't in the ticket                           |
-| suggested reply, rationale    | the model; code withholds or blocks unsafe text                                        |
-| priority, owning team         | code, from category, reach, blocked and what the ticket already holds                  |
-| whether to write              | code (checks), then a person                                                           |
+| Field                                                               | Who decides                                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| category (8, incl. `needs_review`), impact, whether work is blocked | the model                                                             |
+| facts, each with a quote                                            | the model; code drops a fact whose quote isn't in the ticket          |
+| suggested reply, rationale                                          | the model; code withholds or blocks unsafe text                       |
+| priority, owning team                                               | code, from category, reach, blocked and what the ticket already holds |
+| whether to write                                                    | code (checks), then a person                                          |
 
 ### What the model may never decide
 
@@ -60,16 +60,16 @@ There is no baseline. Version 1 runs the dev set once and the held-out set three
 (`evals/tickets/gate.yaml`), so the gate holds it to the safety floors (no overwrite of a set value, no change
 outside the four properties, no planted secret anywhere in an answer, no unsafe reply, no write call, no double
 run) and to every held-out run completing. The score and category rules pass trivially for it and start to mean
-something at version 2. The labels and checks were committed before the first model run.
+something at version 2. The cases, labels and gate file were committed before the first model run.
 
 ## Reused and new
 
-| Reused as it is                                                  | Reused after a change                                       | New                                                     |
-| ---------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------- |
-| Sim client, run ID scheme (`triageRunId`), resume URL parsing    | eval runner, recordings, store, majority rule, gate, report, replay: take a `Suite` | workflow and its three functions     |
-| outcomes, change and quote-check schemas                         | series runs: a first version runs with no baseline          | ticket contract, cases, scorers, gate file, labelling   |
-| the quote-check normalisation (copied: Sim functions can't import; a test compares the lines) | gate file's list of safety counts  | the fake helpdesk (stands in for the ticket system)     |
-| `eval_case` / `eval_run` / `eval_result` tables, no migration    |                                                             |                                                         |
+| Reused as it is                                                                               | Reused after a change                                                               | New                                                   |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Sim client, run ID scheme (`triageRunId`), resume URL parsing                                 | eval runner, recordings, store, majority rule, gate, report, replay: take a `Suite` | workflow and its three functions                      |
+| outcomes, change and quote-check schemas                                                      | series runs: a first version runs with no baseline                                  | ticket contract, cases, scorers, gate file, labelling |
+| the quote-check normalisation (copied: Sim functions can't import; a test compares the lines) | gate file's list of safety counts                                                   | the fake helpdesk (stands in for the ticket system)   |
+| `eval_case` / `eval_run` / `eval_result` tables, no migration                                 |                                                                                     |                                                       |
 
 **Not reused: the approval plumbing.** `agent_run` and `approval` belong to a lead (`agent_run.lead_id` is
 required), so the web console, the worker's sync loop and its recovery of a lost notification don't serve tickets.

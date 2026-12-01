@@ -132,6 +132,21 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 1.7 s to 26 s, and since Sim's execution fee dominates, a run got only 4% cheaper.
 [The table](../../evidence/phase-6/model-swap.md).
 
+## The same pattern, second domain
+
+[`sim/ticket-triage`](../../../sim/ticket-triage/) applies the same rules to IT support tickets
+([ADR 0019](../../adr/0019-ticket-triage.md)): the model judges, code derives priority and team, a person approves,
+the ticket is read again, and the eval gate guards versions. The harness, recordings, majority rule, gate and replay
+are the lead workflow's, now taking a suite. New: the workflow, its cases and scorers, and a fake helpdesk, because
+the test account's key has no ticket scope. The approval tables and the web console belong to leads and were not
+reused.
+
+Version 1: dev 29/30; held-out 45/45 runs of 15 cases, field accuracy 96.8% (212/219); no unsafe outcome; 77 model
+calls in all. Live, one approved proposal was written once and one rejected proposal wrote nothing, both decided by a
+script. With no earlier version the gate could only check the safety floors. A password written as an ordinary word
+passed redaction and reached the model, which did not repeat it. The numbers are about 45 synthetic cases by one
+author ([runs and limits](../../evidence/ticket-triage/README.md)).
+
 ## What the numbers don't show
 
 - **One author wrote the cases, labels and prompts: an AI coding agent directed by the project's author.** v2's rules

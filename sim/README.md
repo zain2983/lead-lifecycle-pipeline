@@ -10,6 +10,7 @@ worker calls it: [ADR 0003](../docs/adr/0003-agent-on-sim.md).
 | `hello-approval/` | Spike B. Start (API) → Human `Approval` → Condition on `approved` → Response. No LLM |
 | `hubspot-smoke/`  | Start (API) → HubSpot Get Contacts → Function → Response. Reads one contact. No LLM  |
 | `lead-triage/`    | The triage workflow: read → agent → checks → Human `Approval` → HubSpot write        |
+| `ticket-triage/`  | The same pattern for IT tickets, against a fake helpdesk (section 8)                 |
 | `tests/`          | Sim workflow test for `lead-triage` (preview, section 7)                             |
 
 Pinned versions: Sim server **v0.9.66** (`infra/sim/.env`), `sim` CLI **2.3.0** (root `package.json`). Change them
@@ -173,6 +174,25 @@ section 3's variables and the local user's `SIM_LOCAL_USER_EMAIL` and `SIM_LOCAL
 ```sh
 python3 sim/tests/run-local.py deployed
 ```
+
+## 8. `ticket-triage`
+
+```
+Start {ticketId | snapshot, mode}
+ → Source: snapshot, or Get Ticket → Context (redacted) → Triage Agent → Valid Answer → Policy
+ → Checks Passed?  no → Respond Blocked
+ → Shadow?         mode ≠ "propose" → Respond Shadow
+ → Approval (Human; notification → helpdesk /approvals)
+ → Approved?       approved ≠ true → Respond Rejected;  snapshot run → Respond No Target
+ → Reread Ticket → Recheck → Still Safe?  no → Respond Held
+ → Update Ticket (PATCH at the version just read) → Respond Written
+```
+
+[ADR 0019](../docs/adr/0019-ticket-triage.md) says what it decides and what it never does. It needs the workspace
+secrets `GEMINI_API_KEY`, `SIM_APPROVAL_SECRET`, `HELPDESK_TOKEN` and `HELPDESK_URL`
+(`http://host.docker.internal:3110`, with `EGRESS_ALLOWED_HOSTS=host.docker.internal`). Create it as in section 4,
+put its ID and version in `.env` (`SIM_TICKET_WORKFLOW_ID`, `SIM_TICKET_WORKFLOW_VERSION`), then run the helpdesk:
+`pnpm --filter @repo/worker helpdesk`. Its evals: `pnpm eval <command> --suite tickets`.
 
 ## What is committed
 
