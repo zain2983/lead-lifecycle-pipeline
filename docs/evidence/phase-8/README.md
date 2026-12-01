@@ -10,13 +10,13 @@
 
 ## What is built and tested
 
-| PLAN | What                                                                                                                                                                                                                                                                          | Where                                                     |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| 8.1  | `AttributionSession`, `ConsentRecord`, `Identifier`, `ConversionEvent`, `DeliveryAttempt`, `DeliveryStatus`, `CorrectionBatch`/`Item`, `ReconciliationRun`/`Row`; `lead.synthetic_key` unique per portal. One migration with hand-written RLS, CHECK constraints and triggers | `packages/db/prisma/migrations/20261128204000_tnt_model/` |
-| 8.2  | Signal design, including how the sales simulator's writes count as a person                                                                                                                                                                                                   | [`docs/signal-design.md`](../../signal-design.md)         |
-| 8.3  | `conversionEventId`                                                                                                                                                                                                                                                           | `packages/core/src/events.ts`                             |
-| 8.4  | Normalise per destination, hash once; golden tests from the platforms' published examples                                                                                                                                                                                     | `packages/identity/`                                      |
-| 8.6  | [ADR 0004](../../adr/0004-google-data-manager.md) (with the ingest rule), [ADR 0005](../../adr/0005-routing-policy.md)                                                                                                                                                        | `docs/adr/`                                               |
+| PLAN | What                                                                                                                                                                                                                                                                          | Where                                                      |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 8.1  | `AttributionSession`, `ConsentRecord`, `Identifier`, `ConversionEvent`, `DeliveryAttempt`, `DeliveryStatus`, `CorrectionBatch`/`Item`, `ReconciliationRun`/`Row`; `lead.synthetic_key` unique per portal. One migration with hand-written RLS, CHECK constraints and triggers | `packages/db/prisma/migrations/20261128204000_data_model/` |
+| 8.2  | Signal design, including how the sales simulator's writes count as a person                                                                                                                                                                                                   | [`docs/signal-design.md`](../../signal-design.md)          |
+| 8.3  | `conversionEventId`                                                                                                                                                                                                                                                           | `packages/core/src/events.ts`                              |
+| 8.4  | Normalise per destination, hash once; golden tests from the platforms' published examples                                                                                                                                                                                     | `packages/identity/`                                       |
+| 8.6  | [ADR 0004](../../adr/0004-google-data-manager.md) (with the ingest rule), [ADR 0005](../../adr/0005-routing-policy.md)                                                                                                                                                        | `docs/adr/`                                                |
 
 **Not built** (later phases): capture, routing code, any ad-platform client, correction files, reconciliation. The
 new tables have no writer yet, except that a privacy deletion now removes a lead's identifiers. The sales-simulator
@@ -39,7 +39,7 @@ pnpm --filter @repo/db migrate:deploy
 pnpm --filter @repo/db exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script
 pnpm --filter @repo/identity exec vitest run --reporter=verbose
 pnpm --filter @repo/core exec vitest run events --reporter=verbose
-pnpm --filter @repo/db exec vitest run tnt-constraints rls erd --reporter=verbose
+pnpm --filter @repo/db exec vitest run data-model-constraints rls erd --reporter=verbose
 pnpm exec tsx docs/evidence/phase-8/spike-d/build-requests.ts
 ```
 
