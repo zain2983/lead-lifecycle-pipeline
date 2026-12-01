@@ -7,7 +7,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --filter=@repo/web",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -22,6 +22,8 @@
     "db:validate": "pnpm --filter @repo/db run validate",
     "db:migrate": "pnpm --filter @repo/db run migrate:dev",
     "db:deploy": "pnpm --filter @repo/db run migrate:deploy",
+    "setup:local": "pnpm db:up && pnpm db:generate && pnpm db:deploy && pnpm --filter @repo/queue run migrate",
+    "demo:seed": "pnpm --filter @repo/worker run demo:seed",
     "ops": "pnpm --filter @repo/worker run ops",
     "eval": "pnpm --filter @repo/evals run eval",
     "scenario": "pnpm --filter @repo/worker run scenario",
