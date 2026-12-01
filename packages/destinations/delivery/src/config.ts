@@ -1,10 +1,18 @@
 import type { Env } from "@repo/core";
+import {
+  createGoHighLevelReader,
+  createGoHighLevelTokens,
+  gohighlevelConfig,
+  prismaGoHighLevelTokenStore,
+} from "@repo/crm-gohighlevel";
 import { salesforceConfig } from "@repo/crm-salesforce";
+import type { PrismaClient } from "@repo/db";
 import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-datamanager";
 import { createMetaClient } from "@repo/dest-meta-capi";
 import { createMicrosoftAdsClient, microsoftTokenSource } from "@repo/dest-microsoft-ads";
 import { createTikTokClient } from "@repo/dest-tiktok-events";
 import type {
+  GoHighLevelDelivery,
   GoogleDelivery,
   MetaDelivery,
   MicrosoftDelivery,
@@ -168,4 +176,43 @@ export function salesforceFromEnv(env: Env<"salesforceMapping">): SalesforceDeli
       wonStageNames: env.SALESFORCE_WON_STAGES,
     }),
   };
+}
+
+/** What the record reads need besides the app's credentials: the stored install and its key. */
+export interface GoHighLevelInstall {
+  prisma: PrismaClient;
+  /** TOKEN_ENCRYPTION_KEY, decoded. */
+  encryptionKey: Uint8Array;
+  log?: (event: Record<string, unknown>) => void;
+}
+
+/**
+ * Undefined without a location ID. Throws on ambiguous settings (see `gohighlevelConfig`). The reader needs
+ * the app's client ID and secret and the stored install; without them nothing is read back.
+ */
+export function gohighlevelFromEnv(
+  env: Env<"gohighlevelMapping"> & Partial<Env<"gohighlevelOAuth">>,
+  install?: GoHighLevelInstall,
+): GoHighLevelDelivery | undefined {
+  if (!env.GHL_LOCATION_IDS) return undefined;
+  const config = gohighlevelConfig({
+    locationIds: env.GHL_LOCATION_IDS,
+    salesPipelineIds: env.GHL_SALES_PIPELINE_IDS,
+    simulatedSalesPipelineIds: env.GHL_SIM_PIPELINE_IDS,
+    mqlStageIds: env.GHL_MQL_STAGE_IDS,
+    sqlStageIds: env.GHL_SQL_STAGE_IDS,
+    showedStageIds: env.GHL_SHOWED_STAGE_IDS,
+    wonStageIds: env.GHL_WON_STAGE_IDS,
+  });
+  const { GHL_CLIENT_ID: clientId, GHL_CLIENT_SECRET: clientSecret } = env;
+  if (!install || !clientId || !clientSecret) return { config };
+  const tokens = createGoHighLevelTokens({
+    clientId,
+    clientSecret,
+    tokenUrl: env.GHL_TOKEN_URL,
+    encryptionKey: install.encryptionKey,
+    store: prismaGoHighLevelTokenStore(install.prisma),
+    log: install.log,
+  });
+  return { config, reader: createGoHighLevelReader({ tokens, baseUrl: env.GHL_API_BASE_URL }) };
 }

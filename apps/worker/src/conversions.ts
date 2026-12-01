@@ -4,6 +4,7 @@ import type { PrismaClient } from "@repo/db";
 import {
   conversionHandlers,
   type DeliveryDeps,
+  gohighlevelFromEnv,
   googleFromEnv,
   metaFromEnv,
   microsoftFromEnv,
@@ -46,6 +47,8 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
       "tiktokEvents",
       "conversionMapping",
       "salesforceMapping",
+      "gohighlevelMapping",
+      "gohighlevelOAuth",
     ],
     source,
   );
@@ -79,6 +82,11 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
     microsoft,
     tiktok,
     salesforce: salesforceFromEnv(env),
+    gohighlevel: gohighlevelFromEnv(env, {
+      prisma,
+      encryptionKey: parseEncryptionKey(hubspot.TOKEN_ENCRYPTION_KEY),
+      log,
+    }),
     schedule: async ({ queue, data, id, singletonKey, startAfter }) => {
       // The same ID twice makes one job.
       await boss().send(queue, data, { id, singletonKey, startAfter });

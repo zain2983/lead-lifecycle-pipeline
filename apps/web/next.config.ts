@@ -18,6 +18,7 @@ const config: NextConfig = {
     "@repo/capture",
     "@repo/core",
     "@repo/corrections",
+    "@repo/crm-gohighlevel",
     "@repo/crm-hubspot",
     "@repo/db",
     "@repo/delivery",

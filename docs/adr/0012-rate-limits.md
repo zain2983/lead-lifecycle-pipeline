@@ -28,8 +28,9 @@ Option 3: table `rate_limit_window (route, client_hash, window_start, count)`, r
 | `console`      | `POST /api/console/approvals/*`, `corrections/*` | 10 a minute              |
 | `oauth`        | `GET /api/hubspot/oauth/start`, `callback`       | 10 a minute              |
 | `console_auth` | wrong Basic auth on `/console/*` (`proxy.ts`)    | 20 per 5 minutes         |
+| `gohighlevel`  | refused `POST /api/webhooks/gohighlevel`         | 300 a minute             |
 
-- **No limit** on the signed routes (a refused signature costs one hash and no database; limiting HubSpot would
+- **No limit** on the other signed routes (a refused signature costs one hash and no database; limiting HubSpot would
   drop deliveries), or on `/api/health`, `/go/*` and the pixel stub, which touch no database.
 - **The key is a hash.** HMAC-SHA256 over the route, the window and the address, keyed from `DATABASE_URL`, so
   no new secret. A stored row can't be turned back into an address without that secret, and two windows of one
@@ -38,6 +39,10 @@ Option 3: table `rate_limit_window (route, client_hash, window_start, count)`, r
 - **The address** is `x-real-ip` on Vercel, which Vercel sets. Elsewhere it is `x-forwarded-for`, which a caller
   can forge: another host would need its own trusted header before relying on these limits.
 - `RATE_LIMIT_SCALE` multiplies the limits off Vercel, for the browser tests.
+
+`gohighlevel` ([ADR 0018](0018-gohighlevel.md)) is the exception among signed routes: every request is counted
+before the signature check and given back when the signature holds, as `console_auth` does. Forgeries are
+bounded; genuine deliveries aren't, unless more than the limit are in flight from one address at once.
 
 `console_auth` (added 2026-12-01) counts an attempt before the passcode is compared and takes it back when it was
 right, so concurrent guesses are bounded too; once spent, the right passcode waits as well. A request with no

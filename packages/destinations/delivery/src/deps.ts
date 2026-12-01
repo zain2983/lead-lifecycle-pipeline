@@ -1,3 +1,4 @@
+import type { GoHighLevelConfig, GoHighLevelReader } from "@repo/crm-gohighlevel";
 import type { HubSpotClient } from "@repo/crm-hubspot";
 import type { SalesforceConfig, SalesforceRecordReader } from "@repo/crm-salesforce";
 import type { PrismaClient } from "@repo/db";
@@ -40,6 +41,12 @@ export interface SalesforceDelivery {
   reader?: SalesforceRecordReader;
 }
 
+export interface GoHighLevelDelivery {
+  config: GoHighLevelConfig;
+  /** Absent (no app credentials): nothing is read back from HighLevel. */
+  reader?: GoHighLevelReader;
+}
+
 export interface FollowUp {
   queue: string;
   data: DeliveryJobData;
@@ -64,6 +71,8 @@ export interface DeliveryDeps {
   tiktok?: TikTokDelivery;
   /** Absent: Salesforce isn't set up, and its jobs are dead-lettered for replay. */
   salesforce?: SalesforceDelivery;
+  /** Absent: GoHighLevel isn't set up, and its jobs are dead-lettered for replay. */
+  gohighlevel?: GoHighLevelDelivery;
   /** Send a later job (a status poll, or a send that has to wait). */
   schedule: (followUp: FollowUp) => Promise<void>;
   now?: () => Date;

@@ -12,7 +12,13 @@ import { deliver, pollGoogle, QUEUE_OF, RetryableDeliveryError } from "./deliver
 import type { DeliveryDeps } from "./deps.ts";
 import { type RecordOutcome, recordConversion } from "./events.ts";
 import { fanOut } from "./fan-out.ts";
-import { type DeliveryJobData, parseDeliveryJob, salesforceJobKey } from "./jobs.ts";
+import { recordGoHighLevelConversion } from "./gohighlevel.ts";
+import {
+  type DeliveryJobData,
+  gohighlevelJobKey,
+  parseDeliveryJob,
+  salesforceJobKey,
+} from "./jobs.ts";
 import { recordSalesforceConversion } from "./salesforce.ts";
 
 const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
@@ -24,13 +30,41 @@ const describeEvent = ({ event }: Extract<RecordOutcome, { outcome: "event" }>) 
   recordedBy: event.recordedBy,
 });
 
-const recordChange = (
-  deps: DeliveryDeps,
-  data: Extract<DeliveryJobData, { kind: "crm_change" | "salesforce_change" }>,
-) =>
-  data.kind === "salesforce_change"
-    ? recordSalesforceConversion(deps, data)
-    : recordConversion(deps, data);
+type ChangeJobData = Extract<
+  DeliveryJobData,
+  { kind: "crm_change" | "salesforce_change" | "gohighlevel_change" }
+>;
+
+function recordChange(deps: DeliveryDeps, data: ChangeJobData) {
+  switch (data.kind) {
+    case "crm_change":
+      return recordConversion(deps, data);
+    case "salesforce_change":
+      return recordSalesforceConversion(deps, data);
+    case "gohighlevel_change":
+      return recordGoHighLevelConversion(deps, data);
+  }
+}
+
+/** The FIFO key of the record a change belongs to: its sends keep its order. */
+async function changeKey(deps: DeliveryDeps, data: ChangeJobData): Promise<string> {
+  switch (data.kind) {
+    case "crm_change":
+      return conversionJobKey(data.portalId, data.objectType, data.objectId);
+    case "salesforce_change":
+      return salesforceJobKey(
+        await deps.prisma.salesforceChangeEvent.findUniqueOrThrow({
+          where: { id: BigInt(data.changeId) },
+        }),
+      );
+    case "gohighlevel_change":
+      return gohighlevelJobKey(
+        await deps.prisma.goHighLevelEvent.findUniqueOrThrow({
+          where: { id: BigInt(data.ghlChangeId) },
+        }),
+      );
+  }
+}
 
 /** The job's output and log line, and HubSpot failures turned into their error classes. */
 function logged(
@@ -62,8 +96,8 @@ function logged(
 }
 
 /**
- * The `conversion-record` queue: a `crm_change` or `salesforce_change` job records the conversion event (if
- * the change is one), reading the CRM once, and fans it out to the destinations; a `fan_out` job does the
+ * The `conversion-record` queue: a `crm_change`, `salesforce_change` or `gohighlevel_change` job records the
+ * conversion event (if the change is one), reading the CRM once, and fans it out to the destinations; a `fan_out` job does the
  * second half for a website `lead`. The job's output and log line hold IDs, states and reason codes only.
  */
 export function createRecordHandler(deps: DeliveryDeps): JobHandler {
@@ -83,14 +117,7 @@ export function createRecordHandler(deps: DeliveryDeps): JobHandler {
     }
     const recorded = await recordChange(deps, data);
     if (recorded.outcome === "skipped") return { ...recorded };
-    const singletonKey =
-      data.kind === "crm_change"
-        ? conversionJobKey(data.portalId, data.objectType, data.objectId)
-        : salesforceJobKey(
-            await deps.prisma.salesforceChangeEvent.findUniqueOrThrow({
-              where: { id: BigInt(data.changeId) },
-            }),
-          );
+    const singletonKey = await changeKey(deps, data);
     const destinations = await fanOut(deps, recorded.event.id, { jobId: job.id, singletonKey });
     return { ...describeEvent(recorded), destinations };
   });

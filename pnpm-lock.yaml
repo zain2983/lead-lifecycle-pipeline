@@ -86,6 +86,9 @@ importers:
       '@repo/corrections':
         specifier: workspace:*
         version: link:../../packages/corrections
+      '@repo/crm-gohighlevel':
+        specifier: workspace:*
+        version: link:../../packages/crm-gohighlevel
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../packages/crm-hubspot
@@ -159,6 +162,9 @@ importers:
       '@repo/corrections':
         specifier: workspace:*
         version: link:../../packages/corrections
+      '@repo/crm-gohighlevel':
+        specifier: workspace:*
+        version: link:../../packages/crm-gohighlevel
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../packages/crm-hubspot
@@ -463,6 +469,9 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../../core
+      '@repo/crm-gohighlevel':
+        specifier: workspace:*
+        version: link:../../crm-gohighlevel
       '@repo/crm-hubspot':
         specifier: workspace:*
         version: link:../../crm-hubspot

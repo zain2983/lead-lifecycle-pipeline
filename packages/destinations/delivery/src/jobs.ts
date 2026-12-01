@@ -7,15 +7,23 @@ export interface SalesforceChangeJobData {
   changeId: string;
 }
 
+/** A stored GoHighLevel delivery (`gohighlevel_event.id`) that may be a conversion. */
+export interface GoHighLevelChangeJobData {
+  kind: "gohighlevel_change";
+  /** Not `changeId`: that is a Salesforce row's, and the two count from 1 each. */
+  ghlChangeId: string;
+}
+
 /**
  * The jobs on the `conversion-*` queues. On `conversion-record`: `crm_change` from the webhook intake,
- * `salesforce_change` from the Salesforce subscription, `fan_out` for a website `lead` made by the form.
+ * `salesforce_change` from the Salesforce subscription, `gohighlevel_change` from GoHighLevel's webhook, `fan_out` for a website `lead` made by the form.
  * On a destination's queue: `send` and `poll`. (A destination queue still takes a change itself, for jobs
  * queued before `conversion-record`.) No job holds personal data.
  */
 export type DeliveryJobData =
   | ConversionCrmJobData
   | SalesforceChangeJobData
+  | GoHighLevelChangeJobData
   | { kind: "fan_out"; conversionEventId: string }
   | { kind: "send"; conversionEventId: string }
   | {
@@ -50,6 +58,9 @@ export function parseDeliveryJob(data: unknown): DeliveryJobData {
     case "salesforce_change":
       need("changeId", NUMERIC);
       break;
+    case "gohighlevel_change":
+      need("ghlChangeId", NUMERIC);
+      break;
     case "fan_out":
     case "send":
       need("conversionEventId", UUID);
@@ -69,6 +80,10 @@ export function parseDeliveryJob(data: unknown): DeliveryJobData {
 /** The FIFO key of one Salesforce record's jobs. */
 export const salesforceJobKey = (row: { orgId: string; recordId: string }) =>
   `sf:${row.orgId}:${row.recordId}`;
+
+/** The FIFO key of one GoHighLevel opportunity's jobs. */
+export const gohighlevelJobKey = (row: { locationId: string; objectId: string }) =>
+  `ghl:${row.locationId}:${row.objectId}`;
 
 /** The job that fans a website `lead` out to the destinations. */
 export function fanOutJob(queue: string, conversionEventId: string) {

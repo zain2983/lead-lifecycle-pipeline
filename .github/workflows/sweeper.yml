@@ -74,6 +74,16 @@ jobs:
           SALESFORCE_SQL_LEAD_STATUSES: ${{ vars.SALESFORCE_SQL_LEAD_STATUSES }}
           SALESFORCE_SHOWED_STAGES: ${{ vars.SALESFORCE_SHOWED_STAGES }}
           SALESFORCE_WON_STAGES: ${{ vars.SALESFORCE_WON_STAGES }}
+          # GoHighLevel, the same way: without a location ID its queued jobs are dead-lettered as `config`.
+          GHL_LOCATION_IDS: ${{ vars.GHL_LOCATION_IDS }}
+          GHL_SALES_PIPELINE_IDS: ${{ vars.GHL_SALES_PIPELINE_IDS }}
+          GHL_SIM_PIPELINE_IDS: ${{ vars.GHL_SIM_PIPELINE_IDS }}
+          GHL_MQL_STAGE_IDS: ${{ vars.GHL_MQL_STAGE_IDS }}
+          GHL_SQL_STAGE_IDS: ${{ vars.GHL_SQL_STAGE_IDS }}
+          GHL_SHOWED_STAGE_IDS: ${{ vars.GHL_SHOWED_STAGE_IDS }}
+          GHL_WON_STAGE_IDS: ${{ vars.GHL_WON_STAGE_IDS }}
+          GHL_CLIENT_ID: ${{ secrets.GHL_CLIENT_ID }}
+          GHL_CLIENT_SECRET: ${{ secrets.GHL_CLIENT_SECRET }}
           META_DATASET_ID: ${{ secrets.META_DATASET_ID }}
           META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
           META_TEST_EVENT_CODE: ${{ secrets.META_TEST_EVENT_CODE }}
