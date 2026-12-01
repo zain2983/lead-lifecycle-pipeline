@@ -32,6 +32,8 @@ no evidence, so it holds.
   event ID). Google recommends the order ID, it is the only key for `gbraid` clicks, and the file then holds no
   click ID or personal data.
 - **Meta:** no retraction or restatement; every event that was or may have been sent gets a `not_correctable` item.
+- **Microsoft and TikTok** (added 2026-12-01, [ADR 0015](0015-microsoft-ads-and-tiktok.md)): Microsoft takes
+  both kinds through its API (path `microsoft_api`); TikTok events are `not_correctable`.
 
 ## Google's answer to an uploaded file (added 2026-12-01)
 

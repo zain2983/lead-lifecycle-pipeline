@@ -101,6 +101,9 @@ Our choices, in the existing flow (prepare, a person approves, submit):
 - Both kinds only while the ledger shows the original `accepted`, and 24 hours after it reached Microsoft (a
   conversion takes up to six hours to appear; an adjustment that finds nothing fails as
   `AdjustmentOriginalNotFound` in the error reporting).
+- An original that was never sent gets no Microsoft item (delivery withholds the retracted lead's events from
+  then on); one still `pending` or `unknown` waits; a refused one is `cannot_adjust_original_not_recorded`.
+  `corrections check` has nothing to ask Microsoft.
 - An answer without errors leaves the item `submitted`, never `applied`: the API doesn't say it matched.
 - No restatement on a sensitive site (table values only). Consent is read again before a restatement; a
   retraction removes data and is sent whatever the consent now is.

@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { approvalDiffSchema } from "@repo/agent-runtime";
 import {
+  type AdDestinationName,
   type ConfirmationKind,
   DISPOSITION_RULE_VERSION,
   type Disposition,
@@ -10,6 +11,7 @@ import {
   platformEventName,
 } from "@repo/core";
 import type { Prisma, PrismaClient } from "@repo/db";
+import { MICROSOFT_MAX_AGE_MS } from "@repo/dest-microsoft-ads";
 import {
   ADJUSTMENT_TEMPLATE_VERSION,
   ADJUSTMENT_WINDOW_MS,
@@ -32,7 +34,9 @@ import type { ItemRecord } from "./review.ts";
  *   the same, and delivery withholds the original from now on.
  * - **Google, restatement:** through Data Manager, only where the ledger shows the original as `accepted`.
  * - Both wait 24 hours after the conversion reached Google, and anything past 54 days is quarantined.
- * - **Meta:** whatever was sent is recorded as `not_correctable`.
+ * - **Microsoft** (ADR 0015): a retraction or restatement through its API, only where the ledger shows the
+ *   original as `accepted`, 24 hours after it reached Microsoft and within 90 days.
+ * - **Meta and TikTok:** whatever was sent is recorded as `not_correctable`.
  */
 export interface Confirmation {
   kind: ConfirmationKind;
@@ -77,8 +81,8 @@ export interface PrepareOptions {
 
 export interface PreparedBatch {
   id: string;
-  destination: "google" | "meta";
-  path: "ui_file" | "data_manager" | "not_correctable";
+  destination: AdDestinationName;
+  path: "ui_file" | "data_manager" | "microsoft_api" | "not_correctable";
   items: { conversionEventId: string; status: string; inFile: boolean; why: string }[];
   filePath: string | null;
 }
@@ -187,14 +191,20 @@ const eventsOf = (tx: Tx, leadId: string) =>
       lead: { include: { site: true } },
       deliveryStatuses: true,
       deliveryAttempts: { orderBy: { id: "asc" } },
-      correctionItems: { include: { batch: { select: { decision: true, path: true } } } },
+      correctionItems: { include: { batch: { select: { decision: true, destination: true } } } },
     },
     orderBy: [{ eventTime: "asc" }, { id: "asc" }],
   });
 type Event = Awaited<ReturnType<typeof eventsOf>>[number];
 
+/** Platforms with no way to retract or restate a sent event, in words. */
+const NOT_CORRECTABLE = {
+  meta: "not correctable on Meta: the Conversions API has no retraction or restatement",
+  tiktok: "not correctable on TikTok: the Events API documents no retraction or restatement",
+} as const;
+
 /** What the ledger knows about the original at one destination. */
-function original(event: Event, destination: "google" | "meta") {
+function original(event: Event, destination: AdDestinationName) {
   const status = event.deliveryStatuses.find((s) => s.destination === destination);
   const sends = event.deliveryAttempts.filter(
     (a) => a.destination === destination && a.mode !== "validate_only",
@@ -214,7 +224,7 @@ function original(event: Event, destination: "google" | "meta") {
 
 interface Draft {
   conversionEventId: string;
-  destination: "google" | "meta";
+  destination: AdDestinationName;
   path: PreparedBatch["path"];
   kind: "retract" | "restate";
   reason: "spam" | "test" | "refund";
@@ -291,14 +301,14 @@ export async function prepareCorrections(
             continue;
           }
         }
-        const done = (destination: "google" | "meta") =>
+        const done = (destination: AdDestinationName) =>
           live.some(
             (item) =>
               item.kind === decision.action &&
-              (item.batch.path === "not_correctable") === (destination === "meta") &&
+              item.batch.destination === destination &&
               (!restate || Number(item.restatedValue) === total),
           );
-        const base = (destination: "google" | "meta") => {
+        const base = (destination: AdDestinationName) => {
           const state = original(event, destination);
           return {
             conversionEventId: event.id,
@@ -310,18 +320,52 @@ export async function prepareCorrections(
             record: {
               confirmation: { ...confirmation, at: confirmation.at.toISOString() },
               original: { state: state.state, ingestSent: state.ingestSent, reason: state.reason },
-              deadline: new Date(event.eventTime.getTime() + ADJUSTMENT_WINDOW_MS).toISOString(),
+              deadline: new Date(
+                event.eventTime.getTime() +
+                  (destination === "microsoft" ? MICROSOFT_MAX_AGE_MS : ADJUSTMENT_WINDOW_MS),
+              ).toISOString(),
               why: "",
             } as ItemRecord,
           };
         };
 
-        const meta = original(event, "meta");
-        if (meta.mayHaveIt && !done("meta")) {
-          const draft = base("meta");
-          draft.record.why =
-            "not correctable on Meta: the Conversions API has no retraction or restatement";
-          drafts.push({ ...draft, path: "not_correctable", status: "not_correctable" });
+        const waitFor = (why: string, until: Date | null) =>
+          out.waiting.push({ conversionEventId: event.id, why, until });
+
+        for (const destination of ["meta", "tiktok"] as const) {
+          if (original(event, destination).mayHaveIt && !done(destination)) {
+            const draft = base(destination);
+            draft.record.why = NOT_CORRECTABLE[destination];
+            drafts.push({ ...draft, path: "not_correctable", status: "not_correctable" });
+          }
+        }
+
+        const microsoft = original(event, "microsoft");
+        // Nothing sent: no item. Delivery withholds a retracted lead's events from then on.
+        if (microsoft.mayHaveIt && !done("microsoft")) {
+          const draft = base("microsoft");
+          const add = (status: string, why: string) => {
+            draft.record.why = why;
+            drafts.push({ ...draft, path: "microsoft_api", status });
+          };
+          const reached = Math.max(event.eventTime.getTime(), microsoft.sentAt?.getTime() ?? 0);
+          if (microsoft.state === "pending" || microsoft.state === "unknown") {
+            waitFor(`Microsoft's answer for the original is still ${microsoft.state}`, null);
+          } else if (microsoft.state !== "accepted" && microsoft.state !== "duplicate") {
+            add(
+              "cannot_adjust_original_not_recorded",
+              `the ledger shows the original as ${microsoft.state}, not accepted`,
+            );
+          } else if (now.getTime() - event.eventTime.getTime() > MICROSOFT_MAX_AGE_MS) {
+            add("quarantined_outside_window", "older than the 90 days Microsoft takes");
+          } else if (now.getTime() - reached < MIN_ADJUSTMENT_AGE_MS) {
+            waitFor(
+              "less than 24 hours since the conversion reached Microsoft",
+              new Date(reached + MIN_ADJUSTMENT_AGE_MS),
+            );
+          } else {
+            add("prepared", `${decision.action}: the ledger shows the original as accepted`);
+          }
         }
 
         if (done("google")) {
@@ -335,9 +379,6 @@ export async function prepareCorrections(
           draft.record.why = why;
           drafts.push({ ...draft, path, status });
         };
-        const waitFor = (why: string, until: Date | null) =>
-          out.waiting.push({ conversionEventId: event.id, why, until });
-
         if (google.inFlight) {
           waitFor("the original is being sent right now", null);
           continue;

@@ -320,6 +320,9 @@ importers:
       '@repo/dest-google-datamanager':
         specifier: workspace:*
         version: link:../destinations/google-datamanager
+      '@repo/dest-microsoft-ads':
+        specifier: workspace:*
+        version: link:../destinations/microsoft-ads
     devDependencies:
       '@repo/dest-meta-capi':
         specifier: workspace:*

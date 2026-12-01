@@ -10,6 +10,7 @@ import {
   fileSha256,
   listBatches,
   type ManualDisposition,
+  type MicrosoftAdjustDeps,
   type PrepareResult,
   parseUploadResults,
   parseUtcOffset,
@@ -18,12 +19,13 @@ import {
   recordUpload,
   recordUploadResults,
   recordUploadStatus,
+  submitMicrosoftAdjustments,
   submitRestatements,
   type UploadOutcome,
 } from "@repo/corrections";
 import { HubSpotTokenManager, parseEncryptionKey, prismaOAuthTokenStore } from "@repo/crm-hubspot";
 import type { PrismaClient } from "@repo/db";
-import { googleFromEnv } from "@repo/delivery";
+import { googleFromEnv, microsoftFromEnv } from "@repo/delivery";
 import { withOpsDb } from "./db.ts";
 
 export const CORRECTIONS_USAGE = `usage: pnpm ops corrections <command>
@@ -44,7 +46,8 @@ export const CORRECTIONS_USAGE = `usage: pnpm ops corrections <command>
                  Results text equals --success-text become applied, other text rejected; without it the text
                  is kept and the status stays. The format is UNVERIFIED (ADR 0011).
                  --event <conversion event id> --status applied|rejected --note <what Google showed>
-  submit --batch <id>      send an approved restatement batch through Data Manager.
+  submit --batch <id>      send an approved restatement batch through Data Manager, or an approved Microsoft
+                 batch (retractions and restatements) through its API.
   check --batch <id>       ask Google what became of submitted restatements.`;
 
 export type CorrectionsArgs =
@@ -205,10 +208,9 @@ export function formatPrepared(result: PrepareResult): string {
   return lines.join("\n");
 }
 
-function restateDeps(prisma: PrismaClient): RestateDeps {
-  const env = loadEnv(["hubspotTokenRefresh", "hubspotApi", "googleDataManager"]);
-  const google = googleFromEnv(env);
-  if (!google) throw new Error("Google Data Manager credentials are not set: nothing was sent");
+/** A HubSpot client per portal, for reading the click ID again at send time. */
+function hubspotClients(prisma: PrismaClient): RestateDeps["clientFor"] {
+  const env = loadEnv(["hubspotTokenRefresh", "hubspotApi"]);
   const tokens = new HubSpotTokenManager({
     clientId: env.HUBSPOT_CLIENT_ID,
     clientSecret: env.HUBSPOT_CLIENT_SECRET,
@@ -216,11 +218,20 @@ function restateDeps(prisma: PrismaClient): RestateDeps {
     encryptionKey: parseEncryptionKey(env.TOKEN_ENCRYPTION_KEY),
     store: prismaOAuthTokenStore(prisma),
   });
-  return {
-    prisma,
-    google,
-    clientFor: (portalId) => tokens.clientFor(portalId, { baseUrl: env.HUBSPOT_API_BASE_URL }),
-  };
+  return (portalId) => tokens.clientFor(portalId, { baseUrl: env.HUBSPOT_API_BASE_URL });
+}
+
+function restateDeps(prisma: PrismaClient): RestateDeps {
+  const google = googleFromEnv(loadEnv(["googleDataManager"]));
+  if (!google) throw new Error("Google Data Manager credentials are not set: nothing was sent");
+  return { prisma, google, clientFor: hubspotClients(prisma) };
+}
+
+function microsoftDeps(prisma: PrismaClient): MicrosoftAdjustDeps {
+  const microsoft = microsoftFromEnv(loadEnv(["microsoftAds"]));
+  if (!microsoft)
+    throw new Error("Microsoft Advertising credentials are not set: nothing was sent");
+  return { prisma, microsoft, clientFor: hubspotClients(prisma) };
 }
 
 /** Record the upload (the first time) and whatever Google's answer was brought with it. */
@@ -292,8 +303,18 @@ export async function runCorrections(args: CorrectionsArgs): Promise<boolean> {
         return;
       case "submit":
       case "check": {
-        const run = args.command === "submit" ? submitRestatements : checkRestatements;
-        for (const item of await run(restateDeps(prisma), args.batchId)) {
+        const batch = await prisma.correctionBatch.findUnique({ where: { id: args.batchId } });
+        const microsoft = batch?.path === "microsoft_api";
+        if (microsoft && args.command === "check") {
+          throw new Error("Microsoft answers at once: there is no status to ask for");
+        }
+        const items = microsoft
+          ? await submitMicrosoftAdjustments(microsoftDeps(prisma), args.batchId)
+          : await (args.command === "submit" ? submitRestatements : checkRestatements)(
+              restateDeps(prisma),
+              args.batchId,
+            );
+        for (const item of items) {
           console.log(redactText(`${item.itemId}  ${item.status}  ${item.why ?? ""}`));
         }
       }
