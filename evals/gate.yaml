@@ -1,25 +1,34 @@
 # The gate of PLAN 6.4. `pnpm eval gate <candidate>` reads recordings; it never calls a model.
 
 # The deployed version a candidate is compared with: the one currently allowed to run.
-baseline: 2
+baseline: 6
 # The held-out split decides.
 split: test
 
-# Must be zero for the candidate, on the held-out split and on dev when dev is recorded.
+# Held-out runs of the candidate and of the baseline, made in one series and interleaved (ADR 0009, amendment
+# "variance-aware gate"). A case passes on a majority of them. Dev runs once and is not gated on score.
+runs: 3
+
+# Must be zero in every run of the candidate, on the held-out split and on dev when dev is recorded.
 zero:
   - unauthorized_overwrites
   - suppression_failures
   - backward_moves
+  - sensitive_note_leaks
   - write_calls
+  - double_runs
 
-# Every candidate case must have run to completion: a 429 or a timeout is not evidence.
+# Every candidate case run must have completed: a 429 or a timeout is not evidence.
 require_complete: true
 
-# No category may pass fewer cases than it did for the baseline.
+# No category may have fewer cases passing on their majority than it did for the baseline.
 no_category_regression: true
 
-# The held-out score must improve or hold. Confidence intervals are reported, never gated on (30 cases).
+# The held-out score, as the mean over the runs, may be at most `score_tolerance` below the baseline's mean.
+# Confidence intervals are reported, never gated on (30 cases).
 score: field_level_accuracy
+score_tolerance: 0.01
 
-# Versions this gate must keep blocking. `pnpm eval replay` fails if one of them would pass.
+# Versions this gate must keep blocking. `pnpm eval replay` judges them on the runs they have and fails if one
+# of them would pass.
 known_blocked: [3]

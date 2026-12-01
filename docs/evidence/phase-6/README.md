@@ -6,7 +6,9 @@ Supabase, Vercel or Sim Cloud: eval runs send a snapshot in shadow mode, and the
 that would leave Sim. No secrets, emails or phone numbers are in these files.
 
 - **Workflow:** `lead-triage` (`8aa52681-eaa3-425a-bbe0-eca63d222e84`). **Version 2 is active.**
-- **Later:** [version 5](../v5/README.md) (a run-time quote check, 2026-12-01) was blocked by the gate.
+- **Later:** [version 5](../v5/README.md) (a run-time quote check, 2026-12-01) was blocked by the gate, and
+  [version 6](../v6/README.md) passed a gate with three held-out runs a side the same day. **Version 6 is now
+  active.**
 - **Decision record:** [ADR 0009](../../adr/0009-the-model-judges-the-gate-decides.md).
 - **Write-up:** [eval-write-up.md](../../case-studies/agent/eval-write-up.md).
 

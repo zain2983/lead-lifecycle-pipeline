@@ -155,6 +155,7 @@ Current record: ${context.result.current}`,
         proposal: policy.result.proposal,
         checks: policy.result.checks,
         changes: policy.result.changes,
+        quoteCheck: policy.result.quoteCheck,
       },
     })
     // Fail safe: only an exact `propose` may reach a person and a write.
@@ -167,6 +168,7 @@ Current record: ${context.result.current}`,
         proposal: policy.result.proposal,
         checks: policy.result.checks,
         changes: policy.result.changes,
+        quoteCheck: policy.result.quoteCheck,
       },
     })
     const approval = human('Approval', {
@@ -205,6 +207,7 @@ Current record: ${context.result.current}`,
         proposal: policy.result.proposal,
         checks: policy.result.checks,
         changes: policy.result.changes,
+        quoteCheck: policy.result.quoteCheck,
       },
     })
     const noTarget = response('Respond No Target', {
@@ -215,6 +218,7 @@ Current record: ${context.result.current}`,
         proposal: policy.result.proposal,
         checks: policy.result.checks,
         changes: policy.result.changes,
+        quoteCheck: policy.result.quoteCheck,
       },
     })
     const reread = hubspot.getContacts(
@@ -245,6 +249,7 @@ Current record: ${context.result.current}`,
         proposal: policy.result.proposal,
         checks: policy.result.checks,
         changes: policy.result.changes,
+        quoteCheck: policy.result.quoteCheck,
         written: recheck.result.properties,
       },
     })
@@ -256,6 +261,7 @@ Current record: ${context.result.current}`,
         proposal: policy.result.proposal,
         checks: policy.result.checks,
         changes: policy.result.changes,
+        quoteCheck: policy.result.quoteCheck,
         detail: t`${recheck.result.detail}`,
       },
     })

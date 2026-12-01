@@ -6,7 +6,7 @@ import { compareSection, scoreRecording } from "../src/report.ts";
 import { sourceHash } from "../src/source.ts";
 import { recording } from "./recording.ts";
 
-const config = { ...loadGate(), baseline: 1, known_blocked: [] as number[] };
+const config = { ...loadGate(), baseline: 1, runs: 1, known_blocked: [] as number[] };
 const current = "a".repeat(64);
 const base = recording(1, { wrong: ["spam-05"] });
 const candidate = recording(2, { hash: current });

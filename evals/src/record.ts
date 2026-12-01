@@ -45,6 +45,17 @@ export const recordingSchema = z.strictObject({
     sourceHash: z.string(),
     startedAt: z.string(),
     completedAt: z.string(),
+    /**
+     * Set when this is one of the repeated runs of a held-out series: `of` runs of each of two versions, made
+     * together and interleaved (ADR 0009, variance-aware gate).
+     */
+    series: z
+      .strictObject({
+        id: z.string(),
+        run: z.number().int().positive(),
+        of: z.number().int().positive(),
+      })
+      .optional(),
   }),
   cases: z.array(caseRunSchema),
   /** The metrics computed when the run was recorded. Replay computes them again and compares. */

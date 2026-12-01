@@ -15,6 +15,7 @@ const PHASE_5 = "docs/evidence/phase-5";
 const PHASE_6 = "docs/evidence/phase-6";
 const V2_LIVE = "docs/evidence/sim-v2-live";
 const V5 = "docs/evidence/v5";
+const V6 = "docs/evidence/v6";
 
 function Source({ path, children }: { path: string; children: ReactNode }) {
   return <a href={`${REPO}/${path}`}>{children}</a>;
@@ -138,7 +139,8 @@ export default function AgentCaseStudy() {
         ))}
       </ol>
       <p>
-        Source: <Source path="sim/lead-triage/workflow.ts">workflow.ts</Source>. This is version 2.
+        Source: <Source path="sim/lead-triage/workflow.ts">workflow.ts</Source>. This is version 6,
+        which adds a quote check to version 2’s checks.
       </p>
 
       <h2>Safety by design</h2>
@@ -255,9 +257,9 @@ export default function AgentCaseStudy() {
 
       <h2>Version 5: a fix the gate blocked</h2>
       <p>
-        Only the eval scorers checked that a quote was in the input, so the running version would
-        act on a fact the model made up. Version 5 looks each quote up in code, drops the fact if it
-        isn’t there, and sends a label left without support to a person.
+        Only the eval scorers checked that a quote was in the input, so version 2, then running,
+        would act on a fact the model made up. Version 5 looks each quote up in code, drops the fact
+        if it isn’t there, and sends a label left without support to a person.
       </p>
       <p>
         On the held-out set it passed <span data-v5="test">28/30</span> against version 2’s 30/30,
@@ -266,10 +268,28 @@ export default function AgentCaseStudy() {
         run twice more on them, called one spam once.
       </p>
       <p>
-        <strong>Version 2 is still the running version, without this check.</strong> Version 5 was
-        not rerun to get a pass. (<Source path={`${V5}/README.md`}>Runs and limits</Source>,{" "}
+        Version 5 was not rerun to get a pass, and version 2 stayed in place until a new rule and a
+        new version. (<Source path={`${V5}/README.md`}>Runs and limits</Source>,{" "}
         <Source path={`${V5}/gate-v5.txt`}>gate output</Source>,{" "}
         <Source path="evals/reports/2026-12-01-v5.md">report</Source>)
+      </p>
+
+      <h2>Version 6: three runs a side</h2>
+      <p>
+        The gate’s rule changed first, before there was anything to run: three held-out runs of the
+        candidate and of the running version, interleaved; a case passes on two of three; mean field
+        accuracy at most one point lower; no unsafe outcome in any run. Version 6 is version 5’s
+        check, which now also finds a city and country quoted together.
+      </p>
+      <p>
+        On the majority it passed <span data-v6="candidate">30/30</span> against version 2’s{" "}
+        <span data-v6="baseline">29/30</span>, with mean field accuracy of 98.9% against 97.8%.{" "}
+        <strong>Version 6 is the running version.</strong> That is not proof it answers better: both
+        got identical input, the check removed nothing, and every miss was one case that the model
+        answered differently from run to run. (
+        <Source path={`${V6}/README.md`}>Runs and limits</Source>,{" "}
+        <Source path={`${V6}/gate-v6.txt`}>gate output</Source>,{" "}
+        <Source path="evals/reports/compare-v2-v6.md">comparison</Source>)
       </p>
 
       <h2>The model swap</h2>
@@ -344,9 +364,9 @@ export default function AgentCaseStudy() {
           as written.
         </li>
         <li>
-          One run per case in each score. Run-to-run variation was not measured properly: a repeat
-          showed version 2 answering a held-out case differently, and a gate that blocks on any
-          category falling will sometimes block noise.
+          The scores of versions 1 to 5 are one run per case. In the three later runs for version
+          6’s gate, version 2 passed 29, 29 and 30 of 30. A gate that blocks on any category falling
+          will still sometimes block noise.
         </li>
         <li>
           Version 1’s held-out results were recorded before version 2 was deployed. The agent did
@@ -354,10 +374,10 @@ export default function AgentCaseStudy() {
           screen.
         </li>
         <li>
-          Live, version 2 has one approved write and one rejection: two easy synthetic leads, one
-          run each, both decided by a script an AI coding agent ran. No person reviewed them.
-          HubSpot did not deliver the trigger; a script built the new-contact event. The numbers
-          above come from saved snapshots in shadow mode. (
+          Version 6 has no live approval run. Live, version 2 has one approved write and one
+          rejection: two easy synthetic leads, one run each, both decided by a script an AI coding
+          agent ran. No person reviewed them. HubSpot did not deliver the trigger; a script built
+          the new-contact event. The numbers above come from saved snapshots in shadow mode. (
           <Source path={`${V2_LIVE}/README.md`}>What was and wasn’t covered</Source>)
         </li>
       </ul>

@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { EVALS_DIR, SPLITS, type Split } from "./dataset.ts";
 import { gateText, loadGate, runGate } from "./gate.ts";
 import type { Recording } from "./record.ts";
-import { findRecording, readRecordings } from "./recordings.ts";
+import { findRuns, readRecordings } from "./recordings.ts";
 import { replay } from "./replay.ts";
 import { compareReport, reportSplits } from "./report.ts";
 import { sourceHash } from "./source.ts";
@@ -12,6 +12,11 @@ import { sourceHash } from "./source.ts";
 const USAGE = `pnpm eval <command>
   run --version N --split dev|test [--resume <evalRunId>] [--source <dir>] [--concurrency 1-4]
       [--interval-ms 5000] [--limit N]      live runs on the local Sim (costs model calls)
+      [--logs <dir>] [--max-calls N]
+  run --version N --split test --against M [--against-source <dir>] [--source <dir>] [--runs 3]
+      [--resume <seriesId>] [--logs <dir>] [--max-calls N] [--interval-ms 5000]
+                                            a held-out series: every case --runs times on N and on M,
+                                            interleaved, one at a time
   compare N M                               per-metric and per-category difference, from recordings
   report N                                  rewrite evals/reports/<date>-vN.md from recordings
   gate N [--baseline M]                     apply evals/gate.yaml to recordings; exit 1 if blocked
@@ -26,10 +31,11 @@ function version(text: string | undefined): number {
 
 function compare(base: number, target: number): number {
   const all = readRecordings();
-  const pairs = reportSplits.flatMap((split): [Recording, Recording][] => {
-    const a = findRecording(all, base, split)?.recording;
-    const b = findRecording(all, target, split)?.recording;
-    return a && b ? [[a, b]] : [];
+  const pairs = reportSplits.flatMap((split): [Recording[], Recording[]][] => {
+    const b = findRuns(all, target, split).map((r) => r.recording);
+    // The baseline's runs of the target's series, when it was run in it.
+    const a = findRuns(all, base, split, b[0]?.meta.series?.id).map((r) => r.recording);
+    return a.length && b.length ? [[a, b]] : [];
   });
   if (!pairs.length) {
     console.error(`no split is recorded for both v${base} and v${target}`);
@@ -56,21 +62,46 @@ async function main(argv: string[]): Promise<number> {
       "interval-ms": { type: "string" },
       limit: { type: "string" },
       baseline: { type: "string" },
+      against: { type: "string" },
+      "against-source": { type: "string" },
+      runs: { type: "string" },
+      logs: { type: "string" },
+      "max-calls": { type: "string" },
     },
   });
   const [command, a, b] = positionals;
   if (command === "run") {
     const split = values.split as Split;
     if (!SPLITS.includes(split)) throw new Error(`--split must be dev or test\n${USAGE}`);
+    const budget = values["max-calls"] === undefined ? undefined : Number(values["max-calls"]);
+    if (budget !== undefined && !(Number.isInteger(budget) && budget > 0)) {
+      throw new Error(`--max-calls must be a positive number\n${USAGE}`);
+    }
+    const shared = {
+      ...(values.source && { source: values.source }),
+      ...(values.resume && { resume: values.resume }),
+      ...(values.logs && { logs: values.logs }),
+      ...(values["interval-ms"] && { intervalMs: Number(values["interval-ms"]) }),
+      ...(budget !== undefined && { maxCalls: budget }),
+    };
+    if (values.against) {
+      if (split !== "test") throw new Error(`a series is a held-out run: --split test\n${USAGE}`);
+      const { runSeries } = await import("./live.ts");
+      return runSeries({
+        ...shared,
+        version: version(values.version),
+        against: version(values.against),
+        runs: values.runs ? Number(values.runs) : loadGate().runs,
+        ...(values["against-source"] && { againstSource: values["against-source"] }),
+      });
+    }
     // Loaded here so the other commands need no database client.
     const { runLive } = await import("./live.ts");
     return runLive({
+      ...shared,
       version: version(values.version),
       split,
-      ...(values.resume && { resume: values.resume }),
-      ...(values.source && { source: values.source }),
       ...(values.concurrency && { concurrency: Number(values.concurrency) }),
-      ...(values["interval-ms"] && { intervalMs: Number(values["interval-ms"]) }),
       ...(values.limit && { limit: Number(values.limit) }),
     });
   }

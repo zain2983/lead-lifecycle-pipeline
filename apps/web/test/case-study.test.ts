@@ -27,6 +27,7 @@ describe("/case-studies/agent", () => {
       "Safety by design",
       "Version 1, 2 and 3",
       "Version 5: a fix the gate blocked",
+      "Version 6: three runs a side",
       "The model swap",
       "Read this before quoting version 2",
       "What I’d build next",
@@ -77,8 +78,21 @@ describe("/case-studies/agent", () => {
       repeats: { disposition: string }[];
     };
     expect(repeats.filter((r) => r.disposition === "spam")).toHaveLength(1);
+  });
+
+  it("shows version 6 as promoted, with the numbers of the comparison", () => {
+    const report = readFileSync(path.join(root, "evals/reports/compare-v2-v6.md"), "utf8");
+    const shown = (side: string) => html.match(new RegExp(`<span data-v6="${side}">([^<]+)<`))?.[1];
+    expect(report).toContain(
+      `| cases passed on the majority | ${shown("baseline")} | ${shown("candidate")} |`,
+    );
+    expect(report).toContain("| mean field accuracy | 97.8% (449/459) | 98.9% (454/459) |");
+    const gate = readFileSync(path.join(root, "docs/evidence/v6/gate-v6.txt"), "utf8");
+    expect(gate).toContain("gate: v6 against v2: PASS");
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text).toContain("Version 2 is still the running version, without this check.");
+    expect(text).toContain("Version 6 is the running version.");
+    expect(text).toContain("Version 6 has no live approval run.");
+    expect(text).not.toContain("still the running version");
   });
 
   it("links only to files that are in the repo", () => {

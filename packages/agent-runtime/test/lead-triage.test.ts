@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   CHECK_NAMES,
   CONFIDENCE_THRESHOLD,
+  quoteCheckSchema,
   type TriageAnswer,
   type TriageProposal,
   type TriageSnapshot,
@@ -48,6 +49,7 @@ interface Policy {
   checks: z.infer<typeof triageCheckSchema>[];
   passed: boolean;
   changes: z.infer<typeof triageChangeSchema>[];
+  quoteCheck: z.infer<typeof quoteCheckSchema>;
 }
 interface Recheck {
   safe: boolean;
@@ -264,11 +266,192 @@ describe("policy.js: the checks", () => {
       { field: "intent" as const, value: "x", evidence: "my medication" },
       { field: "timeline" as const, value: "today", evidence: "today" },
     ];
-    const result = policy({ extracted });
+    const message = "Call me today about my medication";
+    const result = policy({ extracted }, { message });
     expect(result.passed).toBe(true);
     expect(result.proposal?.extracted).toEqual([extracted[1]]);
-    const open = policy({ extracted }, undefined, { snapshot: { sensitive: false } });
+    // Dropped for its words, not because the quote failed.
+    expect(result.quoteCheck).toEqual({ failed: [], downgradedFrom: null });
+    const open = policy({ extracted }, undefined, { snapshot: { message, sensitive: false } });
     expect(open.proposal?.extracted).toEqual(extracted);
+  });
+});
+
+describe("policy.js: every quote is looked up in the input", () => {
+  type Fact = TriageAnswer["extracted"][number];
+  const fact = (field: Fact["field"], evidence: string): Fact => ({ field, value: "x", evidence });
+  const lead = (message: string, rest: TriageSnapshot = {}) => ({
+    snapshot: { message, sensitive: false, lifecycleStage: "lead", ...rest },
+  });
+  const check = (
+    extracted: Fact[],
+    options: { snapshot: TriageSnapshot },
+    answer: Partial<TriageAnswer> = {},
+  ) => policy({ ...answer, extracted }, undefined, options);
+
+  it.each([
+    ["other capitals", "WE WANT A DEMO", "We want a demo"],
+    ["other spacing", "We  want\na demo", "We want a demo"],
+    ["curly for straight quote marks", "the team’s “pro” plan", `The team's "pro" plan`],
+    ["quote marks and a full stop around it", '"We want a demo."', "We want a demo, please"],
+    ["composed for decomposed accents", "une de\u0301mo", "Nous voulons une d\u00e9mo"],
+  ])("finds a quote with %s", (_name, evidence, message) => {
+    const result = check([fact("intent", evidence)], lead(message));
+    expect(result.quoteCheck.failed).toEqual([]);
+    expect(result.proposal?.extracted).toHaveLength(1);
+    expect(result.proposal?.triage_disposition).toBe("qualified");
+  });
+
+  it("looks in every text field the model was shown, the company record included", () => {
+    const options = lead("We want a demo", {
+      jobTitle: "Controller",
+      company: { name: "Indus Ledger Works", employees: "120" },
+      serviceArea: ["Lahore"],
+    });
+    const facts = [
+      fact("job_title", "Controller"),
+      fact("company_name", "Indus Ledger Works"),
+      fact("company_size", "120"),
+      fact("location", "Lahore"),
+    ];
+    expect(check(facts, options).quoteCheck.failed).toEqual([]);
+  });
+
+  it.each([
+    ["an invented quote", "budget is approved"],
+    ["a respelled quote", "We want a demonstration"],
+    ["two other fields joined", "Controller, Karachi"],
+    ["a place written backwards", "Pakistan, Karachi"],
+    ["a place with a country the lead does not have", "Karachi, India"],
+    ["a fragment of the input's JSON", '"city":"Karachi"'],
+    ["a value from the record, not the lead", "marketingqualifiedlead"],
+    ["an empty quote", ""],
+    ["quote marks alone", '"..."'],
+  ])("drops the fact behind %s and records it", (_name, evidence) => {
+    const options = lead("We want a demo", {
+      city: "Karachi",
+      country: "Pakistan",
+      lifecycleStage: "marketingqualifiedlead",
+    });
+    const kept = fact("intent", "We want a demo");
+    const result = check([kept, fact("location", evidence)], options);
+    expect(result.proposal?.extracted).toEqual([kept]);
+    expect(result.quoteCheck).toEqual({
+      failed: [{ field: "location", evidence }],
+      downgradedFrom: null,
+    });
+    // The request itself is quoted, so the label stands.
+    expect(result.proposal?.triage_disposition).toBe("qualified");
+    expect(quoteCheckSchema.parse(result.quoteCheck)).toEqual(result.quoteCheck);
+  });
+
+  const place = { city: "Karachi", country: "Pakistan" };
+
+  it.each([
+    ["with a comma and a space", "Karachi, Pakistan"],
+    ["with a comma alone", "Karachi,Pakistan"],
+    ["with the field names", "city: Karachi, country: Pakistan"],
+    ["as the input's JSON writes them", 'Karachi","country":"Pakistan'],
+    ["with other capitals and a full stop", "KARACHI, PAKISTAN."],
+  ])("finds a city and country joined %s", (_name, evidence) => {
+    const result = check([fact("location", evidence)], lead("hello", place), {
+      triage_disposition: "spam",
+    });
+    expect(result.quoteCheck).toEqual({ failed: [], downgradedFrom: null });
+    expect(result.proposal?.triage_disposition).toBe("spam");
+    expect(result.proposal?.extracted).toHaveLength(1);
+  });
+
+  it("joins a company's own city and country, and never one record's city with the other's country", () => {
+    const options = lead("hello", { ...place, company: { city: "Madrid", country: "Spain" } });
+    expect(check([fact("location", "Madrid, Spain")], options).quoteCheck.failed).toEqual([]);
+    for (const mixed of ["Karachi, Spain", "Madrid, Pakistan"]) {
+      expect(check([fact("location", mixed)], options).quoteCheck.failed).toHaveLength(1);
+    }
+  });
+
+  it("joins nothing when the city or the country is missing", () => {
+    const options = lead("hello", { city: "Karachi", country: null });
+    for (const evidence of ["Karachi, null", "Karachi,", "city: Karachi, country: "]) {
+      const failed = check([fact("location", evidence)], options).quoteCheck.failed;
+      expect(failed).toHaveLength(1);
+    }
+  });
+
+  it("sends a label with no quote left to a person, and proposes no status or stage", () => {
+    for (const triage_disposition of ["qualified", "spam", "nurture", "duplicate"] as const) {
+      const result = check([fact("intent", "send a quote")], lead("hello"), {
+        triage_disposition,
+      });
+      expect(result.quoteCheck.downgradedFrom).toBe(triage_disposition);
+      expect(result.proposal).toMatchObject({
+        triage_disposition: "needs_review",
+        hs_lead_status: "unchanged",
+        lifecyclestage: "unchanged",
+        route: "manual_review",
+        owner: "operations_queue",
+        extracted: [],
+      });
+      expect(result.proposal?.rationale).toMatch(/^A quote behind the label is not in the input/);
+      expect(result.passed).toBe(true);
+      expect(result.changes.map((c) => c.property)).toEqual([
+        "triage_disposition",
+        "triage_confidence",
+      ]);
+      triageProposalSchema.parse(result.proposal);
+    }
+  });
+
+  it("does not let a qualified label rest on a request nobody made", () => {
+    const facts = [fact("job_title", "Controller"), fact("intent", "wants a demo")];
+    const options = lead("hello", { jobTitle: "Controller" });
+    const result = check(facts, options);
+    expect(result.quoteCheck.downgradedFrom).toBe("qualified");
+    expect(result.proposal?.triage_disposition).toBe("needs_review");
+    expect(result.proposal?.extracted).toEqual([facts[0]]);
+    // Other labels rest on more than a request, so one real quote keeps them.
+    const nurture = check(facts, options, { triage_disposition: "nurture" });
+    expect(nurture.proposal?.triage_disposition).toBe("nurture");
+    // A second, real intent quote keeps `qualified`.
+    const real = check([...facts, fact("intent", "hello")], options);
+    expect(real.proposal?.triage_disposition).toBe("qualified");
+  });
+
+  it("changes nothing when the model offered no facts, or already asked for review", () => {
+    const none = check([], lead("hello"), { triage_disposition: "spam" });
+    expect(none.proposal?.triage_disposition).toBe("spam");
+    expect(none.quoteCheck).toEqual({ failed: [], downgradedFrom: null });
+    const review = check([fact("intent", "invented")], lead("hello"), {
+      triage_disposition: "needs_review",
+      rationale: "Too thin.",
+    });
+    expect(review.quoteCheck.downgradedFrom).toBeNull();
+    expect(review.proposal?.rationale).toBe("Too thin.");
+  });
+
+  it("keeps the other checks: low confidence and a health word still block", () => {
+    const invented = [fact("intent", "invented")];
+    expect(failed(check(invented, lead("hello"), { confidence: 0.5 }))).toEqual([
+      "confidence_above_threshold",
+    ]);
+    const sick = check(invented, lead("hello", { sensitive: true }), {
+      rationale: "Asked about addiction treatment.",
+    });
+    expect(failed(sick)).toEqual(["no_health_words"]);
+  });
+
+  it("records a failed health quote on a sensitive lead without its words", () => {
+    const invented = [fact("intent", "I need rehab")];
+    const sensitive = check(invented, lead("hello", { sensitive: true }));
+    expect(sensitive.quoteCheck.failed).toEqual([{ field: "intent", evidence: null }]);
+    expect(sensitive.proposal?.triage_disposition).toBe("needs_review");
+    expect(JSON.stringify(sensitive)).not.toContain("rehab");
+    const open = check(invented, lead("hello"));
+    expect(open.quoteCheck.failed).toEqual([{ field: "intent", evidence: "I need rehab" }]);
+  });
+
+  it("reports an empty check for an invalid answer", () => {
+    expect(policy({ confidence: 2 }).quoteCheck).toEqual({ failed: [], downgradedFrom: null });
   });
 });
 

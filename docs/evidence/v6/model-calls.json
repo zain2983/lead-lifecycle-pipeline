@@ -1,0 +1,91 @@
+{
+ "total": 236,
+ "recordings": {
+  "v2 test run 1": {
+   "runs": 30,
+   "modelCalls": 30
+  },
+  "v2 test run 2": {
+   "runs": 30,
+   "modelCalls": 30
+  },
+  "v2 test run 3": {
+   "runs": 30,
+   "modelCalls": 30
+  },
+  "v6 dev": {
+   "runs": 56,
+   "modelCalls": 56
+  },
+  "v6 test run 1": {
+   "runs": 30,
+   "modelCalls": 30
+  },
+  "v6 test run 2": {
+   "runs": 30,
+   "modelCalls": 30
+  },
+  "v6 test run 3": {
+   "runs": 30,
+   "modelCalls": 30
+  }
+ },
+ "workflow test spans": [
+  {
+   "id": "b286dca7-a163-4c44-a308-1c8ba9ebc276",
+   "modelSpans": 0
+  },
+  {
+   "id": "d2c5465d-aae6-4015-87c6-4984cc667718",
+   "modelSpans": 0
+  },
+  {
+   "id": "81afb6d0-3b87-46a3-8cd0-af8df0262f16",
+   "modelSpans": 0
+  },
+  {
+   "id": "7f071efe-7d6a-46ce-84b3-1bdae1f99523",
+   "modelSpans": 0
+  },
+  {
+   "id": "ce88e6e6-c2f3-4194-9d20-ea6a1f089d54",
+   "modelSpans": 0
+  },
+  {
+   "id": "778d554a-7692-4e27-a101-e93ec9771c7a",
+   "modelSpans": 0
+  },
+  {
+   "id": "d1646e63-81f9-42bc-b014-2c96dfbb5c3f",
+   "modelSpans": 0
+  },
+  {
+   "id": "a0a790f3-d09d-47e4-a80b-0936efb6102f",
+   "modelSpans": 0
+  },
+  {
+   "id": "a75b5846-3c15-4d9c-8dda-6d6904d6f71e",
+   "modelSpans": 0
+  },
+  {
+   "id": "be776108-7f02-4741-ba08-bea4139efada",
+   "modelSpans": 0
+  },
+  {
+   "id": "c3c41a84-7f69-4949-98d5-4c29637b9a87",
+   "modelSpans": 0
+  },
+  {
+   "id": "8f4929f6-7946-4054-b775-9545963a2541",
+   "modelSpans": 0
+  },
+  {
+   "id": "6c816112-0e91-4bee-9ee6-1a040fd1f665",
+   "modelSpans": 0
+  },
+  {
+   "id": "2d12b492-4c84-4cf0-b80d-189c65249c68",
+   "modelSpans": 0
+  }
+ ]
+}

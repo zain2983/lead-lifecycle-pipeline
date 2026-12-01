@@ -1,7 +1,7 @@
 import { type LogDetail, SimApiError, SimOutcomeUnknownError } from "@repo/agent-runtime";
 import { describe, expect, it } from "vitest";
 import { loadSplit } from "../src/dataset.ts";
-import { type EvalSim, harnessFailures, runCases } from "../src/runner.ts";
+import { type EvalSim, harnessFailures, runCases, runPlan, seriesPlan } from "../src/runner.ts";
 import { redact, traceFacts } from "../src/trace.ts";
 import { runFor } from "./helpers.ts";
 
@@ -218,5 +218,62 @@ describe("trace", () => {
       tokens: { input: 3 },
       text: "<redacted>@buyer.example.com <redacted phone>",
     });
+  });
+});
+
+describe("a held-out series", () => {
+  const two = specs.slice(0, 2);
+  const plan = seriesPlan(two, [6, 2], 3, (v, run) => `series-v${v}-r${run}`);
+
+  it("runs every case on both versions before the next, run by run, and alternates which goes first", () => {
+    expect(plan).toHaveLength(12);
+    expect(plan.map((p) => `${p.run}:${two.indexOf(p.spec)}:v${p.version}`)).toEqual([
+      "1:0:v6",
+      "1:0:v2",
+      "1:1:v2",
+      "1:1:v6",
+      "2:0:v2",
+      "2:0:v6",
+      "2:1:v6",
+      "2:1:v2",
+      "3:0:v6",
+      "3:0:v2",
+      "3:1:v2",
+      "3:1:v6",
+    ]);
+    expect(new Set(plan.map((p) => p.evalRunId)).size).toBe(6);
+  });
+
+  it("starts each planned run under its own version and eval run ID", async () => {
+    const { sim, started } = fakeSim();
+    const seen: string[] = [];
+    const { runs, stopped } = await runPlan(plan, {
+      sim,
+      workflowId: "wf",
+      concurrency: 1,
+      sleep: async () => {},
+      onCase: async (run) => {
+        seen.push(run.simRunId);
+      },
+    });
+    expect(stopped).toBeNull();
+    expect(runs).toHaveLength(12);
+    expect(started.size).toBe(12);
+    expect(seen[0]).toBe(`eval_series-v6-r1_${two[0]?.key}_v6`);
+    expect(seen[1]).toBe(`eval_series-v2-r1_${two[0]?.key}_v2`);
+  });
+
+  it("stops before a run that could pass the model call budget", async () => {
+    const { sim } = fakeSim();
+    const { runs, stopped } = await runPlan(plan, {
+      sim,
+      workflowId: "wf",
+      concurrency: 1,
+      sleep: async () => {},
+      maxModelCalls: 5,
+    });
+    // One call each, and room for three tries is kept: the fourth run would risk a sixth call.
+    expect(runs).toHaveLength(3);
+    expect(stopped).toMatch(/^model call budget of 5: 3 made/);
   });
 });

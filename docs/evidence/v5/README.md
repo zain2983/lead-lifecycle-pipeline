@@ -11,6 +11,8 @@ block that would leave Sim.
   (`pnpm eval replay`), so version 5 is kept as
   [`evals/variants/v5-quote-check.patch`](../../../evals/variants/v5-quote-check.patch), like versions 3 and 4.
 - **Decision record:** [ADR 0009, amendment](../../adr/0009-the-model-judges-the-gate-decides.md).
+- **Later:** [version 6](../v6/README.md) was promoted under a new gate rule. This page describes the state before
+  it.
 
 ## The gap
 
