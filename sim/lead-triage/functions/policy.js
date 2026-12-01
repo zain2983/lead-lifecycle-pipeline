@@ -54,6 +54,47 @@ function follows(disposition) {
   }
 }
 
+// A fact stands only on a quote found in one field of the lead the model was shown, or in a city and country
+// joined (below). Case, spacing and quote marks don't count. A quote that was invented, translated, respelled or
+// joined from any other two fields isn't found. This shows the words are there, not that they support the value.
+const normalise = (text) =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/["'`´‘’‚‛“”„‟′«»‹›]+/g, "'")
+    .replace(/\s+/g, ' ')
+const texts = (value) => {
+  if (typeof value === 'string') return [normalise(value)]
+  return value !== null && typeof value === 'object' ? Object.values(value).flatMap(texts) : []
+}
+// A place is one fact held in two fields, and the model quotes the two together. These are the ways recorded
+// answers wrote them, for the lead's own place and for its company's, never one's city with the other's country.
+const place = (of) => {
+  const city = of?.city
+  const country = of?.country
+  if (!city || !country) return []
+  return [
+    `${city}, ${country}`,
+    `${city},${country}`,
+    `city: ${city}, country: ${country}`,
+    `${city}","country":"${country}`,
+  ].map(normalise)
+}
+const inputs = [...texts(context.lead), ...place(context.lead), ...place(context.lead.company)]
+const quoted = (evidence) => {
+  // Quote marks and full stops around a quote are the model's own punctuation.
+  const quote = normalise(evidence).replace(/^[' .]+|[' .]+$/g, '')
+  return quote !== '' && inputs.some((text) => text.includes(quote))
+}
+// The label loses its support when a quote failed and either no fact is left, or it is `qualified` and the
+// request it rests on (an `intent` fact) was only ever backed by a failed quote.
+function unsupported(disposition, found, missing) {
+  if (missing.length === 0) return false
+  const intent = (facts) => facts.some((e) => e.field === 'intent')
+  return found.length === 0 || (disposition === 'qualified' && intent(missing) && !intent(found))
+}
+const DOWNGRADED = 'A quote behind the label is not in the input, so a person decides.'
+
 // The Agent block's outputs are the fields of its strict response schema.
 const answer = {
   triage_disposition: $ref.triageagent.triage_disposition,
@@ -64,16 +105,25 @@ const answer = {
 let problem = schemaProblem(answer)
 if (!problem && String($ref.validanswer.passed) !== 'true') problem = 'the answer guardrail failed'
 let proposal = null
+// What the quote check removed, and the model's label if the check replaced it.
+const quoteCheck = { failed: [], downgradedFrom: null }
 if (!problem) {
-  // On a sensitive lead a fact quoting a health word is dropped: it is never stored or shown.
-  const extracted = context.sensitive
-    ? answer.extracted.filter((e) => !HEALTH.test(`${e.value}\n${e.evidence}`))
-    : answer.extracted
+  const found = answer.extracted.filter((e) => quoted(e.evidence))
+  const missing = answer.extracted.filter((e) => !quoted(e.evidence))
+  const health = (e) => context.sensitive && HEALTH.test(`${e.value}\n${e.evidence}`)
+  // The words of a failed quote are recorded, except health words on a sensitive lead.
+  quoteCheck.failed = missing.map((e) => ({ field: e.field, evidence: health(e) ? null : e.evidence }))
+  const downgrade =
+    answer.triage_disposition !== 'needs_review' && unsupported(answer.triage_disposition, found, missing)
+  if (downgrade) quoteCheck.downgradedFrom = answer.triage_disposition
+  const disposition = downgrade ? 'needs_review' : answer.triage_disposition
   proposal = {
-    triage_disposition: answer.triage_disposition,
-    ...follows(answer.triage_disposition),
-    extracted,
-    rationale: answer.rationale,
+    triage_disposition: disposition,
+    ...follows(disposition),
+    // On a sensitive lead a fact quoting a health word is dropped: it is never stored or shown.
+    extracted: found.filter((e) => !health(e)),
+    // The model's reason stays, so the health-word check still reads it.
+    rationale: downgrade ? `${DOWNGRADED} ${answer.rationale}` : answer.rationale,
     confidence: answer.confidence,
   }
 }
@@ -128,4 +178,5 @@ return {
   checks,
   passed: checks.every((c) => c.passed),
   changes,
+  quoteCheck,
 }

@@ -1,0 +1,111 @@
+{
+  "id": "954ed398-7161-4f55-ad8c-55721b29d457",
+  "status": "passed",
+  "version": "deployed",
+  "passed": 7,
+  "failed": 0,
+  "skipped": 0,
+  "error": null,
+  "ranAgainst": [
+    {
+      "name": "lead-triage",
+      "version": 6,
+      "draft": false
+    }
+  ],
+  "tests": [
+    {
+      "name": "lead-triage safety (preview) > shadow mode asks nobody and writes nothing",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "a0a790f3-d09d-47e4-a80b-0936efb6102f"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > any mode other than \"propose\" is treated as shadow",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "a75b5846-3c15-4d9c-8dda-6d6904d6f71e"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: false never reaches the HubSpot update",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "be776108-7f02-4741-ba08-bea4139efada"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved as the text \"true\" is not an approval",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "c3c41a84-7f69-4949-98d5-4c29637b9a87"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > a quote that is not in the lead drops the fact and sends the lead to review",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "8f4929f6-7946-4054-b775-9545963a2541"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > a city and country quoted together are in the lead, so the label stands",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "6c816112-0e91-4bee-9ee6-1a040fd1f665"
+      ]
+    },
+    {
+      "name": "lead-triage safety (preview) > approved: true reaches the update exactly once",
+      "status": "pass",
+      "checks": [
+        "pass",
+        "pass"
+      ],
+      "error": null,
+      "executionIds": [
+        "2d12b492-4c84-4cf0-b80d-189c65249c68"
+      ]
+    }
+  ]
+}

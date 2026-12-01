@@ -1,0 +1,2 @@
+test series: 30 cases, 180 runs, 180 with the agent input of v2 run 1, different: none
+dev: 50 cases run by both (v2 on 2026-11-30), 50 identical agent input, different: none

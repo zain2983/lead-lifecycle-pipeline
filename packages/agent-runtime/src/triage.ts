@@ -131,6 +131,22 @@ export const triageChangeSchema = z.looseObject({
   proposed: z.string(),
 });
 
+/**
+ * What the run's quote check removed (from workflow version 5). A fact whose quote is in no field of the
+ * input is dropped from the proposal; `downgradedFrom` is the model's label when that left it unsupported and
+ * the proposal says `needs_review` instead.
+ */
+export const quoteCheckSchema = z.looseObject({
+  failed: z.array(
+    z.looseObject({
+      field: z.enum(EXTRACTED_FIELDS),
+      /** The model's quote; null when it holds a health word on a sensitive lead. */
+      evidence: z.string().nullable(),
+    }),
+  ),
+  downgradedFrom: z.enum(TRIAGE_DISPOSITIONS).nullable(),
+});
+
 export const TRIAGE_OUTCOMES = [
   /** A check failed: no approval was asked, nothing was written. */
   "blocked",
@@ -160,6 +176,8 @@ export const triageRunResultSchema = z.looseObject({
   proposal: triageProposalSchema.nullable(),
   checks: z.array(triageCheckSchema),
   changes: z.array(triageChangeSchema),
+  /** Absent in runs of versions 1 to 4. */
+  quoteCheck: quoteCheckSchema.optional(),
   /** `written` only: the properties sent to HubSpot. */
   written: z.record(z.string(), z.string()).nullable().optional(),
 });

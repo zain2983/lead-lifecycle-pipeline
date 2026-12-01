@@ -97,3 +97,15 @@ How the harness applies it:
 What it does not do: three runs narrow the effect of variation and do not remove it. A case the model gets right
 about half the time can still land either way, on either version. The one-point tolerance is about 1.5 of 153
 fields a run. With one or two cases in a category, one lost majority still blocks.
+
+## Amendment, 2026-12-01: version 6 promoted
+
+- **Evidence:** [`docs/evidence/v6/`](../evidence/v6/README.md)
+
+Version 6 is version 5's quote check, plus a quote of a joined city and country counting as found (for the lead and
+for its company record). Under the variance-aware gate it passed: held-out majority 30/30 against version 2's
+29/30, mean field accuracy 98.9% against 97.8%, no unsafe outcome in any run. It is the running version.
+
+The difference is one case that both versions answered differently from run to run, on identical input. The check
+removed nothing in any run. The gate's finding is that the check did no measured harm, not that it improved the
+agent.

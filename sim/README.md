@@ -141,7 +141,11 @@ The model answers four fields: disposition, extracted facts, rationale and confi
 the lead status, lifecycle stage, route and owner from the disposition and the record
 ([ADR 0009](../docs/adr/0009-the-model-judges-the-gate-decides.md)), drops facts quoting a health word on a sensitive
 lead, and then checks: valid schema, confidence ≥ 0.7, no protected field replaced, not opted out, no backward
-lifecycle move, and no health words in the notes unless the lead is known not to be sensitive. After an approval the contact is read again, and nothing
+lifecycle move, and no health words in the notes unless the lead is known not to be sensitive. Before any of that, it looks
+up every fact's evidence in the lead the model was shown (ignoring case, spacing and quote marks, and reading a city
+and its country joined): a fact whose quote
+isn't there is dropped and listed in the run's `quoteCheck`, and a label left without support becomes `needs_review`
+([ADR 0009](../docs/adr/0009-the-model-judges-the-gate-decides.md)). After an approval the contact is read again, and nothing
 is written if it changed while the proposal waited. The input and output shapes are in
 `packages/agent-runtime/src/triage.ts`; that package's tests run these function files against them.
 

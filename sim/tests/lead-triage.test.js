@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { mockBlock, runWorkflow } from 'sim:test'
 
-// Sim workflow tests are a preview feature (WORKFLOW_TESTS=true). These mirror two safety rules of
-// sim/lead-triage: shadow mode writes nothing, and `approved: false` never reaches the HubSpot update.
+// Sim workflow tests are a preview feature (WORKFLOW_TESTS=true). These mirror three safety rules of
+// sim/lead-triage: shadow mode writes nothing, `approved: false` never reaches the HubSpot update, and a fact
+// whose quote is not in the lead is not acted on.
 // Every block that would leave Sim is mocked (HubSpot, the model, the person), so a run makes no model
 // request and touches no CRM. All data is made up.
 
@@ -69,6 +70,36 @@ describe('lead-triage safety (preview)', () => {
     const m = mocks('true')
     const { output } = await runWorkflow('lead-triage', { contactId: '101', mode: 'propose' })
     expect(output.data.outcome).toBe('rejected')
+    expect(m.update).not.toHaveBeenCalled()
+  })
+
+  it('a quote that is not in the lead drops the fact and sends the lead to review', async () => {
+    const m = mocks(true)
+    const invented = { field: 'intent', value: 'a contract', evidence: 'We will sign the contract today' }
+    m.agent.mockResolvedValue({ ...answer, extracted: [invented] })
+    const { output } = await runWorkflow('lead-triage', { contactId: '101', mode: 'shadow' })
+    expect(output.data.proposal.triage_disposition).toBe('needs_review')
+    expect(output.data.proposal.extracted).toEqual([])
+    expect(output.data.proposal.lifecyclestage).toBe('unchanged')
+    expect(output.data.quoteCheck).toEqual({
+      failed: [{ field: 'intent', evidence: invented.evidence }],
+      downgradedFrom: 'qualified',
+    })
+    expect(m.update).not.toHaveBeenCalled()
+  })
+
+  it('a city and country quoted together are in the lead, so the label stands', async () => {
+    const m = mocks(true)
+    const joined = { field: 'location', value: 'Karachi, Pakistan', evidence: 'Karachi, Pakistan' }
+    m.agent.mockResolvedValue({ ...answer, triage_disposition: 'spam', extracted: [joined] })
+    const input = {
+      mode: 'shadow',
+      snapshot: { message: 'Cheap lists for sale', city: 'Karachi', country: 'Pakistan', lifecycleStage: 'lead' },
+    }
+    const { output } = await runWorkflow('lead-triage', input)
+    expect(output.data.proposal.triage_disposition).toBe('spam')
+    expect(output.data.proposal.extracted).toEqual([joined])
+    expect(output.data.quoteCheck).toEqual({ failed: [], downgradedFrom: null })
     expect(m.update).not.toHaveBeenCalled()
   })
 

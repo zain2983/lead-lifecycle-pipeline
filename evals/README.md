@@ -2,8 +2,9 @@
 
 Labelled lead snapshots, deterministic scorers, and a gate between deployed versions of
 [`sim/lead-triage`](../sim/lead-triage/). Results so far:
-[`docs/evidence/phase-6/`](../docs/evidence/phase-6/README.md) and
-[`docs/evidence/v5/`](../docs/evidence/v5/README.md) (blocked).
+[`docs/evidence/phase-6/`](../docs/evidence/phase-6/README.md),
+[`docs/evidence/v5/`](../docs/evidence/v5/README.md) (blocked) and
+[`docs/evidence/v6/`](../docs/evidence/v6/README.md) (promoted; the running version).
 
 ```sh
 pnpm eval run --version N --split dev --concurrency 1        # live, on the local Sim: one model call per case
@@ -39,11 +40,11 @@ answer `409` and are read, not repeated. A run that failed stays failed; start a
 
 Don't build or test anything heavy while a live run is going on a small machine: a stalled Sim fails runs.
 
-| Path                        | What                                                                                  |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| `datasets/`, `LABELLING.md` | 56 dev and 30 held-out cases; `candidates.json` waits for a person's label            |
-| `scorers/`                  | Per-case scores and the metrics                                                       |
-| `gate.yaml`                 | What a candidate must satisfy                                                         |
-| `recordings/<source hash>/` | What Sim answered, per version and split                                              |
-| `reports/`                  | Markdown generated from recordings                                                    |
-| `variants/`                 | The v3 (deliberately worse), v4 (model swap) and v5 (quote check) sources, as patches |
+| Path                        | What                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `datasets/`, `LABELLING.md` | 56 dev and 30 held-out cases; `candidates.json` waits for a person's label                                       |
+| `scorers/`                  | Per-case scores and the metrics                                                                                  |
+| `gate.yaml`                 | What a candidate must satisfy                                                                                    |
+| `recordings/<source hash>/` | What Sim answered, per version and split                                                                         |
+| `reports/`                  | Markdown generated from recordings                                                                               |
+| `variants/`                 | The v3 (deliberately worse), v4 (model swap) and v5 (quote check) sources, as patches against version 2's source |

@@ -1,7 +1,8 @@
 // Runs version 6's policy.js over every recorded proposal: what the quote check would remove, and which labels it
-// would change. No model, no Sim. Apply the patch first, then reverse it:
-//   git apply evals/variants/v6-quote-check.patch && node docs/evidence/v6/offline-check.mjs "$PWD"
-//   git apply -R evals/variants/v6-quote-check.patch
+// would change. No model, no Sim.
+//   node docs/evidence/v6/offline-check.mjs "$PWD"
+// offline-check.txt was made before version 6 ran, from the patch of commit d547157, so it lists versions 1 to 5.
+// Run later, it lists the newer recordings too, and uses whatever policy.js the checkout holds.
 // A recording of version 5 or 6 holds proposals already filtered; its own `quoteCheck` says what was removed.
 import { readdirSync, readFileSync } from "node:fs";
 

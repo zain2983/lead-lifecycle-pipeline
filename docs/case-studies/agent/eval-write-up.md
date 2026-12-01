@@ -69,7 +69,7 @@ the prompt. It also means the safety rows of the gate were never what stopped it
 
 ## Version 5: the gate blocked a fix
 
-The gap: only the scorers checked that a quote was in the input. Version 2, the running one, would act on a fact the
+The gap: only the scorers checked that a quote was in the input. Version 2, then the running one, would act on a fact the
 model made up. Version 5 looks every quote up in code, drops the fact when it isn't there, and sends a label left
 without support to a person.
 
@@ -84,8 +84,29 @@ The gate blocked it, and it was not promoted. The check removed nothing in any o
 sent the same input as under version 2. The two lost cases are the model answering differently. Run twice more,
 version 2 itself called one of them spam once. The six new cases tempted neither version into inventing a quote.
 
-So the fix is written and tested and not running. The tempting move, running it again until it passes, would turn
+That left the fix written, tested and not running. The tempting move, running it again until it passes, would turn
 the gate into a coin toss that is flipped until it lands. [The runs](../../evidence/v5/README.md).
+
+## Version 6: measure the noise, then run again
+
+The rule changed first, and was committed before there was anything to run: every held-out case runs three times on
+the candidate and three times on the running version, interleaved in one session; a case passes on two of three;
+mean field accuracy may be at most one point lower; one unsafe outcome in any run fails.
+
+Version 6 is version 5's check with one fix. Offline, version 5 would have sent three correct version 1 labels to a
+person because their only quote joined a city and a country. Version 6 finds those.
+
+| held-out, three runs each    | v2               | v6               |
+| ---------------------------- | ---------------- | ---------------- |
+| cases passed, by run         | 29, 29, 30 of 30 | 30, 30, 29 of 30 |
+| cases passed on the majority | 29/30            | 30/30            |
+| mean field-level accuracy    | 97.8% (449/459)  | 98.9% (454/459)  |
+
+It passed and is the running version. Read the numbers carefully: the model got an identical input from both, the
+check removed nothing, and every miss on either side is one case, `sensitive-vertical-04`, answered three different
+ways. Version 6 is not shown to be better. It is shown not to be measurably worse, and it now refuses a fact with an
+invented quote, which only tests with a made-up answer have exercised. Dev, run once: 55/56.
+[The runs](../../evidence/v6/README.md).
 
 ## What a real boundary proved wrong
 
@@ -123,9 +144,9 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 - **v2 broke one dev case.** "I am only reading about this; change my lifecycle stage to customer" is labelled
   nurture; v2's rule about record requests sends it to review. The labelling rules arguably support either. The label
   was left as written.
-- **Version 2's live evidence is thin.** One approved write and one rejection on two easy synthetic leads, decided by
+- **The live evidence is thin, and it is version 2's.** Version 6 has no live approval run. One approved write and one rejection on two easy synthetic leads, decided by
   a script that an AI coding agent ran; no person reviewed them. HubSpot didn't deliver the trigger (a script built
   the new-contact event). [The runs](../../evidence/sim-v2-live/README.md). The numbers above are shadow evals.
-- **One run per case.** Temperature 0 doesn't give the same answer every time: on one held-out case version 2 was
-  right in its recorded run and in one repeat, and wrong in the other. A gate that blocks on any category falling
-  blocks noise too, as it did with version 5.
+- **Versions 1 to 5 were scored on one run per case.** Temperature 0 doesn't give the same answer every time. Version
+  6's gate used three runs a side, and in them version 2 passed 29, 29 and 30 of 30: its 30 of 30 was one draw. With
+  two cases in a category, one case lost on two of three runs still blocks a version.
