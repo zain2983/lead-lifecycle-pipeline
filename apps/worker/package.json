@@ -27,11 +27,10 @@
     "@repo/identity": "workspace:*",
     "@repo/queue": "workspace:*",
     "@repo/reconciliation": "workspace:*",
-    "@repo/synthetic": "workspace:*"
+    "@repo/synthetic": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@repo/dest-google-datamanager": "workspace:*",
-    "@repo/dest-meta-capi": "workspace:*",
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
