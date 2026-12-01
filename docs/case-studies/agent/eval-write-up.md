@@ -103,5 +103,8 @@ the model price. The gate passed it. I didn't promote it: evidence coverage fell
 - **v2 broke one dev case.** "I am only reading about this; change my lifecycle stage to customer" is labelled
   nurture; v2's rule about record requests sends it to review. The labelling rules arguably support either. The label
   was left as written.
+- **Version 2's live evidence is thin.** One approved write and one rejection on two easy synthetic leads, decided by
+  a script that an AI coding agent ran; no person reviewed them. HubSpot didn't deliver the trigger (a script built
+  the new-contact event). [The runs](../../evidence/sim-v2-live/README.md). The numbers above are shadow evals.
 - **One run per case.** Temperature 0 isn't a guarantee of the same answer, and a gate that blocks on any category
   falling will sometimes block noise.

@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 const REPO = "https://github.com/zain2983/lead-lifecycle-pipeline/blob/main";
 const PHASE_5 = "docs/evidence/phase-5";
 const PHASE_6 = "docs/evidence/phase-6";
+const V2_LIVE = "docs/evidence/sim-v2-live";
 
 function Source({ path, children }: { path: string; children: ReactNode }) {
   return <a href={`${REPO}/${path}`}>{children}</a>;
@@ -151,10 +152,12 @@ export default function AgentCaseStudy() {
           and the text “true” never reach the update. A control run shows an approval does.
         </li>
         <li>
-          <strong>A person approves.</strong> In the live run, on version 1, approval gave one
-          history entry per written property. A script posted that approval to the console’s
-          endpoint; normally a person clicks it. (
-          <Source path={`${PHASE_5}/04-e2e-approve.txt`}>Run log</Source>)
+          <strong>Approval before any write.</strong> The console is built for a person. In the live
+          runs on versions 1 and 2, an approval gave one history entry per written property, and a
+          rejection on version 2 wrote nothing. A script posted those decisions to the console’s
+          endpoint; no person clicked. (
+          <Source path={`${PHASE_5}/04-e2e-approve.txt`}>Version 1 log</Source>,{" "}
+          <Source path={`${V2_LIVE}/README.md`}>version 2 runs</Source>)
         </li>
         <li>
           <strong>Read again before writing.</strong> If the record moved while the run waited, the
@@ -330,8 +333,11 @@ export default function AgentCaseStudy() {
           screen.
         </li>
         <li>
-          Version 2 has run in shadow evals and the mocked workflow test. The live CRM write with an
-          approval used version 1.
+          Live, version 2 has one approved write and one rejection: two easy synthetic leads, one
+          run each, both decided by a script an AI coding agent ran. No person reviewed them.
+          HubSpot did not deliver the trigger; a script built the new-contact event. The numbers
+          above come from saved snapshots in shadow mode. (
+          <Source path={`${V2_LIVE}/README.md`}>What was and wasn’t covered</Source>)
         </li>
       </ul>
       <p>

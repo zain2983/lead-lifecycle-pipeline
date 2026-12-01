@@ -1,0 +1,43 @@
+== tsx lead.ts 2
+{"at":"2026-12-01T09:17:38.677Z","msg":"contact created","status":201,"contactId":"610364270296","createdAt":"2026-12-01T09:17:38.298Z"}
+{"msg":"hubspot event routed","crmEventId":"2","portalId":"248175909","objectId":"610364270296","subscriptionType":"object.creation","attemptNumber":0,"decision":"enqueue","reason":"contact created","queue":"triage","jobId":"da995440-95f4-573a-86f4-d017d5cb7b77","jobCreated":true}
+{"at":"2026-12-01T09:17:38.801Z","msg":"intake","received":1,"stored":1,"duplicates":0,"enqueued":1,"purged":0}
+
+== contact history before the decision
+200 read at 2026-12-01T09:17:50.385Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-01T09:17:38.298Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+
+== the approval's stored diff (read from the database after the run)
+                                                                                                                                                      changes                                                                                                                                                      |                                                                                                                                                                                                                                                                                                                                                                                            proposal                                                                                                                                                                                                                                                                                                                                                                                            
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ [{"current": null, "property": "triage_disposition", "proposed": "qualified"}, {"current": null, "property": "triage_confidence", "proposed": "1"}, {"current": null, "property": "hs_lead_status", "proposed": "OPEN"}, {"current": "lead", "property": "lifecyclestage", "proposed": "marketingqualifiedlead"}] | {"owner": "sales_queue", "route": "sales", "extracted": [{"field": "job_title", "value": "Operations Manager", "evidence": "Operations Manager"}, {"field": "company_name", "value": "Ravi Freight Desk", "evidence": "Ravi Freight Desk"}, {"field": "intent", "value": "Please send a quote for 12 seats and book a call back this week.", "evidence": "Please send a quote for 12 seats and book a call back this week."}, {"field": "location", "value": "Lahore", "evidence": "Lahore"}, {"field": "location", "value": "Pakistan", "evidence": "Pakistan"}], "rationale": "The lead asks for a quote and a call back this week, making them fully qualified.", "confidence": 1, "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead", "triage_disposition": "qualified"}
+(1 row)
+
+== node decide.mjs 4a98ffec-1203-4953-b340-5f72065c95df reject
+2026-12-01T09:17:50.476Z wrong passcode, reject -> 401 {"result":"wrong_passcode"}
+2026-12-01T09:17:50.489Z reject -> 200 {"result":"decided"}
+2026-12-01T09:17:50.497Z reject again -> 409 {"result":"already_decided"}
+2026-12-01T09:17:50.503Z approve afterwards -> 409 {"result":"already_decided"}
+
+== web log
+{"msg":"approval notification","runId":"triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2","outcome":"created","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df"}
+{"msg":"approval notification","runId":"triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2","outcome":"created","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df"}
+{"msg":"approval decision","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df","result":"wrong_passcode"}
+{"msg":"approval decision","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df","result":"decided"}
+{"msg":"approval decision","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df","result":"already_decided"}
+{"msg":"approval decision","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df","result":"already_decided"}
+
+== worker log
+{"at":"2026-12-01T09:17:39.400Z","msg":"triage lead upsert","jobId":"da995440-95f4-573a-86f4-d017d5cb7b77","crmEventId":"2","portalId":"248175909","contactId":"610364270296","outcome":"created","leadId":"2b766113-7779-4ccc-81a0-a7a3e8643cb8","propose":"started","agentRunId":"f72a538b-0fcf-4ec7-bcb2-733a5dfb1aa1","runId":"triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2","ms":598}
+{"at":"2026-12-01T09:17:54.142Z","msg":"approval resumed","approvalId":"4a98ffec-1203-4953-b340-5f72065c95df","runId":"triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2","resumeRunId":"7ff1d9b0-725e-4525-966e-bd912349dd37","decision":"rejected"}
+{"at":"2026-12-01T09:17:59.233Z","msg":"agent run finished","runId":"triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2","resumeRunId":"7ff1d9b0-725e-4525-966e-bd912349dd37","status":"completed","outcome":"rejected"}
+
+== contact history after the rejected run finished: unchanged
+200 read at 2026-12-01T09:18:00.642Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-01T09:17:38.298Z","sourceType":"INTEGRATION","sourceId":"64126410"}]

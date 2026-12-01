@@ -1,0 +1,28 @@
+== tsx after.ts, first time (after the approved run finished, before lead 2)
+
+== contact 610192163567, run triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077
+run triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077 completed version 2 cost 0.0059366 ms 19742
+run 2ff0d56d-bda2-47f2-a4cc-1dcd95472246 completed version 2 cost 0.0059366 ms 2528
+2026-12-01T09:17:31.783Z execute with the same X-Run-Id -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used
+2026-12-01T09:17:31.819Z second resume of the pause point -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077/resume -> 409 CONFLICT: Paused execution is not resumable
+
+== tsx after.ts, second time (after both runs finished)
+
+== contact 610192163567, run triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077
+run triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077 completed version 2 cost 0.0059366 ms 19742
+run 2ff0d56d-bda2-47f2-a4cc-1dcd95472246 completed version 2 cost 0.0059366 ms 2528
+2026-12-01T09:18:01.386Z execute with the same X-Run-Id -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used
+2026-12-01T09:18:01.403Z second resume of the pause point -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077/resume -> 409 CONFLICT: Paused execution is not resumable
+
+== contact 610364270296, run triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2
+run triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2 completed version 2 cost 0.0055814 ms 14765
+run 7ff1d9b0-725e-4525-966e-bd912349dd37 completed version 2 cost 0.0055814 ms 72
+2026-12-01T09:18:01.434Z execute with the same X-Run-Id -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used
+2026-12-01T09:18:01.448Z second resume of the pause point -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2/resume -> 409 CONFLICT: Paused execution is not resumable
+
+== contact 1 history after the second execute and resume attempts: still one entry per written property
+200 read at 2026-12-01T09:18:03.513Z
+triage_disposition = "qualified" history: [{"value":"qualified","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+triage_confidence = "1" history: [{"value":"1","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+hs_lead_status = "OPEN" history: [{"value":"OPEN","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+lifecyclestage = "marketingqualifiedlead" history: [{"value":"marketingqualifiedlead","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"},{"value":"lead","at":"2026-12-01T09:16:44.187Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
