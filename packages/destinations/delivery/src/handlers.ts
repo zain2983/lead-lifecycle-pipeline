@@ -1,64 +1,57 @@
 import { type AdDestinationName, isRetryable, logLine } from "@repo/core";
 import { classifyHubSpotError } from "@repo/crm-hubspot";
-import { type Job, type JobHandler, PermanentJobError, type QueueHandlers } from "@repo/queue";
+import {
+  CONVERSION_RECORD_QUEUE,
+  conversionJobKey,
+  type Job,
+  type JobHandler,
+  PermanentJobError,
+  type QueueHandlers,
+} from "@repo/queue";
 import { deliver, pollGoogle, QUEUE_OF, RetryableDeliveryError } from "./deliver.ts";
 import type { DeliveryDeps } from "./deps.ts";
-import { recordConversion } from "./events.ts";
-import { parseDeliveryJob } from "./jobs.ts";
+import { type RecordOutcome, recordConversion } from "./events.ts";
+import { fanOut } from "./fan-out.ts";
+import { type DeliveryJobData, parseDeliveryJob, salesforceJobKey } from "./jobs.ts";
 import { recordSalesforceConversion } from "./salesforce.ts";
 
 const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
-/**
- * The handler of one conversion queue. A `crm_change` or `salesforce_change` job records the conversion event
- * (if the change is one) and then delivers it to this queue's destination. The job's output and log line hold IDs, states and
- * reason codes only.
- */
-export function createConversionHandler(
-  destination: AdDestinationName,
+const describeEvent = ({ event }: Extract<RecordOutcome, { outcome: "event" }>) => ({
+  conversionEventId: event.id,
+  action: event.action,
+  tier: event.tier,
+  recordedBy: event.recordedBy,
+});
+
+const recordChange = (
   deps: DeliveryDeps,
+  data: Extract<DeliveryJobData, { kind: "crm_change" | "salesforce_change" }>,
+) =>
+  data.kind === "salesforce_change"
+    ? recordSalesforceConversion(deps, data)
+    : recordConversion(deps, data);
+
+/** The job's output and log line, and HubSpot failures turned into their error classes. */
+function logged(
+  queue: { destination?: AdDestinationName },
+  deps: DeliveryDeps,
+  work: (job: Job<unknown>, data: DeliveryJobData) => Promise<Record<string, unknown>>,
 ): JobHandler {
   const log = deps.log ?? defaultLog;
-  const handle = async (job: Job<unknown>) => {
-    const data = parseDeliveryJob(job.data);
-    let result: Record<string, unknown>;
-    if (data.kind === "poll") {
-      if (destination !== "google") throw new TypeError("only Google requests are polled");
-      result = { conversionEventId: data.conversionEventId, ...(await pollGoogle(deps, data)) };
-    } else if (data.kind === "send") {
-      result = {
-        conversionEventId: data.conversionEventId,
-        ...(await deliver(deps, destination, data.conversionEventId)),
-      };
-    } else {
-      const recorded =
-        data.kind === "salesforce_change"
-          ? await recordSalesforceConversion(deps, data)
-          : await recordConversion(deps, data);
-      result =
-        recorded.outcome === "skipped"
-          ? { ...recorded }
-          : {
-              conversionEventId: recorded.event.id,
-              action: recorded.event.action,
-              tier: recorded.event.tier,
-              recordedBy: recorded.event.recordedBy,
-              ...(await deliver(deps, destination, recorded.event.id)),
-            };
-    }
-    log({ msg: "conversion job", destination, jobId: job.id, kind: data.kind, ...result });
-    return result;
-  };
   return async (job: Job<unknown>) => {
     try {
-      return await handle(job);
+      const data = parseDeliveryJob(job.data);
+      const result = await work(job, data);
+      log({ msg: "conversion job", ...queue, jobId: job.id, kind: data.kind, ...result });
+      return result;
     } catch (error) {
       // A delivery's own errors are already in the ledger. A HubSpot read has no attempt row, so its
       // class travels with the job: in its output, and so on the dead-letter copy.
       const errorClass = classifyHubSpotError(error);
       if (!errorClass) throw error;
       const message = error instanceof Error ? error.message : String(error);
-      log({ msg: "conversion job failed", destination, jobId: job.id, errorClass });
+      log({ msg: "conversion job failed", ...queue, jobId: job.id, errorClass });
       if (!isRetryable(errorClass)) {
         throw new PermanentJobError(`hubspot: ${message}`, errorClass, { cause: error });
       }
@@ -68,9 +61,77 @@ export function createConversionHandler(
   };
 }
 
+/**
+ * The `conversion-record` queue: a `crm_change` or `salesforce_change` job records the conversion event (if
+ * the change is one), reading the CRM once, and fans it out to the destinations; a `fan_out` job does the
+ * second half for a website `lead`. The job's output and log line hold IDs, states and reason codes only.
+ */
+export function createRecordHandler(deps: DeliveryDeps): JobHandler {
+  return logged({}, deps, async (job, data) => {
+    if (data.kind === "send" || data.kind === "poll") {
+      throw new TypeError(`conversion-record job: ${data.kind} belongs on a destination's queue`);
+    }
+    if (data.kind === "fan_out") {
+      const { conversionEventId } = data;
+      const destinations = await fanOut(deps, conversionEventId, {
+        jobId: job.id,
+        singletonKey: `wait:${conversionEventId}`,
+      });
+      return destinations
+        ? { conversionEventId, destinations }
+        : { outcome: "skipped", reason: "conversion_event_not_found" };
+    }
+    const recorded = await recordChange(deps, data);
+    if (recorded.outcome === "skipped") return { ...recorded };
+    const singletonKey =
+      data.kind === "crm_change"
+        ? conversionJobKey(data.portalId, data.objectType, data.objectId)
+        : salesforceJobKey(
+            await deps.prisma.salesforceChangeEvent.findUniqueOrThrow({
+              where: { id: BigInt(data.changeId) },
+            }),
+          );
+    const destinations = await fanOut(deps, recorded.event.id, { jobId: job.id, singletonKey });
+    return { ...describeEvent(recorded), destinations };
+  });
+}
+
+/**
+ * The handler of one destination's queue: `send` and `poll`. A change queued here before `conversion-record`
+ * existed is still recorded, then delivered to this destination.
+ */
+export function createConversionHandler(
+  destination: AdDestinationName,
+  deps: DeliveryDeps,
+): JobHandler {
+  return logged({ destination }, deps, async (_job, data) => {
+    if (data.kind === "poll") {
+      if (destination !== "google") throw new TypeError("only Google requests are polled");
+      return {
+        conversionEventId: data.conversionEventId,
+        ...(await pollGoogle(deps, data)),
+      };
+    }
+    if (data.kind === "fan_out") throw new TypeError("a fan_out job belongs on conversion-record");
+    if (data.kind === "send") {
+      return {
+        conversionEventId: data.conversionEventId,
+        ...(await deliver(deps, destination, data.conversionEventId)),
+      };
+    }
+    const recorded = await recordChange(deps, data);
+    if (recorded.outcome === "skipped") return { ...recorded };
+    return {
+      ...describeEvent(recorded),
+      ...(await deliver(deps, destination, recorded.event.id)),
+    };
+  });
+}
+
 /** Every conversion queue's handler. */
 export function conversionHandlers(deps: DeliveryDeps): QueueHandlers {
   return {
+    [CONVERSION_RECORD_QUEUE]: createRecordHandler(deps),
     [QUEUE_OF.google]: createConversionHandler("google", deps),
     [QUEUE_OF.meta]: createConversionHandler("meta", deps),
     [QUEUE_OF.microsoft]: createConversionHandler("microsoft", deps),

@@ -1,5 +1,5 @@
 import type { AdDestinationName, ErrorClass } from "@repo/core";
-import type { PrismaClient } from "@repo/db";
+import { Prisma, type PrismaClient } from "@repo/db";
 import { type PgBoss, prismaTxDb } from "@repo/queue";
 import { QUEUE_OF } from "./deliver.ts";
 import { sendJob } from "./jobs.ts";
@@ -69,6 +69,11 @@ export async function redeliver(
       const at = now();
       const reopened = await reopenRow(tx, { conversionEventId, destination }, states, at);
       if (!reopened.reopened) return reopened;
+      // The fix may be on the CRM record: the send reads it again.
+      await tx.conversionEvent.update({
+        where: { id: conversionEventId },
+        data: { crmClicks: Prisma.DbNull },
+      });
       const job = sendJob(QUEUE_OF[destination], conversionEventId, at);
       await boss.send(job.queue, job.data, {
         id: job.id,

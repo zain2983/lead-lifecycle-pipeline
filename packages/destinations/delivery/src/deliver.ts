@@ -8,7 +8,6 @@ import {
   type RouteDecision,
   routeToDestination,
 } from "@repo/core";
-import { getConversionContact, HubSpotNotInstalledError } from "@repo/crm-hubspot";
 import type { ConversionEvent, Lead, Site } from "@repo/db";
 import {
   classifyGoogleProcessingReason,
@@ -42,6 +41,7 @@ import {
   CONVERSION_MICROSOFT_QUEUE,
   CONVERSION_TIKTOK_QUEUE,
 } from "@repo/queue";
+import { crmClicksFor } from "./crm-clicks.ts";
 import type {
   DeliveryDeps,
   GoogleDelivery,
@@ -89,6 +89,28 @@ export const QUEUE_OF: Record<AdDestinationName, string> = {
 
 /** Optional destinations: without credentials their events are withheld, not left waiting (ADR 0016). */
 const OFF_UNLESS_CONFIGURED: readonly AdDestinationName[] = ["microsoft", "tiktok"];
+
+/**
+ * Whether this site sends to a destination, and this process is set up for it. Google and Meta without
+ * credentials still count: their events wait for them (ADR 0016).
+ */
+export function sendsTo(
+  deps: DeliveryDeps,
+  site: Site,
+  destination: AdDestinationName,
+  action: ConversionEvent["action"],
+): boolean {
+  // With credentials but no conversion action of that name, the account isn't set up for this event.
+  const actionMissing =
+    destination === "google" &&
+    deps.google !== undefined &&
+    !deps.google.conversionActionIds.has(platformEventName("google", action, site.sensitive));
+  return (
+    siteSendsTo(site, destination) &&
+    !actionMissing &&
+    !(OFF_UNLESS_CONFIGURED.includes(destination) && !deps[destination])
+  );
+}
 
 /** How often a row without credentials is looked at again. */
 export const CREDENTIAL_RECHECK_MS = 60 * 60_000;
@@ -237,31 +259,17 @@ export async function deliver(
   if (retracted > 0) return withheld("lead_retracted", DISPOSITION_RULE_VERSION);
   if (!site) return withheld("destination_not_configured");
 
-  let contact = null;
-  if (lead.hubspotPortalId && lead.hubspotContactId) {
-    try {
-      contact = await getConversionContact(
-        deps.clientFor(lead.hubspotPortalId),
-        lead.hubspotContactId,
-      );
-    } catch (error) {
-      if (!(error instanceof HubSpotNotInstalledError)) throw error;
-    }
+  // Settled before HubSpot is read.
+  if (!sendsTo(deps, site, destination, event.action)) {
+    return withheld("destination_not_configured");
   }
+  const contact = await crmClicksFor(deps, event, lead, now());
   const facts = await leadFacts(prisma, lead, contact, now());
   const delivery = deps[destination];
-  // With credentials but no conversion action of that name, the account isn't set up for this event.
-  const actionMissing =
-    destination === "google" &&
-    deps.google !== undefined &&
-    !deps.google.conversionActionIds.has(platformEventName("google", event.action, site.sensitive));
   const websiteEvent = event.action === "lead" && event.recordedBy === "website";
   const decision = routeToDestination(destination, {
     site,
-    destinationConfigured:
-      siteSendsTo(site, destination) &&
-      !actionMissing &&
-      !(OFF_UNLESS_CONFIGURED.includes(destination) && !delivery),
+    destinationConfigured: true,
     websiteEvent,
     repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),
     eventTime: event.eventTime,

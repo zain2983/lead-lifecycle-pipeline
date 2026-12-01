@@ -29,6 +29,7 @@ import {
   siteByKey,
   siteRoutingConfig,
 } from "@repo/synthetic";
+import { storeCrmClicks } from "./crm-clicks.ts";
 import type { DeliveryDeps } from "./deps.ts";
 import { type LeadFacts, leadFacts, reportedClickAt, siteSendsTo } from "./facts.ts";
 
@@ -62,7 +63,7 @@ export async function siteOf(
   const record = lead.syntheticKey ? syntheticLead(lead.syntheticKey) : null;
   if (!record) return null;
   const { key, name, domain, vertical, timeZone, sensitive } = siteByKey(record.siteKey);
-  // ON CONFLICT DO NOTHING, then read: both queues may do this at once.
+  // ON CONFLICT DO NOTHING, then read: two jobs may do this at once.
   await prisma.site.createMany({
     data: [
       { key, name, domain, vertical, timeZone, sensitive, routingConfig: siteRoutingConfig(key) },
@@ -263,11 +264,11 @@ export async function recordConversion(
       ],
       skipDuplicates: true,
     });
-    const event = await prisma.conversionEvent.findUniqueOrThrow({
-      where: {
-        leadId_action_occurrenceKey: { leadId: lead.id, action, occurrenceKey },
-      },
-    });
+    const where = { leadId_action_occurrenceKey: { leadId: lead.id, action, occurrenceKey } };
+    const { id } = await prisma.conversionEvent.findUniqueOrThrow({ where, select: { id: true } });
+    // This change's read, which the sends use.
+    await storeCrmClicks(prisma, id, contact, now);
+    const event = await prisma.conversionEvent.findUniqueOrThrow({ where });
     return { outcome: "event", event, created: count === 1 };
   } catch (error) {
     // A retry can't fix a portal with no install.

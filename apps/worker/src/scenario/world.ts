@@ -11,6 +11,7 @@ import { type FakeHubSpot, startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import type { PrismaClient, Site } from "@repo/db";
 import {
   createConversionHandler,
+  createRecordHandler,
   type DeliveryDeps,
   type FollowUp,
   QUEUE_OF,
@@ -28,6 +29,7 @@ import { identifiersFor } from "@repo/identity";
 import {
   APP_QUEUES,
   CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   conversionJobKey,
   crmEventJobId,
   ensureQueues,
@@ -261,6 +263,8 @@ export async function startWorld(options: WorldOptions) {
     // pg-boss only knows the real clock, so a follow-up is stored as a job that isn't due for a day, and
     // released when the simulated clock reaches its time. The database shows it waiting all along.
     schedule: async (followUp) => {
+      // Due now (a fan-out's sends): it runs in this drain.
+      if (followUp.startAfter <= clock.now) return sendFollowUp(followUp, new Date(0));
       if (followUps.some((f) => f.id === followUp.id)) return;
       followUps.push(followUp);
       await sendFollowUp(followUp, new Date(Date.now() + DAY));
@@ -279,6 +283,8 @@ export async function startWorld(options: WorldOptions) {
     }
   };
   const handlers: Record<string, (job: Job<unknown>) => Promise<unknown>> = {
+    // Not `failOn`: the failure injected about a conversion is in its delivery.
+    [CONVERSION_RECORD_QUEUE]: createRecordHandler(deps),
     [HUBSPOT_UPSERT_QUEUE]: async (job) => {
       failOn(job);
       return upsertWebFormLead(
@@ -303,7 +309,8 @@ export async function startWorld(options: WorldOptions) {
     for (;;) {
       let found = 0;
       // The upsert first: a stage change can't come before the contact exists.
-      for (const queue of [HUBSPOT_UPSERT_QUEUE, ...CONVERSION_QUEUES]) {
+      const order = [HUBSPOT_UPSERT_QUEUE, CONVERSION_RECORD_QUEUE, ...CONVERSION_QUEUES];
+      for (const queue of order) {
         const jobs = await boss.fetch<unknown>(queue, { batchSize: 20 });
         for (const job of jobs) {
           found++;
@@ -395,25 +402,23 @@ export async function startWorld(options: WorldOptions) {
       occurredAt: occurredAt.getTime(),
     });
     if (route.action !== "enqueue_conversion") return;
-    for (const queue of route.queues) {
-      await boss.send(
-        queue,
-        {
-          kind: "crm_change",
-          crmEventId: event.id.toString(),
-          dedupeKey: event.dedupeKey,
-          portalId: portalId.toString(),
-          objectType: input.objectType,
-          objectId: input.objectId,
-          ...(input.objectType === "contact" ? { contactId: input.objectId } : {}),
-          occurredAt: occurredAt.toISOString(),
-        },
-        {
-          id: crmEventJobId(queue, event.dedupeKey),
-          singletonKey: conversionJobKey(portalId, input.objectType, input.objectId),
-        },
-      );
-    }
+    await boss.send(
+      route.queue,
+      {
+        kind: "crm_change",
+        crmEventId: event.id.toString(),
+        dedupeKey: event.dedupeKey,
+        portalId: portalId.toString(),
+        objectType: input.objectType,
+        objectId: input.objectId,
+        ...(input.objectType === "contact" ? { contactId: input.objectId } : {}),
+        occurredAt: occurredAt.toISOString(),
+      },
+      {
+        id: crmEventJobId(route.queue, event.dedupeKey),
+        singletonKey: conversionJobKey(portalId, input.objectType, input.objectId),
+      },
+    );
   }
 
   const plan = (afterDays: number, run: () => Promise<void>) =>

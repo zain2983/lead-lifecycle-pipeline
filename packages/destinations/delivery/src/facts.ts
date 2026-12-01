@@ -8,8 +8,8 @@ import {
   resolveClickIds,
   type SiteVertical,
 } from "@repo/core";
-import type { ConversionContact } from "@repo/crm-hubspot";
 import type { AttributionSession, PrismaClient } from "@repo/db";
+import type { CrmClicks } from "./crm-clicks.ts";
 
 /** When the conversion's click happened, for reporting by click date: the first platform that knows. */
 export const reportedClickAt = ({ clickAt }: LeadFacts): Date | null =>
@@ -53,7 +53,7 @@ function submissionClickIds(submission: unknown): ClickIds {
     : {};
 }
 
-function crmClickIds(contact: ConversionContact | null): ClickIds {
+function crmClickIds(contact: CrmClicks | null): ClickIds {
   const p = contact?.properties;
   return resolveClickIds({
     gclid: p?.click_gclid,
@@ -104,7 +104,7 @@ export async function consentAt(
 export async function leadFacts(
   prisma: FactsDb,
   lead: FactsLead,
-  contact: ConversionContact | null,
+  contact: CrmClicks | null,
   now: Date,
 ): Promise<LeadFacts> {
   const session = lead.sessionId

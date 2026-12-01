@@ -15,7 +15,9 @@ import {
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import {
   createConversionHandler,
+  createRecordHandler,
   type DeliveryDeps,
+  type FollowUp,
   QUEUE_OF,
   RetryableDeliveryError,
 } from "@repo/delivery";
@@ -24,7 +26,7 @@ import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { createMetaClient } from "@repo/dest-meta-capi";
 import { startFakeMeta } from "@repo/dest-meta-capi/testing";
 import {
-  CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   ensureQueues,
   type Job,
   PermanentJobError,
@@ -197,6 +199,33 @@ async function startWorld() {
     ...over,
   });
 
+  type Recorded = Record<string, unknown> & {
+    conversionEventId?: string;
+    destinations?: Partial<Record<AdDestinationName, string>>;
+  };
+
+  /** One result per destination: its send, run now, or what the fan-out settled. */
+  async function fannedOut(recorded: Recorded, sends: FollowUp[]) {
+    const { destinations, conversionEventId, action } = recorded;
+    if (!destinations) return [recorded as Record<string, unknown>];
+    const results: Record<string, unknown>[] = [];
+    for (const destination of AD_DESTINATIONS) {
+      const send = sends.find((f) => f.queue === QUEUE_OF[destination]);
+      if (destinations[destination] === "queued" && send) {
+        const job = { id: send.id, data: send.data } as unknown as Job<unknown>;
+        const result = (await createConversionHandler(destination, deps)(job)) as object;
+        results.push({ destination, action, ...result });
+      } else {
+        const status = await prisma.deliveryStatus.findFirst({
+          where: { conversionEventId, destination },
+        });
+        results.push({ destination, action, state: status?.state, reason: status?.reason });
+      }
+    }
+    sends.length = 0;
+    return results;
+  }
+
   /** Run this org's waiting jobs, as the worker would, in the order pg-boss gives them. */
   async function work() {
     const results: Record<string, unknown>[] = [];
@@ -208,19 +237,23 @@ async function startWorld() {
         })
       ).map((row) => row.id.toString()),
     );
-    for (const queue of CONVERSION_QUEUES) {
-      const destination = AD_DESTINATIONS.find((d) => QUEUE_OF[d] === queue) as AdDestinationName;
-      const handler = createConversionHandler(destination, deps);
-      for (;;) {
-        const jobs = await boss.fetch<{ changeId: string }>(queue, { batchSize: 20 });
-        if (jobs.length === 0) break;
-        for (const job of jobs) {
-          if (ids.has(job.data.changeId)) {
-            const result = (await handler(job as Job<unknown>)) as Record<string, unknown>;
-            results.push({ destination, ...result });
-          }
-          await boss.complete(queue, job.id);
+    const sends: FollowUp[] = [];
+    const record = createRecordHandler({
+      ...deps,
+      schedule: async (followUp) => void sends.push(followUp),
+    });
+    for (;;) {
+      const jobs = await boss.fetch<{ changeId: string }>(CONVERSION_RECORD_QUEUE, {
+        batchSize: 20,
+      });
+      if (jobs.length === 0) break;
+      for (const job of jobs) {
+        if (ids.has(job.data.changeId)) {
+          results.push(
+            ...(await fannedOut((await record(job as Job<unknown>)) as Recorded, sends)),
+          );
         }
+        await boss.complete(CONVERSION_RECORD_QUEUE, job.id);
       }
     }
     return results;
@@ -469,9 +502,9 @@ describe("changes that don't count", () => {
     await world.consume();
     const results = await world.work();
     expect(results.map((r) => r.reason).sort()).toEqual([
-      // Once per conversion queue, four each.
-      ...Array(4).fill("not_a_sales_user"),
-      ...Array(4).fill("own_change"),
+      // Once each: one job a change.
+      "not_a_sales_user",
+      "own_change",
     ]);
     expect(await world.events(lead.id)).toEqual([]);
     expect(meta.requests).toEqual([]);
@@ -523,7 +556,7 @@ describe("several records and late links", () => {
     const opportunity = fakeId("006");
     world.bus.publish(world.stage(opportunity, "Closed Won"));
     await world.consume();
-    expect((await world.work()).map((r) => r.reason)).toEqual(Array(4).fill("not_linked"));
+    expect((await world.work()).map((r) => r.reason)).toEqual(["not_linked"]);
     // The lead record, then its conversion by a sales user: a later batch.
     world.bus.publish(
       {

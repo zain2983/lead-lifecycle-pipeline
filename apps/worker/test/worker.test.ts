@@ -61,6 +61,7 @@ describe("the local worker", () => {
     expect(logged.find((l) => l.msg === "worker ready")).toMatchObject({
       consuming: [TRIAGE_QUEUE],
       noHandlerYet: [
+        "conversion-record",
         "conversion-google",
         "conversion-meta",
         "conversion-microsoft",

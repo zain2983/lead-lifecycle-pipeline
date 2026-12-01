@@ -16,6 +16,7 @@ import {
   CONVERSION_GOOGLE_QUEUE,
   CONVERSION_META_QUEUE,
   CONVERSION_MICROSOFT_QUEUE,
+  CONVERSION_RECORD_QUEUE,
   CONVERSION_TIKTOK_QUEUE,
 } from "@repo/queue";
 import { dateInZone } from "./dates.ts";
@@ -424,7 +425,8 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       ...(salesforceByEvent.get(event.id) ?? []).flatMap(
         (c) => jobsBySalesforce.get(c.id.toString()) ?? [],
       ),
-    ].filter((j) => j.queue === QUEUE[destination]);
+      // A job still recording or fanning out stands for every destination.
+    ].filter((j) => j.queue === QUEUE[destination] || j.queue === CONVERSION_RECORD_QUEUE);
     const live = jobs.some(isLive);
     const dead = !live && jobs.some(isDead);
 

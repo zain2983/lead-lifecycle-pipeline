@@ -6,6 +6,7 @@ import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { createConversionHandler } from "@repo/delivery";
 import {
   CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   ensureQueues,
   HUBSPOT_UPSERT_QUEUE,
   type Job,
@@ -153,9 +154,13 @@ describe("POST /api/lead", () => {
       ruleVersion: "routing-3",
       currency: "USD",
     });
+    // One job fans the website lead out; the destinations' queues are the worker's to fill.
+    const ofEvent = { data: { conversionEventId: event?.id } };
+    expect(await boss.findJobs(CONVERSION_RECORD_QUEUE, ofEvent)).toMatchObject([
+      { data: { kind: "fan_out", conversionEventId: event?.id } },
+    ]);
     for (const queue of CONVERSION_QUEUES) {
-      const jobs = await boss.findJobs(queue, { data: { conversionEventId: event?.id } });
-      expect(jobs).toMatchObject([{ data: { kind: "send", conversionEventId: event?.id } }]);
+      expect(await boss.findJobs(queue, ofEvent)).toEqual([]);
     }
     expect(await upsertJobs(lead?.id ?? "")).toEqual([]);
     expect(hubspot.snapshot().contacts.map((c) => c.properties.email)).toContain(body.email);

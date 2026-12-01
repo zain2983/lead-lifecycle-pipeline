@@ -412,6 +412,7 @@ erDiagram
     String currency "nullable"
     Json routingDecision
     String ruleVersion
+    Json crmClicks "nullable"
     DateTime createdAt
   }
   DeliveryAttempt {

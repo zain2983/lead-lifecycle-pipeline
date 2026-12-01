@@ -5,6 +5,7 @@ import { crmEventDedupeKey, type HubSpotWebhookEvent, signatureV3 } from "@repo/
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import {
   CONVERSION_QUEUES,
+  CONVERSION_RECORD_QUEUE,
   contactKey,
   createBoss,
   ensureQueues,
@@ -83,7 +84,7 @@ async function storedEvents() {
 }
 
 async function cleanup() {
-  for (const queue of [TRIAGE_QUEUE, ...CONVERSION_QUEUES]) {
+  for (const queue of [TRIAGE_QUEUE, CONVERSION_RECORD_QUEUE, ...CONVERSION_QUEUES]) {
     const jobs = await boss.findJobs(queue, { data: { portalId: String(portalId) } });
     if (jobs.length > 0) {
       await boss.deleteJob(
@@ -154,23 +155,24 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const first = await deliver(batch);
     expect(first).toEqual({
       status: 200,
-      body: { ok: true, received: 7, stored: 5, duplicates: 2, enqueued: 13, purged: 0 },
+      body: { ok: true, received: 7, stored: 5, duplicates: 2, enqueued: 4, purged: 0 },
     });
     const again = await deliver(batch.map((e) => ({ ...e, attemptNumber: e.attemptNumber + 1 })));
     expect(again.body).toMatchObject({ received: 7, stored: 0, duplicates: 7, enqueued: 0 });
 
     expect(await storedEvents()).toHaveLength(5);
     expect(await triageJobs()).toHaveLength(1);
-    // Each stage change is one job on each conversion queue, however often HubSpot sends it.
-    const toConversions = logged.filter((l) => l.queues);
+    // Each stage change is one conversion-record job, however often HubSpot sends it.
+    const toConversions = logged.filter((l) => l.queue === CONVERSION_RECORD_QUEUE);
     expect(toConversions.map((l) => l.propertyName)).toEqual([
       "lifecyclestage",
       "hs_lead_status",
       "dealstage",
     ]);
+    const portal = { data: { portalId: String(portalId) } };
+    expect(await boss.findJobs(CONVERSION_RECORD_QUEUE, portal)).toHaveLength(3);
     for (const queue of CONVERSION_QUEUES) {
-      const jobs = await boss.findJobs(queue, { data: { portalId: String(portalId) } });
-      expect(jobs).toHaveLength(3);
+      expect(await boss.findJobs(queue, portal)).toEqual([]);
     }
     // Everything that isn't a contact creation is logged with its decision, and gets no job.
     const decisions = logged.map((l) => [l.subscriptionType, l.propertyName ?? null, l.decision]);
@@ -208,7 +210,7 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const retried = await deliver(
       [lifecycle(), creation()].map((e) => ({ ...e, attemptNumber: 1 })),
     );
-    expect(retried.body).toMatchObject({ stored: 2, enqueued: 5 });
+    expect(retried.body).toMatchObject({ stored: 2, enqueued: 2 });
   });
 
   it("answers a 100-event batch well under 5 s", async () => {

@@ -18,12 +18,12 @@ import {
   storeChangeEvent,
 } from "@repo/crm-salesforce";
 import type { Prisma, PrismaClient, SalesforceChangeEvent } from "@repo/db";
-import type { SalesforceChangeJobData } from "@repo/delivery";
-import { CONVERSION_QUEUES, type PgBoss, prismaTxDb } from "@repo/queue";
+import { type SalesforceChangeJobData, salesforceJobKey } from "@repo/delivery";
+import { CONVERSION_RECORD_QUEUE, type PgBoss, prismaTxDb } from "@repo/queue";
 
 /**
  * The Salesforce subscription's side of the local worker (docs/adr/0014-salesforce-cdc.md): store each batch
- * of change events, queue the stage changes for the conversion queues and move the replay cursor, in one
+ * of change events, queue the stage changes for recording and move the replay cursor, in one
  * transaction. Nothing starts it yet: there is no live `PubSubClient`.
  */
 export interface SalesforceIntakeDeps {
@@ -47,7 +47,7 @@ export interface IngestSummary {
 
 const defaultLog = (event: Record<string, unknown>) => console.info(logLine(event));
 
-/** One job per conversion queue, keyed per record so its changes are handled in order. */
+/** One `conversion-record` job, keyed per record so its changes are handled in order. */
 async function queueChange(
   tx: Prisma.TransactionClient,
   deps: SalesforceIntakeDeps,
@@ -55,13 +55,11 @@ async function queueChange(
   why: "stored" | "linked",
 ): Promise<void> {
   const data: SalesforceChangeJobData = { kind: "salesforce_change", changeId: row.id.toString() };
-  for (const queue of CONVERSION_QUEUES) {
-    await deps.boss.send(queue, data, {
-      id: deterministicJobId(`${queue}:${row.dedupeKey}:${why}`),
-      singletonKey: `sf:${row.orgId}:${row.recordId}`,
-      db: prismaTxDb(tx),
-    });
-  }
+  await deps.boss.send(CONVERSION_RECORD_QUEUE, data, {
+    id: deterministicJobId(`${CONVERSION_RECORD_QUEUE}:${row.dedupeKey}:${why}`),
+    singletonKey: salesforceJobKey(row),
+    db: prismaTxDb(tx),
+  });
 }
 
 const isStageChange = (row: SalesforceChangeEvent, config: SalesforceConfig) =>

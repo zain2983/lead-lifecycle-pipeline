@@ -19,6 +19,7 @@ import {
 } from "@repo/crm-salesforce";
 import type { Lead, SalesforceChangeEvent } from "@repo/db";
 import { PermanentJobError } from "@repo/queue";
+import { storeCrmClicks } from "./crm-clicks.ts";
 import { RetryableDeliveryError } from "./deliver.ts";
 import type { DeliveryDeps, SalesforceDelivery } from "./deps.ts";
 import { decisionsAtRecording, type RecordOutcome, siteOf, storeIdentifiers } from "./events.ts";
@@ -80,7 +81,8 @@ export async function recordSalesforceConversion(
   let created = false;
   if (!event) {
     await storeIdentifiers(prisma, lead);
-    const facts = await leadFacts(prisma, lead, await hubSpotContact(deps, lead), now);
+    const contact = await hubSpotContact(deps, lead);
+    const facts = await leadFacts(prisma, lead, contact, now);
     // Only a won deal on a site that isn't sensitive takes its value from the record.
     const wantsAmount =
       (action === "closed_won" || action === "admit") &&
@@ -119,6 +121,8 @@ export async function recordSalesforceConversion(
       skipDuplicates: true,
     });
     created = count === 1;
+    event = await prisma.conversionEvent.findUniqueOrThrow({ where });
+    await storeCrmClicks(prisma, event.id, contact, now);
     event = await prisma.conversionEvent.findUniqueOrThrow({ where });
   }
   await prisma.salesforceChangeEvent.update({
