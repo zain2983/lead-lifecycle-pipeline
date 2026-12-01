@@ -19,6 +19,8 @@ export const RATE_LIMITS = {
   gohighlevel: { limit: 300, windowSeconds: 60 },
   /** Refused Typeform deliveries; a good signature is given back. */
   typeform: { limit: 300, windowSeconds: 60 },
+  /** Refused HubSpot deliveries (and oversized ones); a good signature is given back. */
+  hubspot: { limit: 300, windowSeconds: 60 },
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

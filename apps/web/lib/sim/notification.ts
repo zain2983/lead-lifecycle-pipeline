@@ -1,6 +1,7 @@
 import { approvalNotificationSchema, parseResumeEndpoint } from "@repo/agent-runtime";
 import type { PendingProposal, RecordApprovalOutcome } from "@repo/agent-runtime/store";
 import { logLine } from "@repo/core";
+import { boundedBody } from "../bounded-body.ts";
 import { secretMatches } from "./secret.ts";
 
 /**
@@ -45,8 +46,9 @@ export async function handleApprovalNotification(
   if (!/^\d{13}$/.test(sent) || Math.abs(now - Number(sent)) > MAX_NOTIFICATION_SKEW_MS) {
     return refuse(401, "stale or missing timestamp");
   }
-  const text = await request.text();
-  if (Buffer.byteLength(text) > MAX_NOTIFICATION_BYTES) return refuse(413, "too large");
+  const bytes = await boundedBody(request, MAX_NOTIFICATION_BYTES);
+  if (!bytes) return refuse(413, "too large");
+  const text = bytes.toString("utf8");
   let body: unknown;
   try {
     body = JSON.parse(text);
