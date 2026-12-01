@@ -28,7 +28,7 @@ CREATE INDEX "delivery_check_platform_request_id_idx" ON "delivery_check"("platf
 ALTER TABLE "delivery_check" ADD CONSTRAINT "delivery_check_conversion_event_id_fkey" FOREIGN KEY ("conversion_event_id") REFERENCES "conversion_event"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 
--- Everything below is hand-written; never regenerate this migration (see 20261128204000_data_model).
+-- Everything below is hand-written; never regenerate this migration (see 20261128204000_tnt_model).
 
 ALTER TABLE "delivery_check" ENABLE ROW LEVEL SECURITY;
 

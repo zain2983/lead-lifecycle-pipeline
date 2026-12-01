@@ -14,7 +14,7 @@ migrate-1  |   └─ 20261128161500_enable_rls_public/
 migrate-1  |     └─ migration.sql
 migrate-1  |   └─ 20261128164913_fk_indexes/
 migrate-1  |     └─ migration.sql
-migrate-1  |   └─ 20261128204000_data_model/
+migrate-1  |   └─ 20261128204000_tnt_model/
 migrate-1  |     └─ migration.sql
 migrate-1  |   └─ 20261130090000_delivery_checks/
 migrate-1  |     └─ migration.sql
