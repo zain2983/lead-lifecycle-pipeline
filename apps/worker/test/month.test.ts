@@ -189,6 +189,20 @@ describe("a seeded month", () => {
     }
   });
 
+  it("shows every record once per person, repeat submissions included (R10)", async () => {
+    const all = await trace(prisma, {
+      ...options,
+      sample: 100_000,
+      simulatorSourceIds: new Map([[world.portalId.toString(), [SIMULATOR_SOURCE_ID]]]),
+    });
+    const repeats = report.rows.filter(
+      (r) => r.hop === "conversion_events" && r.reason === "repeat_submission",
+    );
+    expect(repeats.length).toBeGreaterThan(0);
+    expect(all.records.length).toBeGreaterThan(200);
+    expect(all.records.filter((r) => r.checks.appears_once.verdict === "fail")).toEqual([]);
+  }, 120_000);
+
   it("reports a record nothing explains, instead of putting it in a bucket", async () => {
     // A sales stage change that arrives with no queued job: the intake lost it.
     const lead = await prisma.lead.findFirstOrThrow({
