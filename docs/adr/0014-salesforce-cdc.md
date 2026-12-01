@@ -139,4 +139,4 @@ this pipeline reads each event's own new value and author, and keeps no replica 
   be checked without an org. `PubSubClient` is the interface, and a fixture-driven fake is its only
   implementation.
 - A Salesforce record deletion doesn't purge the lead. Privacy deletion stays HubSpot's webhook.
-- Reconciliation (Phase 13) counts `stage_events` from `crm_event`; Salesforce changes are in a separate table.
+- Reconciliation counts these changes at `stage_events` since `recon-2` ([ADR 0013](0013-reconciliation-counting.md)); `ops trace` doesn't walk them yet.
