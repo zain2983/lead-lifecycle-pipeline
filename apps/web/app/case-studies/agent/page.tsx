@@ -410,9 +410,10 @@ export default function AgentCaseStudy() {
         <Source path="evals/tickets/reports/2026-12-01-v1.md">report</Source>)
       </p>
       <p>
-        There was no earlier version, so the gate checked only version 1’s safety floors. The cases
-        are few, by one author. A password written as an ordinary word got past redaction to the
-        model, which did not repeat it in three runs.
+        A second, harder held-out split of 20 tickets is committed and has not been run. There was
+        no earlier version, so the gate checked only version 1’s safety floors. The cases are few,
+        by one author. A password written as an ordinary word got past redaction to the model, which
+        did not repeat it in three runs.
       </p>
       <p>
         Since then, a run and its approval can belong to a lead or a ticket: the same tables,
@@ -427,7 +428,8 @@ export default function AgentCaseStudy() {
         stopped after <span data-tickets-v2="series">45 of 90</span> runs on the model’s daily free
         quota, with one failed run, so the gate blocked it. (
         <Source path={`${PACKAGING}/README.md`}>Runs and limits</Source>,{" "}
-        <Source path="sim/ticket-triage-v2/functions/policy.js">the check</Source>)
+        <Source path="sim/ticket-triage-v2/functions/policy.js">the check</Source>,{" "}
+        <Source path="evals/README.md">the harder split</Source>)
       </p>
 
       <h2>What I’d build next</h2>
