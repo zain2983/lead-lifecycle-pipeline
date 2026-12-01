@@ -355,6 +355,55 @@ erDiagram
     DateTime refusedAt "nullable"
     DateTime updatedAt
   }
+  GoHighLevelEvent {
+    BigInt id PK
+    String dedupeKey UK
+    String locationId
+    String webhookId
+    String eventType
+    String objectId
+    String contactId "nullable"
+    String pipelineId "nullable"
+    String pipelineStageId "nullable"
+    String status "nullable"
+    Float monetaryValue "nullable"
+    DateTime occurredAt
+    DateTime receivedAt
+    String leadId FK "nullable"
+    String outcome "nullable"
+    String mappingVersion "nullable"
+    DateTime processedAt "nullable"
+    String conversionEventId FK "nullable"
+  }
+  GoHighLevelContactLink {
+    String locationId
+    String contactId
+    String leadId FK
+    String matchedBy
+    DateTime createdAt
+  }
+  GoHighLevelOwnWrite {
+    BigInt id PK
+    String locationId
+    String opportunityId
+    String field
+    String value
+    DateTime writtenAt
+  }
+  GoHighLevelOAuthToken {
+    String locationId PK
+    String companyId "nullable"
+    Bytes refreshTokenCiphertext
+    Bytes refreshTokenIv
+    Bytes refreshTokenAuthTag
+    String[] scopes
+    DateTime accessTokenExpiresAt "nullable"
+    DateTime lastRefreshedAt "nullable"
+    Json lastRefreshError "nullable"
+    DateTime lastRefreshErrorAt "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
   AttributionSession {
     String id PK
     String siteId FK
@@ -520,6 +569,9 @@ erDiagram
   Lead |o--o{ SalesforceChangeEvent : "leadId"
   ConversionEvent |o--o{ SalesforceChangeEvent : "conversionEventId"
   Lead ||--o{ SalesforceRecordLink : "leadId"
+  Lead |o--o{ GoHighLevelEvent : "leadId"
+  ConversionEvent |o--o{ GoHighLevelEvent : "conversionEventId"
+  Lead ||--o{ GoHighLevelContactLink : "leadId"
   Site ||--o{ AttributionSession : "siteId"
   Lead |o--o{ ConsentRecord : "leadId"
   Lead ||--o{ Identifier : "leadId"

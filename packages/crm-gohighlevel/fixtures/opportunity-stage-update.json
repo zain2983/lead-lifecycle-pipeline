@@ -1,0 +1,18 @@
+{
+  "type": "OpportunityStageUpdate",
+  "locationId": "ve9EPM428h8vShlRW1KT",
+  "versionId": "6878cec452e7c8d29d4dd3d9",
+  "appId": "6878cec452e7c8d29d4dd3d9",
+  "id": "wWhVuzqpRuOA1ZVWi4FC",
+  "assignedTo": null,
+  "contactId": "nmFmQEsNgz6AVpgLVUJ0",
+  "monetaryValue": 40,
+  "name": "Synthetic opportunity",
+  "pipelineId": "VDm7RPYC2GLUvdpKmBfC",
+  "pipelineStageId": "e93ba61a-53b3-45e7-985a-c7732dbcdb69",
+  "source": "xyz form",
+  "status": "open",
+  "dateAdded": "2026-11-30T09:05:00.000Z",
+  "timestamp": "2026-11-30T10:00:00.000Z",
+  "webhookId": "22222222-2222-4222-8222-222222222222"
+}

@@ -269,6 +269,44 @@ export const envGroups = {
     SALESFORCE_WON_STAGES: optional,
   }),
   /**
+   * GoHighLevel's webhook receiver (web; docs/gohighlevel.md). Without both, `/api/webhooks/gohighlevel`
+   * answers 503.
+   */
+  gohighlevelWebhook: z.object({
+    /** HighLevel's published Ed25519 public key, PEM (`\n` for newlines in one line). Not a secret. */
+    GHL_WEBHOOK_PUBLIC_KEY: z.string().min(1),
+    /** Sub-account IDs whose events are taken, comma-separated. */
+    GHL_LOCATION_IDS: z.string().min(1),
+    /** Optional: a body naming another app is dropped. */
+    GHL_APP_ID: optional,
+  }),
+  /**
+   * What GoHighLevel's changes need for the conversion mapping (local worker, Actions). All optional;
+   * without a location ID it isn't set up. Comma-separated IDs; a pipeline or stage is in one list only.
+   */
+  gohighlevelMapping: z.object({
+    GHL_LOCATION_IDS: optional,
+    /** Pipelines whose stages and status only people change. Nothing outside the two lists converts. */
+    GHL_SALES_PIPELINE_IDS: optional,
+    GHL_SIM_PIPELINE_IDS: optional,
+    GHL_MQL_STAGE_IDS: optional,
+    GHL_SQL_STAGE_IDS: optional,
+    GHL_SHOWED_STAGE_IDS: optional,
+    GHL_WON_STAGE_IDS: optional,
+  }),
+  /** Record reads as the Marketplace app (worker). Optional: without them nothing is read back. */
+  gohighlevelOAuth: z.object({
+    GHL_CLIENT_ID: optional,
+    GHL_CLIENT_SECRET: optional,
+    /** Overrides only to point at a local fake. */
+    GHL_TOKEN_URL: optional,
+    GHL_API_BASE_URL: optional,
+  }),
+  /** The install command: it encrypts the refresh token with the same key as HubSpot's. */
+  gohighlevelInstall: z.object({
+    TOKEN_ENCRYPTION_KEY: hubspotTokenRefresh.shape.TOKEN_ENCRYPTION_KEY,
+  }),
+  /**
    * The sales simulator (`pnpm scenario sales`). Its own key where one exists; otherwise it writes with
    * the demo key, and those writes never count as sales outcomes.
    */
