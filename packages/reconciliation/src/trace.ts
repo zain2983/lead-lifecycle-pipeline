@@ -11,11 +11,19 @@ import {
   type SiteVertical,
 } from "@repo/core";
 import { mapCrmChange } from "@repo/crm-hubspot";
+import { mapSalesforceChange } from "@repo/crm-salesforce";
 import type { PrismaClient } from "@repo/db";
 import { createRng } from "@repo/synthetic";
 import { type ClassifyOptions, classify } from "./classify.ts";
 import { dateInZone } from "./dates.ts";
-import { type EventFact, type Facts, type LeadFactRow, loadFacts, type Scope } from "./facts.ts";
+import {
+  type EventFact,
+  type Facts,
+  type LeadFactRow,
+  loadFacts,
+  type SalesforceChangeFact,
+  type Scope,
+} from "./facts.ts";
 
 /**
  * `pnpm ops trace` (PLAN Phase 13.3): take a stratified sample of records and walk each one through seven
@@ -59,6 +67,7 @@ export interface TracedRecord {
   stratum: Stratum;
   /** A conversion event, or a CRM change that made none. */
   kind: "conversion" | "change_without_conversion";
+  /** The event's ID; of a change, its row ID, written `sf:<id>` for a Salesforce one. */
   recordId: string;
   leadId: string | null;
   action: string;
@@ -183,7 +192,11 @@ function candidates(facts: Facts, options: TraceOptions & ClassifyOptions): Cand
       });
     }
   }
-  const changeById = new Map(facts.changes.map((c) => [c.id.toString(), c]));
+  // HubSpot's changes and Salesforce's, under the record IDs the reconciliation gives them.
+  const changeById = new Map<string, { leadId: string | null; occurredAt: Date }>([
+    ...facts.changes.map((c) => [c.id.toString(), c] as const),
+    ...facts.salesforce.map((c) => [`sf:${c.id}`, c] as const),
+  ]);
   for (const p of [...result.placements, ...result.unexplained]) {
     if (p.hop !== "stage_events" || !inRange(p.clickDate)) continue;
     if ("bucket" in p && p.bucket === "passed") continue;
@@ -207,6 +220,45 @@ function candidates(facts: Facts, options: TraceOptions & ClassifyOptions): Cand
   return found;
 }
 
+/** The Salesforce change behind a conversion HubSpot didn't make, or the one being traced. */
+function salesforceChangeOf(
+  facts: Facts,
+  candidate: Candidate,
+  event: EventFact | undefined,
+): SalesforceChangeFact | undefined {
+  if (!event) return facts.salesforce.find((c) => `sf:${c.id}` === candidate.recordId);
+  if (event.crmEventId !== null) return undefined;
+  // Later changes of the same stage point at the conversion too: the one at its time made it.
+  const pointing = facts.salesforce.filter((c) => c.conversionEventId === event.id);
+  return pointing.find((c) => c.occurredAt.getTime() === event.eventTime.getTime()) ?? pointing[0];
+}
+
+function salesforceStageCheck(
+  change: SalesforceChangeFact,
+  event: EventFact | undefined,
+  lead: LeadFactRow | undefined,
+  options: TraceOptions,
+  reconciliation: string,
+): Check {
+  if (change.rereadStatus) return skip("a gap event: Salesforce didn't say what changed");
+  if (!event) return fail(reconciliation);
+  if (!options.salesforce) return skip("no Salesforce settings were given");
+  const mapped = mapSalesforceChange(change, {
+    vertical: (lead?.site?.vertical ?? "b2b_saas") as SiteVertical,
+    config: options.salesforce,
+  });
+  const [field, value] =
+    change.entityName === "Lead"
+      ? ["Status", change.fields.Status]
+      : ["StageName", change.fields.StageName];
+  const from = `Salesforce ${change.entityName} ${field} = ${value ?? "(unset)"}`;
+  return mapped.type === "conversion" &&
+    mapped.action === event.action &&
+    mapped.tier === event.tier
+    ? pass(`${from}, by ${mapped.recordedBy}`)
+    : fail(`today's rules don't make ${event.action} from ${from}`);
+}
+
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 const firstOf = (value: unknown) => record(Array.isArray(value) ? value[0] : undefined);
@@ -225,6 +277,7 @@ async function check(
   const change = facts.changes.find((c) =>
     event ? c.id === event.crmEventId : c.id.toString() === candidate.recordId,
   );
+  const salesforce = change ? undefined : salesforceChangeOf(facts, candidate, event);
   const lead: LeadFactRow | undefined = facts.leads.find((l) => l.id === candidate.leadId);
   const own = (ids: ClickIds) => OWN[destination].filter((name) => ids[name]);
 
@@ -273,7 +326,11 @@ async function check(
   const keptInCrm = !options.readCrm
     ? skip("the CRM was not read")
     : !lead || lead.contactId === null
-      ? skip("no CRM contact is linked")
+      ? skip(
+          salesforce
+            ? "no HubSpot contact is linked, and Salesforce records aren't read"
+            : "no CRM contact is linked",
+        )
       : !crm
         ? fail("the CRM has no such contact")
         : own(captured).length === 0
@@ -289,7 +346,9 @@ async function check(
   const website = event?.action === "lead" && event.recordedBy === "website";
   let stage: Check;
   if (website) stage = pass("the form submission itself");
-  else if (!change) stage = skip("no HubSpot change is linked");
+  else if (salesforce) {
+    stage = salesforceStageCheck(salesforce, event, lead, options, candidate.reconciliation);
+  } else if (!change) stage = skip("no CRM change is linked");
   else if (!event) stage = fail(candidate.reconciliation);
   else {
     const mapped = mapCrmChange(
@@ -348,7 +407,7 @@ async function check(
   let timestamp: Check;
   if (!event) timestamp = skip("no conversion was recorded");
   else {
-    const source = website ? lead?.submittedAt : change?.occurredAt;
+    const source = website ? lead?.submittedAt : (change ?? salesforce)?.occurredAt;
     const sentAt = shape.time(sentEvent);
     const seconds = (ms: number) => Math.floor(ms / 1000);
     if (source && seconds(source.getTime()) !== seconds(event.eventTime.getTime())) {

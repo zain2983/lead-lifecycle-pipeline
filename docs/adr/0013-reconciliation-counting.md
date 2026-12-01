@@ -32,8 +32,8 @@ gap to be something other than 0.
    conversion; later ones, and ones whose conversion a HubSpot change made, are `already_counted`. A skipped one
    carries the worker's recorded reason. A gap is lost (`salesforce_gap`), never assumed harmless. An unlinked row
    is dated by its commit time and appears only in an unscoped run. The stage settings (`SALESFORCE_*`) are needed
-   to explain a change that was never queued; without them it is unexplained. `ops trace` doesn't walk Salesforce
-   changes yet.
+   to explain a change that was never queued; without them it is unexplained. `ops trace` walks these changes as
+   it does HubSpot's; their records in Salesforce aren't read.
 
 ## Retention periods (decided 2026-12-01)
 

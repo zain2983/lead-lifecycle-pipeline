@@ -33,7 +33,7 @@ import {
   type PgBoss,
 } from "@repo/queue";
 import { createIsolatedSchema, type IsolatedSchema } from "@repo/queue/testing";
-import { reconcile } from "@repo/reconciliation";
+import { reconcile, trace } from "@repo/reconciliation";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { consumeSalesforce, rereadSalesforceGaps } from "../src/salesforce.ts";
 
@@ -482,6 +482,44 @@ describe("the reconciliation (recon-2)", () => {
         ["all", "lost_or_pending", "salesforce_gap", 1],
       ].sort((a, b) => String(a).localeCompare(String(b))),
     );
+    // `ops trace` walks the same changes: the conversion's through its checks, the others as missing.
+    const traced = (salesforce?: typeof world.config) =>
+      trace(prisma, {
+        from: "2026-11-29",
+        to: "2026-11-29",
+        now: new Date("2026-12-05T00:00:00Z"),
+        scope: { siteIds: [site?.siteId as string] },
+        pgBossSchema: schema.schema,
+        salesforce,
+        sample: 100,
+      });
+    const { records } = await traced(world.config);
+    const converted = records.find((r) => r.kind === "conversion" && r.destination === "meta");
+    expect(converted?.checks.stage_met_filter).toEqual({
+      verdict: "pass",
+      detail: "Salesforce Opportunity StageName = Closed Won, by person",
+    });
+    expect(converted?.checks.offline_timestamp).toEqual({
+      verdict: "pass",
+      detail: "recorded and sent",
+    });
+    expect(converted?.checks.kept_in_crm.verdict).toBe("not_checked");
+    const missing = records.filter(
+      (r) => r.kind === "change_without_conversion" && r.destination === "meta",
+    );
+    expect(missing.every((r) => r.recordId.startsWith("sf:") && r.leadId === lead.id)).toBe(true);
+    expect(
+      missing.map((r) => [r.reconciliation, r.checks.stage_met_filter.verdict]).sort(),
+    ).toEqual([
+      ["stage_events: excluded_by_policy already_counted", "fail"],
+      ["stage_events: excluded_by_policy not_a_sales_user", "fail"],
+      ["stage_events: excluded_by_policy own_change", "fail"],
+      ["stage_events: lost_or_pending salesforce_gap", "not_checked"],
+    ]);
+    // Without the settings the filter can't be checked, and isn't counted as passed.
+    const unchecked = (await traced()).records.find((r) => r.kind === "conversion");
+    expect(unchecked?.checks.stage_met_filter.verdict).toBe("not_checked");
+
     // Without the stage settings, a change nothing answered for is said to be unexplained.
     const blind = await run();
     expect(blind.unexplained.filter((u) => u.hop === "stage_events").map((u) => u.why)).toEqual(
