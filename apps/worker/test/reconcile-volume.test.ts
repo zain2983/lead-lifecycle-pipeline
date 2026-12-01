@@ -6,10 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Real Postgres. More records than one statement takes parameters (32,767): the 50,000-event load run made
- * `ops reconcile` fail with Prisma's P2029 (docs/evidence/phase-14/load.md). Its rows are in the year 2001.
+ * `ops reconcile` fail with Prisma's P2029 (docs/evidence/phase-14/load.md). Its rows are in 2004, later than any clock the
+ * retention tests set, so theirs never delete them.
  */
 const VISITS = 33_000;
-const AT = new Date("2001-03-02T10:00:00Z");
+const AT = new Date("2004-03-02T10:00:00Z");
 let prisma: PrismaClient;
 let siteId: string;
 
@@ -39,8 +40,8 @@ afterAll(async () => {
 describe("a reconciliation larger than one statement", () => {
   it("counts every visit", async () => {
     const report = await reconcile(prisma, {
-      from: "2001-03-02",
-      to: "2001-03-02",
+      from: "2004-03-02",
+      to: "2004-03-02",
       scope: { siteIds: [siteId] },
       write: false,
     });
