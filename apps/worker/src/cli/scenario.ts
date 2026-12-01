@@ -71,7 +71,12 @@ const showedStageId =
   )?.[0] ?? null;
 const log = (line: string) => console.log(redactText(line));
 const client = (token: string) =>
-  new HubSpotClient({ token, baseUrl: env.HUBSPOT_API_BASE_URL, log: (l) => log(`  ... ${l}`) });
+  new HubSpotClient({
+    token,
+    baseUrl: env.HUBSPOT_API_BASE_URL,
+    rateLimit: env.HUBSPOT_RATE_LIMIT,
+    log: (l) => log(`  ... ${l}`),
+  });
 const ownKey =
   env.HUBSPOT_SALES_SIM_KEY_DEMO && env.HUBSPOT_SALES_SIM_KEY_DEMO !== env.HUBSPOT_SERVICE_KEY_DEMO
     ? env.HUBSPOT_SALES_SIM_KEY_DEMO

@@ -100,6 +100,23 @@ export const envGroups = {
   /** HubSpot's REST API. Override only to point a CLI at a local fake (tests, offline evidence). */
   hubspotApi: z.object({
     HUBSPOT_API_BASE_URL: z.url().default("https://api.hubapi.com"),
+    /**
+     * This process's share of one account's burst limit, as `requests/milliseconds` (e.g. `50/10000`, the
+     * default: half of the lowest documented tier). Each process counts on its own.
+     */
+    HUBSPOT_RATE_LIMIT: z
+      .string()
+      .optional()
+      .transform((value, ctx) => {
+        const text = value?.trim();
+        if (!text) return undefined;
+        const match = /^([1-9]\d{0,6})\/([1-9]\d{0,6})$/.exec(text);
+        if (!match) {
+          ctx.addIssue({ code: "custom", message: "must be requests/milliseconds, e.g. 50/10000" });
+          return z.NEVER;
+        }
+        return { maxRequests: Number(match[1]), windowMs: Number(match[2]) };
+      }),
   }),
   /** The local Sim instance. Only the local worker talks to it (ADR 0003). */
   sim: z.object({

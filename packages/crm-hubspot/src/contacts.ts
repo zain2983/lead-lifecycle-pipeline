@@ -53,6 +53,8 @@ export interface ContactResult {
   changes: string[];
   /** HubSpot's error exactly as returned, or why the outcome is unknown. */
   error?: string;
+  /** From HubSpot's `Retry-After` on a failed upsert. */
+  retryAfterMs?: number;
 }
 
 export interface UpsertSummary {
@@ -192,8 +194,16 @@ export async function upsertContactsByEmail(
         error instanceof HubSpotApiError
           ? `${error.status} ${error.body}`
           : (error as Error).message;
+      const { retryAfterMs } = error as { retryAfterMs?: number };
       for (const { input, changes } of toSend) {
-        results.push({ email: input.email, label: input.label, action, changes, error: message });
+        results.push({
+          email: input.email,
+          label: input.label,
+          action,
+          changes,
+          error: message,
+          ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+        });
       }
       continue;
     }

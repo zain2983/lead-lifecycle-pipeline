@@ -29,6 +29,8 @@ export function loadTestEnv(input: {
   directUrl: string;
   urls: Record<Platform, string>;
   encryptionKey?: string;
+  /** Each worker process's HubSpot budget, `requests/milliseconds`. */
+  hubspotRateLimit?: string;
 }): Record<string, string> {
   assertLocalOnly(input.databaseUrl, input.directUrl, Object.values(input.urls));
   const portal = LOAD_PORTAL_ID.toString();
@@ -40,6 +42,7 @@ export function loadTestEnv(input: {
     TOKEN_ENCRYPTION_KEY: input.encryptionKey ?? randomBytes(32).toString("base64"),
     HUBSPOT_API_BASE_URL: input.urls.hubspot,
     HUBSPOT_OAUTH_TOKEN_URL: `${input.urls.hubspot}/oauth/v3/token`,
+    ...(input.hubspotRateLimit ? { HUBSPOT_RATE_LIMIT: input.hubspotRateLimit } : {}),
     META_DATASET_ID: MOCK_META_DATASET,
     META_CAPI_TOKEN: MOCK_META_TOKEN,
     META_TEST_EVENT_CODE: "MOCK1",

@@ -43,6 +43,10 @@ export interface LoadArgs {
   /** Workers per queue in each process. */
   concurrency: number;
   faults: boolean;
+  /** Each worker process's HubSpot budget, `requests/milliseconds`. */
+  hubspotBudget: string;
+  /** Seconds a mock 429 asks for. */
+  retryAfter: number;
   /** Where the run's files go, from the repository root. */
   out: string;
 }
@@ -249,7 +253,7 @@ export async function runLoad(args: LoadArgs): Promise<LoadResult> {
       }
       const sizeBefore = await measure.sizes(prisma);
 
-      mock = start("mock-process.ts", [String(args.seed)], {});
+      mock = start("mock-process.ts", [String(args.seed), String(args.retryAfter)], {});
       const { urls } = JSON.parse(await mock.line()) as { urls: Record<Platform, string> };
       const encryptionKey = randomBytes(32).toString("base64");
       const env = loadTestEnv({
@@ -257,6 +261,7 @@ export async function runLoad(args: LoadArgs): Promise<LoadResult> {
         directUrl: database.DIRECT_URL,
         urls,
         encryptionKey,
+        hubspotRateLimit: args.hubspotBudget,
       });
       await prismaOAuthTokenStore(prisma).save({
         portalId: LOAD_PORTAL_ID,

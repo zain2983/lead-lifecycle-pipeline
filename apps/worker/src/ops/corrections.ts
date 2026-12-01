@@ -216,6 +216,7 @@ function hubspotClients(prisma: PrismaClient): RestateDeps["clientFor"] {
     clientSecret: env.HUBSPOT_CLIENT_SECRET,
     tokenUrl: env.HUBSPOT_OAUTH_TOKEN_URL,
     encryptionKey: parseEncryptionKey(env.TOKEN_ENCRYPTION_KEY),
+    rateLimit: env.HUBSPOT_RATE_LIMIT,
     store: prismaOAuthTokenStore(prisma),
   });
   return (portalId) => tokens.clientFor(portalId, { baseUrl: env.HUBSPOT_API_BASE_URL });

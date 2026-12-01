@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@repo/core";
+import { type ErrorClass, retryAfterOf } from "@repo/core";
 import type { MetaServerEvent } from "./payload.ts";
 
 /**
@@ -37,6 +37,8 @@ export type MetaOutcome = {
   /** Meta's answer as it came: parsed JSON, else the text (truncated to 4 kB). Null when none came. */
   response: unknown;
   traceId: string | null;
+  /** From the answer's `Retry-After`: the least a retry waits. */
+  retryAfterMs?: number;
 } & (
   | { status: "accepted"; eventsReceived: number }
   | { status: "partial"; eventsReceived: number; reason: string }
@@ -112,6 +114,7 @@ export function createMetaClient(config: MetaCapiConfig) {
       const request: MetaRequestBody = { data: events, test_event_code: config.testEventCode };
       let httpStatus: number;
       let text: string;
+      let wait: { retryAfterMs?: number };
       try {
         // A form body, as in Meta's examples, so the token is never in a URL.
         const answer = await send(url, {
@@ -124,6 +127,7 @@ export function createMetaClient(config: MetaCapiConfig) {
           signal: AbortSignal.timeout(timeoutMs),
         });
         httpStatus = answer.status;
+        wait = retryAfterOf(answer.headers);
         text = await answer.text();
       } catch (cause) {
         const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
@@ -155,6 +159,7 @@ export function createMetaClient(config: MetaCapiConfig) {
         httpStatus,
         response: body,
         traceId: parsed.fbtrace_id ?? error?.fbtrace_id ?? null,
+        ...wait,
       };
       if (httpStatus >= 200 && httpStatus < 300) {
         const received = parsed.events_received;

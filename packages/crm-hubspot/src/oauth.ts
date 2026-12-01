@@ -1,4 +1,6 @@
+import { retryAfterMs } from "@repo/core";
 import { z } from "zod";
+import { DEFAULT_RATE_LIMIT, sharedHubSpotLimiter } from "./limiter.ts";
 
 /**
  * HubSpot OAuth 2.0 authorization-code flow for developer-platform apps.
@@ -74,6 +76,8 @@ export class HubSpotOAuthError extends Error {
     readonly status?: number,
     readonly body?: string,
     options?: ErrorOptions,
+    /** From the answer's `Retry-After`. */
+    readonly retryAfterMs?: number,
   ) {
     super(message, options);
   }
@@ -92,6 +96,8 @@ export function oauthErrorCodes(body: string | undefined): { status?: string; er
     return {};
   }
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 interface TokenRequest {
   form: Record<string, string>;
@@ -127,6 +133,8 @@ async function postTokenForm(request: TokenRequest): Promise<{ status: number; j
       "rejected",
       response.status,
       text.slice(0, 2000),
+      undefined,
+      retryAfterMs(response.headers.get("retry-after")),
     );
   }
   try {
@@ -168,6 +176,12 @@ export interface ExchangeCodeInput {
  * may have accepted (and spent) the code, so the caller must not report it as failed or as installed.
  */
 export async function exchangeAuthorizationCode(input: ExchangeCodeInput): Promise<HubSpotTokens> {
+  // The portal isn't known before the answer, so installs share one limiter.
+  const release = await sharedHubSpotLimiter(
+    input.tokenUrl ?? HUBSPOT_TOKEN_URL,
+    "oauth-install",
+    DEFAULT_RATE_LIMIT,
+  ).acquire({ now: Date.now, sleep });
   const { status, json } = await postTokenForm({
     form: {
       grant_type: "authorization_code",
@@ -179,7 +193,7 @@ export async function exchangeAuthorizationCode(input: ExchangeCodeInput): Promi
     tokenUrl: input.tokenUrl,
     fetch: input.fetch,
     timeoutMs: input.timeoutMs,
-  });
+  }).finally(release);
   const parsed = tokenResponseSchema.safeParse(json);
   if (!parsed.success) throw invalidFields(parsed.error.issues, status);
   const tokens = parsed.data;

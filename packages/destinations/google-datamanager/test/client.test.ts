@@ -137,3 +137,41 @@ describe("request status", () => {
     expect(readRequestStatus({})).toBeNull();
   });
 });
+
+describe("Retry-After", () => {
+  const limited = (retryAfter: string) =>
+    new Response(JSON.stringify({ error: { status: "RESOURCE_EXHAUSTED" } }), {
+      status: 429,
+      headers: { "retry-after": retryAfter },
+    });
+  const withFetch = (fetch: typeof globalThis.fetch) =>
+    createDataManagerClient({ fetch, tokens: { get: async () => "t", invalidate: () => {} } });
+
+  it("is read from an ingest and a status check, which stay rate_limited", async () => {
+    const later = new Date(Date.now() + 120_000).toUTCString();
+    const client = withFetch(async () => limited(later));
+    const sent = await client.ingest(destination, [conversion()], { validateOnly: false });
+    expect(sent).toMatchObject({ status: "rejected", errorClass: "rate_limited" });
+    const asked = sent.status === "rejected" ? (sent.retryAfterMs ?? 0) : 0;
+    expect(asked).toBeGreaterThan(110_000);
+    expect(asked).toBeLessThanOrEqual(120_000);
+    expect(await withFetch(async () => limited("30")).retrieveStatus("r1")).toMatchObject({
+      status: "error",
+      errorClass: "rate_limited",
+      retryAfterMs: 30_000,
+    });
+  });
+
+  it("is read from the token endpoint", async () => {
+    const tokens = refreshTokenSource({
+      clientId: "id",
+      clientSecret: "secret",
+      refreshToken: "refresh",
+      fetch: async () => limited("45"),
+    });
+    await expect(tokens.get()).rejects.toMatchObject({
+      errorClass: "rate_limited",
+      retryAfterMs: 45_000,
+    });
+  });
+});

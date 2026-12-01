@@ -52,6 +52,8 @@ export class WebLeadUpsertError extends Error {
   constructor(
     readonly result: "failed" | "unknown",
     detail: string,
+    /** From HubSpot's `Retry-After`: the least the queue's retry waits. */
+    readonly retryAfterMs?: number,
   ) {
     super(`HubSpot upsert ${result}: ${detail.replace(EMAIL, "[email]")}`);
   }
@@ -119,6 +121,7 @@ export async function upsertWebFormLead(
     throw new WebLeadUpsertError(
       result?.action === "unknown" ? "unknown" : "failed",
       result?.error ?? "HubSpot returned no record ID",
+      result?.retryAfterMs,
     );
   }
   const contactId = BigInt(result.id);

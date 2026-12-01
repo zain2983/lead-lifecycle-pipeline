@@ -50,10 +50,11 @@ export function errorAnswer(
   platform: Platform,
   fault: Exclude<Fault, "timeout">,
   detail = "injected by the mock server",
+  retryAfterSeconds = RETRY_AFTER_SECONDS,
 ): Answer {
   const status = fault === "rate_limited" ? 429 : fault === "server_error" ? 503 : 400;
   const headers: Record<string, string> =
-    fault === "rate_limited" ? { "retry-after": String(RETRY_AFTER_SECONDS) } : {};
+    fault === "rate_limited" ? { "retry-after": String(retryAfterSeconds) } : {};
   const message = `Mock ${fault}: ${detail}`;
   if (platform === "hubspot") {
     return {

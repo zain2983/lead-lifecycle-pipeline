@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { HubSpotApiError, HubSpotClient, HubSpotOutcomeUnknownError } from "../src/api.ts";
+import { HubSpotRateLimiter } from "../src/limiter.ts";
 import { type FakeHubSpot, startFakeHubSpot } from "../src/testing/index.ts";
 
 const TOKEN = "synthetic-service-key-0001";
@@ -155,7 +156,7 @@ describe("HubSpotClient", () => {
   it("waits for the window when its own limit is reached", async () => {
     fake = await startFakeHubSpot({ token: TOKEN });
     const { client: c, sleeps } = client(fake.url, {
-      rateLimit: { maxRequests: 3, windowMs: 10_000 },
+      limiter: new HubSpotRateLimiter({ maxRequests: 3, windowMs: 10_000 }),
     });
     for (let i = 0; i < 7; i++) await c.request({ method: "GET", path: GROUPS });
     expect(c.stats.rateLimitWaits).toBe(2);

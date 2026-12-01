@@ -21,6 +21,7 @@ export {
 export { deterministicJobId, ID_NAMESPACE, uuidV5 } from "./ids.ts";
 export { errorText, logLine, redact, redactText } from "./redact.ts";
 export { isReservedEmail, RESERVED_EMAIL } from "./reserved.ts";
+export { MAX_RETRY_AFTER_MS, retryAfterMs, retryAfterOf } from "./retry-after.ts";
 export {
   AD_DESTINATIONS,
   type AdDestinationName,

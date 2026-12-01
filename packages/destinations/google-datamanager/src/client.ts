@@ -1,4 +1,4 @@
-import type { ErrorClass } from "@repo/core";
+import { type ErrorClass, retryAfterOf } from "@repo/core";
 import type { AccessTokenSource } from "./auth.ts";
 import { classifyGoogleError } from "./errors.ts";
 import {
@@ -24,6 +24,8 @@ interface Answered {
   httpStatus: number | null;
   /** Google's answer as it came: parsed JSON, else text (truncated to 4 kB). Null when none came. */
   response: unknown;
+  /** From the answer's `Retry-After`: the least a retry waits. */
+  retryAfterMs?: number;
 }
 
 export type IngestOutcome =
@@ -84,7 +86,7 @@ export function createDataManagerClient(config: DataManagerConfig) {
         } catch {
           // Kept as text.
         }
-        return { httpStatus: answer.status, response: body };
+        return { httpStatus: answer.status, response: body, ...retryAfterOf(answer.headers) };
       } catch (cause) {
         const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
         return { failed: timedOut ? `no response within ${timeoutMs} ms` : "no response" };

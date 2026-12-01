@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseLoadArgs } from "../src/load/cli.ts";
 import { assertLocalOnly, loadTestEnv } from "../src/load/env.ts";
+import { createPace, maxInWindow } from "../src/load/pace.ts";
 import { planLoad } from "../src/load/plan.ts";
 
 /** The load run's pure parts. The run itself needs an empty database: `pnpm scenario load`. */
@@ -57,12 +58,26 @@ describe("a load run's safety", () => {
     ]);
   });
 
+  it("measures the busiest sliding window of the requests that arrived", () => {
+    const times = [0, 10, 999, 1_000, 1_001, 5_000];
+    expect(maxInWindow(times, 1_000)).toBe(4);
+    expect(maxInWindow(times, 10_000)).toBe(6);
+    let at = 0;
+    const pace = createPace(() => at);
+    pace.arrived();
+    pace.asked(10_000);
+    for (at of [200, 9_000, 10_001]) pace.arrived();
+    expect(pace.measure()).toMatchObject({ requests: 4, duringAskedWait: 1 });
+  });
+
   it("reads its arguments, with at most four worker processes", () => {
     expect(parseLoadArgs(["load", "--events", "50000", "--seed", "1"])).toMatchObject({
       events: 50_000,
       seed: 1,
       workers: 4,
       faults: true,
+      hubspotBudget: "1000/1000",
+      retryAfter: 10,
     });
     expect(() => parseLoadArgs(["load", "--events", "5", "--seed", "1", "--workers", "5"])).toThrow(
       /workers/,

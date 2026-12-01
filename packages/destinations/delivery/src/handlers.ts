@@ -62,7 +62,8 @@ export function createConversionHandler(
       if (!isRetryable(errorClass)) {
         throw new PermanentJobError(`hubspot: ${message}`, errorClass, { cause: error });
       }
-      throw new RetryableDeliveryError(`hubspot: ${message}`, errorClass);
+      const { retryAfterMs } = error as { retryAfterMs?: number };
+      throw new RetryableDeliveryError(`hubspot: ${message}`, errorClass, retryAfterMs);
     }
   };
 }

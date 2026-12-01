@@ -122,6 +122,7 @@ export function triageDepsFromEnv(
     clientSecret: env.HUBSPOT_CLIENT_SECRET,
     tokenUrl: env.HUBSPOT_OAUTH_TOKEN_URL,
     encryptionKey: parseEncryptionKey(env.TOKEN_ENCRYPTION_KEY),
+    rateLimit: env.HUBSPOT_RATE_LIMIT,
     store: prismaOAuthTokenStore(prisma),
     log: defaultLog,
   });
