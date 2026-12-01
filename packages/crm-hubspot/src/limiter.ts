@@ -66,7 +66,7 @@ export class HubSpotRateLimiter {
         (release) => {
           signal.removeEventListener("abort", abort);
           // Granted after the caller gave up: nothing will be sent, so the slot is free at once.
-          if (signal.aborted) this.#inFlight--;
+          if (signal.aborted) this.#free();
           else resolve(release);
         },
         (error: unknown) => {
@@ -108,11 +108,16 @@ export class HubSpotRateLimiter {
     return () => {
       if (released) return;
       released = true;
-      this.#inFlight--;
       this.#cooling.push(now() + this.limit.windowMs);
-      this.#answered?.();
-      this.#answered = undefined;
+      this.#free();
     };
+  }
+
+  /** One request fewer in flight: wake whoever waits for that. */
+  #free(): void {
+    this.#inFlight--;
+    this.#answered?.();
+    this.#answered = undefined;
   }
 }
 

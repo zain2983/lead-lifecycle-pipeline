@@ -45,6 +45,8 @@ HubSpot requests per lead, since each destination's job read the same contact ag
 ## Consequences
 
 - A CRM click value edited between a change and its send, within 24 hours, isn't used.
+- A website `lead` fanned out before its contact is stamped is sent with the form's and the visit's values, and
+  reads nothing. The new contact would hold copies of them.
 - One stuck record job holds that contact's later changes for **every** destination; before, it held them per
   destination. Delivery failures still hold back one destination only.
 - Jobs queued on a destination's queue by the earlier version are still handled.

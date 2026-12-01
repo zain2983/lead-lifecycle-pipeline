@@ -220,6 +220,8 @@ export class HubSpotClient {
         this.#noteRateLimitHeaders(response.headers);
         text = await response.text();
       } catch (cause) {
+        // Free now: the slot mustn't stay taken through the backoff.
+        release();
         const reason = isTimeout(cause)
           ? `no response within ${this.#timeoutMs} ms`
           : "no response";

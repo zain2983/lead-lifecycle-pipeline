@@ -106,6 +106,27 @@ describe("one limiter per HubSpot account per process", () => {
     await expect(client.request(REQUEST)).resolves.toMatchObject({ status: 200 });
   });
 
+  it("doesn't hold the slot through the backoff after no answer", async () => {
+    const limiter = new HubSpotRateLimiter({ maxRequests: 1, windowMs: 10 });
+    let calls = 0;
+    const send: typeof fetch = async () => {
+      if (calls++ === 0) throw new TypeError("fetch failed");
+      return new Response("{}", { status: 200 });
+    };
+    let endBackoff = () => {};
+    const sleep = (ms: number) =>
+      // The limiter's own short waits pass; the backoff (250 ms and up) waits to be let go.
+      new Promise<void>((resolve) => {
+        if (ms < 100) setTimeout(resolve, ms);
+        else endBackoff = resolve;
+      });
+    const first = new HubSpotClient({ token: "t", fetch: send, limiter, sleep }).request(REQUEST);
+    const second = new HubSpotClient({ token: "t", fetch: send, limiter }).request(REQUEST);
+    await expect(second).resolves.toMatchObject({ status: 200 });
+    endBackoff();
+    await expect(first).resolves.toMatchObject({ status: 200 });
+  });
+
   it("stops waiting when the caller's signal aborts, and sends nothing", async () => {
     const limiter = new HubSpotRateLimiter({ maxRequests: 1, windowMs: 60_000 });
     const clock = fakeClock();
