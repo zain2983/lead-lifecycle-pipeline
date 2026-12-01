@@ -17,6 +17,7 @@ test**: check it by hand.
 | The banner updates consent                        | Accepting changes nothing                                | Call `capture.setConsent` on every answer and page load                                | `/scenarios/consent/*`       |
 | GPC is honoured                                   | The signal is never read                                 | Leave GPC detection on; keep the server's `Sec-GPC` check                              | `/scenarios/gpc/*`           |
 | The conversion doesn't depend on the pixel        | An ad blocker drops the request                          | Record it on the server with the browser event ID                                      | `/scenarios/pixel/*`         |
+| An embedded Typeform gets the click (stand-in)    | The frame has none of the page's values                  | Mark the embed `data-llp-form` and declare the hidden fields ([setup](../typeform.md)) | `/scenarios/typeform/*`      |
 
 ## Not covered by tests
 
@@ -28,11 +29,13 @@ iframe's own address has none of the landing page's parameters.
 1. If you control the framed page, install capture inside it too, list its host in the parent's `linkedHosts`,
    and build the iframe's `src` with the click parameters (capture decorates links, **not** `iframe src`: the
    page must do this itself).
-2. If you don't control it (a third-party form), the only record left may be the CRM's own. For HubSpot forms,
+2. An embedded **Typeform** can be given the values: see [Typeform](../typeform.md). Only a local stand-in is tested;
+   check a real form's hidden fields by hand (case, length, a first visit that answers the banner before the form).
+3. If you don't control it (a third-party form), the only record left may be the CRM's own. For HubSpot forms,
    `hs_analytics_first_url` holds the first URL HubSpot's script saw, which may still carry the click ID. Use it
    **only in this case**, as a fallback after the form value, the CRM click properties and the session, and note
    that it is the first visit's URL, not necessarily this click's. Nothing in this repo reads it yet.
-3. Check: submit through the iframe with `?gclid=test` on the parent, and read the lead's `submission` and the
+4. Check: submit through the iframe with `?gclid=test` on the parent, and read the lead's `submission` and the
    CRM contact.
 
 Note that a third-party iframe also gets partitioned or blocked cookies in several browsers, so its session may

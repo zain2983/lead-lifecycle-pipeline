@@ -1,6 +1,9 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
+/** Made here for the browser tests; no Typeform account exists. */
+export const TYPEFORM_TEST_SECRET = "e2e-typeform-secret-000000000000"; // secrets-check: fake
+
 // The tests read the database the web server writes to. CI sets DATABASE_URL itself and has no .env.
 try {
   process.loadEnvFile(path.resolve(import.meta.dirname, "../../.env"));
@@ -37,6 +40,9 @@ export default defineConfig({
       // Empty, so a developer's .env can't make a browser test write to HubSpot.
       HUBSPOT_FORM_PORTAL_ID: "",
       BOOKING_BASE_URL: "http://127.0.0.1:3100",
+      // The tests sign their own deliveries from the Typeform stand-in.
+      TYPEFORM_WEBHOOK_SECRET: TYPEFORM_TEST_SECRET,
+      TYPEFORM_FORMS: JSON.stringify({ FixtureScenario: { site: "saas" } }),
     },
   },
 });
