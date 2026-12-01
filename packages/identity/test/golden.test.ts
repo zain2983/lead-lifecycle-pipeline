@@ -77,3 +77,18 @@ describe("Google Ads help's hashed examples", () => {
     );
   });
 });
+
+// https://business-api.tiktok.com/portal/docs/parameters/v1.3 (read 2026-12-01). Only the email example is
+// used for a hash: the page's printed phone hash is one hex digit short.
+describe("TikTok's published examples", () => {
+  it("email: trimmed and lower-cased", () => {
+    expect(normalizeEmail(" ALICE_abc@gmail.com ", "tiktok")).toBe("alice_abc@gmail.com");
+    expect(hashIdentifier("email", " ALICE_abc@gmail.com ", "tiktok")?.sha256).toBe(
+      "848a771458438fc2ec420560d769fb9b9b86851ee338ec56517baabd79d3bb4f",
+    );
+  });
+
+  it("phone: E.164 with the plus sign", () => {
+    expect(normalizePhone("+1 (213) 373-4253", "tiktok")).toBe("+12133734253");
+  });
+});

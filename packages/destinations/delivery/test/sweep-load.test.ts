@@ -140,7 +140,15 @@ describe("the sweeper under conversion load", () => {
     const states = events.flatMap((e) =>
       e.deliveryStatuses.map((s) => `${s.destination}:${s.state}`),
     );
-    expect(new Set(states)).toEqual(new Set(["google:pending", "meta:accepted"]));
+    // Microsoft and TikTok aren't configured in this world, so their jobs end as policy outcomes.
+    expect(new Set(states)).toEqual(
+      new Set([
+        "google:pending",
+        "meta:accepted",
+        "microsoft:not_sent_policy",
+        "tiktok:not_sent_policy",
+      ]),
+    );
   }, 150_000);
 
   it("stops at its budget and leaves the rest for the next pass", async () => {

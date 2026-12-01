@@ -34,6 +34,19 @@ describe("attribution", () => {
     expect(readAttribution(null)).toEqual({});
   });
 
+  it("reads msclkid and ttclid with their case kept, and a new one replaces an older click", () => {
+    const url = "https://a.example.com/?msclkid=AbC123dEf&ttclid=E.C.P.AbC-_x";
+    expect(readAttribution(url)).toMatchObject({
+      msclkid: "AbC123dEf",
+      ttclid: "E.C.P.AbC-_x",
+    });
+    expect(cleanUrl(url)).toBe(url);
+    expect(mergeAttribution(readAttribution(url), { gclid: "g" })).toEqual({
+      gclid: "g",
+      landing_url: cleanUrl(url),
+    });
+  });
+
   it("drops an over-long value instead of cutting it", () => {
     const long = "a".repeat(MAX_PARAM_LENGTH + 1);
     expect(readAttribution(`https://a.example.com/?gclid=${long}&fbclid=ok`).gclid).toBeUndefined();

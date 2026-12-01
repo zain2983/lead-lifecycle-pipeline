@@ -107,7 +107,7 @@ export default function Overview() {
       <h2>Honest limits</h2>
       <ul>
         <li>
-          No conversion has been sent to Google or Meta. Their answers shown here are from fakes.
+          No conversion has been sent to any ad platform. Their answers shown here are from fakes.
         </li>
         <li>
           The triage agent runs on a local machine. This site can’t call it, and shows no live

@@ -52,11 +52,11 @@ describe("on the queues", () => {
     };
     await send("salesqualifiedlead");
     const first = await drainQueues(boss, handlers, { timeoutSeconds: 20 });
-    expect(first).toMatchObject({ processed: 2, failed: 0 });
+    expect(first).toMatchObject({ processed: 4, failed: 0 });
     // The same contact's next change runs while the first one's status check is still 30 minutes away.
     await send("marketingqualifiedlead");
     const second = await drainQueues(boss, handlers, { timeoutSeconds: 20 });
-    expect(second).toMatchObject({ processed: 2, failed: 0 });
+    expect(second).toMatchObject({ processed: 4, failed: 0 });
 
     const waiting = (await boss.findJobs<{ kind: string }>("conversion-google")).filter(
       (job) => job.state === "created",

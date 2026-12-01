@@ -62,7 +62,7 @@ export function StatusView({ status }: { status: Status | null }) {
           {status.simulated && (
             <p role="note">
               This database holds simulated traffic. Platform answers for it came from in-process
-              fakes, not from Google or Meta.
+              fakes, not from any ad platform.
             </p>
           )}
           <p>

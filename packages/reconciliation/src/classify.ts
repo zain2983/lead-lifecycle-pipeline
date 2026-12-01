@@ -12,7 +12,12 @@ import {
   type SalesforceConfig,
   salesforceStage,
 } from "@repo/crm-salesforce";
-import { CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE } from "@repo/queue";
+import {
+  CONVERSION_GOOGLE_QUEUE,
+  CONVERSION_META_QUEUE,
+  CONVERSION_MICROSOFT_QUEUE,
+  CONVERSION_TIKTOK_QUEUE,
+} from "@repo/queue";
 import { dateInZone } from "./dates.ts";
 import type { CrmChangeFact, EventFact, Facts, JobFact, LeadFactRow } from "./facts.ts";
 import { type Bucket, type Hop, RECONCILIATION_RULE_VERSION, SETTLE_MINUTES } from "./rules.ts";
@@ -61,7 +66,15 @@ export interface Classified {
 const QUEUE: Record<AdDestinationName, string> = {
   google: CONVERSION_GOOGLE_QUEUE,
   meta: CONVERSION_META_QUEUE,
+  microsoft: CONVERSION_MICROSOFT_QUEUE,
+  tiktok: CONVERSION_TIKTOK_QUEUE,
 };
+
+/**
+ * Destinations added by `routing-3`: an event recorded under an earlier version was never queued for them.
+ */
+const ADDED_LATER: readonly AdDestinationName[] = ["microsoft", "tiktok"];
+const EARLIER_RULES: readonly string[] = ["routing-1", "routing-2"];
 
 const isDead = (job: JobFact) => job.deadLetter || job.state === "failed";
 const isLive = (job: JobFact) =>
@@ -419,6 +432,12 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       if (lead?.purged) excluded(at("conversion_events"), "privacy_deleted");
       else if (dead) lost(at("conversion_events"), withClass("dead_lettered", jobs));
       else if (live) lost(at("conversion_events"), "not_yet_processed");
+      else if (ADDED_LATER.includes(destination) && EARLIER_RULES.includes(event.ruleVersion ?? ""))
+        excluded(
+          at("conversion_events"),
+          "recorded_before_destination",
+          RECONCILIATION_RULE_VERSION,
+        );
       else if (recent(event.eventTime)) lost(at("conversion_events"), "too_recent");
       else noCause(at("conversion_events"), "no delivery status and no queued job");
       return;

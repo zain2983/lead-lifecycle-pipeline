@@ -11,7 +11,14 @@ export const TRIAGE_QUEUE = "triage";
 /** Conversion delivery, one queue per destination. Defined in Phase 4, fed from Phase 10. */
 export const CONVERSION_GOOGLE_QUEUE = "conversion-google";
 export const CONVERSION_META_QUEUE = "conversion-meta";
-export const CONVERSION_QUEUES = [CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE] as const;
+export const CONVERSION_MICROSOFT_QUEUE = "conversion-microsoft";
+export const CONVERSION_TIKTOK_QUEUE = "conversion-tiktok";
+export const CONVERSION_QUEUES = [
+  CONVERSION_GOOGLE_QUEUE,
+  CONVERSION_META_QUEUE,
+  CONVERSION_MICROSOFT_QUEUE,
+  CONVERSION_TIKTOK_QUEUE,
+] as const;
 /** The web form's HubSpot upsert when the inline try fails. Defined in Phase 4, fed from Phase 9. */
 export const HUBSPOT_UPSERT_QUEUE = "hubspot-upsert";
 

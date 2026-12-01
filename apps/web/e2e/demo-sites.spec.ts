@@ -19,7 +19,11 @@ test("the click ID survives the whole trip: landing, session, form, lead, conver
   db,
 }) => {
   const click = clickIds();
-  await page.goto(`/sites/saas?gclid=${click.gclid}&fbclid=${click.fbclid}&utm_source=newsletter`);
+  // Microsoft's and TikTok's, mixed case too.
+  const more = { msclkid: `Ms_${click.gclid}`, ttclid: `E.C.P.${click.fbclid}` };
+  await page.goto(
+    `/sites/saas?gclid=${click.gclid}&fbclid=${click.fbclid}&utm_source=newsletter&${new URLSearchParams(more)}`,
+  );
   await acceptAll(page);
   const sessionId = await sessionCookie(page);
   await fillForm(page);
@@ -32,14 +36,21 @@ test("the click ID survives the whole trip: landing, session, form, lead, conver
   expect(field(lead, "fbclid")).toBe(click.fbclid);
   expect(field(lead, "utm_source")).toBe("newsletter");
   const session = await db.attributionSession.findUnique({ where: { id: sessionId } });
-  expect(session).toMatchObject({ gclid: click.gclid, fbclid: click.fbclid });
+  expect(session).toMatchObject({ gclid: click.gclid, fbclid: click.fbclid, ...more });
+  expect(field(lead, "msclkid")).toBe(more.msclkid);
+  expect(field(lead, "ttclid")).toBe(more.ttclid);
   expect(lead?.consentRecords).toMatchObject([{ adUserData: "granted", gpc: false }]);
-  expect(lead?.identifiers.length).toBe(4);
+  // Email and phone, hashed by Google's, Meta's and TikTok's rules.
+  expect(lead?.identifiers.length).toBe(6);
   expect(lead?.conversionEvents).toMatchObject([
     { eventId, action: "lead", recordedBy: "website", tier: "secondary" },
   ]);
-  // Google waits for the 6-hour click age; Meta may send.
+  // Google and Microsoft wait for the click to be some hours old; Meta and TikTok may send.
   expect(decisions(lead)).toEqual({ google: "click_too_recent", meta: "send" });
+  expect(lead?.conversionEvents[0]?.routingDecision).toMatchObject({
+    microsoft: { outcome: "wait", reason: "click_too_recent" },
+    tiktok: { outcome: "send" },
+  });
 
   const granted = {
     ad_storage: "granted",

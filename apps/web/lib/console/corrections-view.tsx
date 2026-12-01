@@ -15,6 +15,7 @@ const NEXT: Record<string, string> = {
   ui_file:
     "After approval: pnpm ops corrections export, upload the file in Google Ads, then uploaded.",
   data_manager: "After approval: pnpm ops corrections submit, later check.",
+  microsoft_api: "After approval: pnpm ops corrections submit.",
   not_correctable: "Recorded only: this destination has no way to correct an event.",
 };
 

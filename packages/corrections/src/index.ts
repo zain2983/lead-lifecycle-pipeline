@@ -22,6 +22,7 @@ export {
   type RetractionRow,
   renderRetractionFile,
 } from "./adjustment-file.ts";
+export { type MicrosoftAdjustDeps, submitMicrosoftAdjustments } from "./microsoft.ts";
 export {
   type Confirmation,
   type ManualDisposition,

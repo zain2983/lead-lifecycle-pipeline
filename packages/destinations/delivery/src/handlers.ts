@@ -67,10 +67,12 @@ export function createConversionHandler(
   };
 }
 
-/** Both conversion queues' handlers. */
+/** Every conversion queue's handler. */
 export function conversionHandlers(deps: DeliveryDeps): QueueHandlers {
   return {
     [QUEUE_OF.google]: createConversionHandler("google", deps),
     [QUEUE_OF.meta]: createConversionHandler("meta", deps),
+    [QUEUE_OF.microsoft]: createConversionHandler("microsoft", deps),
+    [QUEUE_OF.tiktok]: createConversionHandler("tiktok", deps),
   };
 }

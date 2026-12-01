@@ -6,8 +6,10 @@ import {
   type DeliveryDeps,
   googleFromEnv,
   metaFromEnv,
+  microsoftFromEnv,
   portalMappingFromEnv,
   salesforceFromEnv,
+  tiktokFromEnv,
 } from "@repo/delivery";
 import type { PgBoss, QueueHandlers } from "@repo/queue";
 
@@ -37,7 +39,14 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
     return {};
   }
   const env = loadEnv(
-    ["metaCapi", "googleDataManager", "conversionMapping", "salesforceMapping"],
+    [
+      "metaCapi",
+      "googleDataManager",
+      "microsoftAds",
+      "tiktokEvents",
+      "conversionMapping",
+      "salesforceMapping",
+    ],
     source,
   );
   const tokens = new HubSpotTokenManager({
@@ -50,10 +59,14 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
   });
   const google = googleFromEnv(env);
   const meta = metaFromEnv(env);
+  const microsoft = microsoftFromEnv(env);
+  const tiktok = tiktokFromEnv(env);
   log({
     msg: "conversion delivery",
     google: google ? "configured" : "waiting for credentials",
     meta: meta ? "configured" : "waiting for credentials",
+    microsoft: microsoft ? "configured" : "off",
+    tiktok: tiktok ? "configured" : "off",
   });
   return conversionHandlers({
     prisma,
@@ -62,6 +75,8 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
     mappingFor: portalMappingFromEnv(env),
     google,
     meta,
+    microsoft,
+    tiktok,
     salesforce: salesforceFromEnv(env),
     schedule: async ({ queue, data, id, singletonKey, startAfter }) => {
       // The same ID twice makes one job.

@@ -12,9 +12,10 @@ const SENSITIVE_KEYS = new Set([
   ...["email", "emailaddress", "phone", "phonenumber", "mobilephone", "em", "ph", "fn", "ln"],
   ...["firstname", "lastname", "fullname", "company", "companyname", "approver", "comment"],
   ...["ip", "ipaddress", "clientip", "clientipaddress", "useragent", "clientuseragent"],
-  ...["gclid", "gbraid", "wbraid", "fbclid", "fbc", "fbp"],
+  ...["gclid", "gbraid", "wbraid", "fbclid", "fbc", "fbp", "msclkid", "ttclid"],
+  ...["microsoftclickid", "developertoken"],
   ...["token", "accesstoken", "refreshtoken", "idtoken", "clientsecret", "secret", "apikey"],
-  ...["password", "passcode", "authorization", "cookie"],
+  ...["password", "passcode", "authorization", "cookie", "testeventcode"],
 ]);
 const sensitive = (key: string) => SENSITIVE_KEYS.has(key.toLowerCase().replace(/[_-]/g, ""));
 
@@ -32,7 +33,7 @@ const PATTERNS: readonly [RegExp, string][] = [
   [/\b1\/\/[\w-]{20,}/g, REDACTED],
   [/(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]+/g, REDACTED],
   [
-    /\b(gclid|gbraid|wbraid|fbclid|fbc|fbp|access_token|refresh_token|client_secret|passcode|password|api_?key|token)=[^&\s"'<>]+/gi,
+    /\b(gclid|gbraid|wbraid|fbclid|fbc|fbp|msclkid|ttclid|access_token|refresh_token|client_secret|passcode|password|api_?key|token)=[^&\s"'<>]+/gi,
     `$1=${REDACTED}`,
   ],
   // An OAuth authorization code, only as a query parameter: elsewhere "code=" is an error code.

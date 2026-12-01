@@ -11,3 +11,8 @@ export function destinationRef(destination: GoogleDestinationConfig): string {
     .update(`${operatingAccountId}/${conversionActionId}`, "utf8")
     .digest("hex");
 }
+
+/** The same hash for a Microsoft account and conversion goal: an adjustment must find the same two. */
+export function microsoftDestinationRef(customerAccountId: string, goalName: string): string {
+  return createHash("sha256").update(`${customerAccountId}/${goalName}`, "utf8").digest("hex");
+}

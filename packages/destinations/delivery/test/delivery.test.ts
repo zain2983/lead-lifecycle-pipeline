@@ -34,10 +34,10 @@ describe("one synthetic stage change, end to end (fakes)", () => {
     expect(meta).toMatchObject({ conversionEventId: google.conversionEventId, state: "accepted" });
     const id = google.conversionEventId as string;
     const event = await world.prisma.conversionEvent.findUniqueOrThrow({ where: { id } });
-    expect(event).toMatchObject({ ruleVersion: "routing-2", currency: "USD" });
+    expect(event).toMatchObject({ ruleVersion: "routing-3", currency: "USD" });
     expect(Number(event.value)).toBe(520);
     expect(event.routingDecision).toMatchObject({
-      google: { outcome: "send", ruleVersion: "routing-2" },
+      google: { outcome: "send", ruleVersion: "routing-3" },
       meta: { outcome: "send" },
     });
 
@@ -157,8 +157,8 @@ describe("withheld and waiting", () => {
     await world.run("meta", job);
     const { status, attempts } = await world.rows(google.conversionEventId as string);
     expect(status.map((s) => [s.destination, s.state, s.reason, s.ruleVersion])).toEqual([
-      ["google", "not_sent_policy", "consent_denied", "routing-2"],
-      ["meta", "not_sent_policy", "no_own_click_id", "routing-2"],
+      ["google", "not_sent_policy", "consent_denied", "routing-3"],
+      ["meta", "not_sent_policy", "no_own_click_id", "routing-3"],
     ]);
     expect(attempts).toEqual([]);
     expect(world.google.ingests).toEqual([]);

@@ -4,8 +4,8 @@
  * receive. Pure data, so the server imports it too.
  */
 
-/** Ad click IDs read from a landing URL. Values are copied exactly: `fbclid` is case sensitive. */
-export const CLICK_PARAMS = ["gclid", "gbraid", "wbraid", "fbclid"] as const;
+/** Ad click IDs read from a landing URL. Values are copied exactly: their case is never changed. */
+export const CLICK_PARAMS = ["gclid", "gbraid", "wbraid", "fbclid", "msclkid", "ttclid"] as const;
 export type ClickParam = (typeof CLICK_PARAMS)[number];
 
 export const UTM_PARAMS = [

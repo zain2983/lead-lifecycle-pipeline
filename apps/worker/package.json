@@ -25,6 +25,8 @@
     "@repo/delivery": "workspace:*",
     "@repo/dest-google-datamanager": "workspace:*",
     "@repo/dest-meta-capi": "workspace:*",
+    "@repo/dest-microsoft-ads": "workspace:*",
+    "@repo/dest-tiktok-events": "workspace:*",
     "@repo/identity": "workspace:*",
     "@repo/queue": "workspace:*",
     "@repo/reconciliation": "workspace:*",

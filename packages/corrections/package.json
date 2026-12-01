@@ -18,7 +18,8 @@
     "@repo/crm-hubspot": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/delivery": "workspace:*",
-    "@repo/dest-google-datamanager": "workspace:*"
+    "@repo/dest-google-datamanager": "workspace:*",
+    "@repo/dest-microsoft-ads": "workspace:*"
   },
   "devDependencies": {
     "@repo/dest-meta-capi": "workspace:*",

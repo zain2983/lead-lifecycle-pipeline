@@ -65,6 +65,8 @@ const FROM_SUBMISSION = {
   click_fbclid: "fbclid",
   click_fbc: "fbc",
   click_fbp: "fbp",
+  click_msclkid: "msclkid",
+  click_ttclid: "ttclid",
 } as const;
 
 export async function upsertWebFormLead(

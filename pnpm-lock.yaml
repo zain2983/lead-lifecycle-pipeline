@@ -177,6 +177,12 @@ importers:
       '@repo/dest-meta-capi':
         specifier: workspace:*
         version: link:../../packages/destinations/meta-capi
+      '@repo/dest-microsoft-ads':
+        specifier: workspace:*
+        version: link:../../packages/destinations/microsoft-ads
+      '@repo/dest-tiktok-events':
+        specifier: workspace:*
+        version: link:../../packages/destinations/tiktok-events
       '@repo/identity':
         specifier: workspace:*
         version: link:../../packages/identity
@@ -317,6 +323,9 @@ importers:
       '@repo/dest-google-datamanager':
         specifier: workspace:*
         version: link:../destinations/google-datamanager
+      '@repo/dest-microsoft-ads':
+        specifier: workspace:*
+        version: link:../destinations/microsoft-ads
     devDependencies:
       '@repo/dest-meta-capi':
         specifier: workspace:*
@@ -441,6 +450,12 @@ importers:
       '@repo/dest-meta-capi':
         specifier: workspace:*
         version: link:../meta-capi
+      '@repo/dest-microsoft-ads':
+        specifier: workspace:*
+        version: link:../microsoft-ads
+      '@repo/dest-tiktok-events':
+        specifier: workspace:*
+        version: link:../tiktok-events
       '@repo/identity':
         specifier: workspace:*
         version: link:../../identity
@@ -485,6 +500,44 @@ importers:
       '@repo/core':
         specifier: workspace:*
         version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.7
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/destinations/microsoft-ads:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.7
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/destinations/tiktok-events:
+    dependencies:
+      '@repo/core':
+        specifier: workspace:*
+        version: link:../../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

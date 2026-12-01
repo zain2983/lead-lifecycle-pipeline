@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { loadEnv } from "@repo/core";
+import { AD_DESTINATIONS, type AdDestinationName, loadEnv } from "@repo/core";
 import {
   ALL_CHANGES_TOPIC,
   readReplayCursor,
@@ -13,7 +13,12 @@ import {
   fakeId,
 } from "@repo/crm-salesforce/testing";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
-import { createConversionHandler, type DeliveryDeps, RetryableDeliveryError } from "@repo/delivery";
+import {
+  createConversionHandler,
+  type DeliveryDeps,
+  QUEUE_OF,
+  RetryableDeliveryError,
+} from "@repo/delivery";
 import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-datamanager";
 import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { createMetaClient } from "@repo/dest-meta-capi";
@@ -204,7 +209,7 @@ async function startWorld() {
       ).map((row) => row.id.toString()),
     );
     for (const queue of CONVERSION_QUEUES) {
-      const destination = queue.endsWith("google") ? "google" : "meta";
+      const destination = AD_DESTINATIONS.find((d) => QUEUE_OF[d] === queue) as AdDestinationName;
       const handler = createConversionHandler(destination, deps);
       for (;;) {
         const jobs = await boss.fetch<{ changeId: string }>(queue, { batchSize: 20 });
@@ -275,6 +280,9 @@ describe("an opportunity's stage change", () => {
     expect(results.map((r) => [r.destination, r.action, r.state])).toEqual([
       ["google", "closed_won", "pending"],
       ["meta", "closed_won", "accepted"],
+      // Neither is configured in this world.
+      ["microsoft", "closed_won", "not_sent_policy"],
+      ["tiktok", "closed_won", "not_sent_policy"],
     ]);
     const [event, ...others] = await world.events(lead.id);
     expect(others).toEqual([]);
@@ -283,7 +291,7 @@ describe("an opportunity's stage change", () => {
       occurrenceKey: lead.opportunity,
       tier: "primary",
       recordedBy: "person",
-      ruleVersion: "routing-2",
+      ruleVersion: "routing-3",
       currency: "USD",
       crmEventId: null,
       routingDecision: { google: { outcome: "send" }, meta: { outcome: "send" } },
@@ -300,7 +308,7 @@ describe("an opportunity's stage change", () => {
     expect(meta.requests).toHaveLength(1);
     expect(meta.requests[0]?.data[0]).toMatchObject({ event_id: event?.eventId });
     expect(google.ingests.map((i) => i.validateOnly)).toEqual([true, false]);
-    expect(await prisma.deliveryStatus.count({ where: { conversionEventId: event?.id } })).toBe(2);
+    expect(await prisma.deliveryStatus.count({ where: { conversionEventId: event?.id } })).toBe(4);
   });
 
   it("does nothing new when the same change is delivered or handled again", async () => {
@@ -461,10 +469,9 @@ describe("changes that don't count", () => {
     await world.consume();
     const results = await world.work();
     expect(results.map((r) => r.reason).sort()).toEqual([
-      "not_a_sales_user",
-      "not_a_sales_user",
-      "own_change",
-      "own_change",
+      // Once per conversion queue, four each.
+      ...Array(4).fill("not_a_sales_user"),
+      ...Array(4).fill("own_change"),
     ]);
     expect(await world.events(lead.id)).toEqual([]);
     expect(meta.requests).toEqual([]);
@@ -516,7 +523,7 @@ describe("several records and late links", () => {
     const opportunity = fakeId("006");
     world.bus.publish(world.stage(opportunity, "Closed Won"));
     await world.consume();
-    expect((await world.work()).map((r) => r.reason)).toEqual(["not_linked", "not_linked"]);
+    expect((await world.work()).map((r) => r.reason)).toEqual(Array(4).fill("not_linked"));
     // The lead record, then its conversion by a sales user: a later batch.
     world.bus.publish(
       {

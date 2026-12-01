@@ -30,7 +30,7 @@ import {
   siteRoutingConfig,
 } from "@repo/synthetic";
 import type { DeliveryDeps } from "./deps.ts";
-import { type LeadFacts, leadFacts, siteSendsTo } from "./facts.ts";
+import { type LeadFacts, leadFacts, reportedClickAt, siteSendsTo } from "./facts.ts";
 
 /**
  * One HubSpot stage or disposition change → at most one `conversion_event`, whichever of the two queues
@@ -118,7 +118,7 @@ export async function storeIdentifiers(
   if (data.length > 0) await prisma.identifier.createMany({ data, skipDuplicates: true });
 }
 
-/** Both destinations' decisions at the time the event was recorded. Each send routes again. */
+/** Every destination's decision at the time the event was recorded. Each send routes again. */
 export function decisionsAtRecording(
   site: Site,
   action: ConversionActionName,
@@ -252,7 +252,7 @@ export async function recordConversion(
           // When it happened in HubSpot, never when we heard of it.
           eventTime: change.occurredAt,
           // For reporting by click date: Google's click where known, else Meta's.
-          clickAt: facts.clickAt.google ?? facts.clickAt.meta,
+          clickAt: reportedClickAt(facts),
           value: amount,
           currency: amount === null ? null : CURRENCY,
           routingDecision: JSON.parse(

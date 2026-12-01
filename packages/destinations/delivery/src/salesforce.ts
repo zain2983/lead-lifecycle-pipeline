@@ -22,7 +22,7 @@ import { PermanentJobError } from "@repo/queue";
 import { RetryableDeliveryError } from "./deliver.ts";
 import type { DeliveryDeps, SalesforceDelivery } from "./deps.ts";
 import { decisionsAtRecording, type RecordOutcome, siteOf, storeIdentifiers } from "./events.ts";
-import { leadFacts } from "./facts.ts";
+import { leadFacts, reportedClickAt } from "./facts.ts";
 import type { SalesforceChangeJobData } from "./jobs.ts";
 
 /**
@@ -107,7 +107,7 @@ export async function recordSalesforceConversion(
           recordedBy,
           // When it was committed in Salesforce, never when we heard of it.
           eventTime: row.commitTimestamp,
-          clickAt: facts.clickAt.google ?? facts.clickAt.meta,
+          clickAt: reportedClickAt(facts),
           value,
           currency: value === null ? null : CURRENCY,
           routingDecision: JSON.parse(

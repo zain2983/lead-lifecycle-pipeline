@@ -11,6 +11,10 @@ import {
 import type { ConversionContact } from "@repo/crm-hubspot";
 import type { AttributionSession, PrismaClient } from "@repo/db";
 
+/** When the conversion's click happened, for reporting by click date: the first platform that knows. */
+export const reportedClickAt = ({ clickAt }: LeadFacts): Date | null =>
+  clickAt.google ?? clickAt.meta ?? clickAt.microsoft ?? clickAt.tiktok;
+
 /**
  * What routing and the payloads need to know about one lead, read at the moment it is needed: consent is
  * the latest record at or before sending (ADR 0005, R3), and click IDs come from the form submission, then
@@ -58,6 +62,7 @@ function crmClickIds(contact: ConversionContact | null): ClickIds {
     fbclid: p?.click_fbclid,
     fbc: p?.click_fbc,
     msclkid: p?.click_msclkid,
+    ttclid: p?.click_ttclid,
   });
 }
 
@@ -68,6 +73,8 @@ function sessionClickIds(session: AttributionSession | null): ClickIds {
     wbraid: session?.wbraid,
     fbclid: session?.fbclid,
     fbc: session?.fbc,
+    msclkid: session?.msclkid,
+    ttclid: session?.ttclid,
   });
 }
 
@@ -112,7 +119,9 @@ export async function leadFacts(
     fromUrl,
   );
   // The session saw a platform's click only if it holds the same click ID.
-  const seenBySession = (...names: ("gclid" | "gbraid" | "wbraid" | "fbclid" | "fbc")[]) =>
+  const seenBySession = (
+    ...names: ("gclid" | "gbraid" | "wbraid" | "fbclid" | "fbc" | "msclkid" | "ttclid")[]
+  ) =>
     names.some((name) => clickIds[name] && (fromSession[name] ?? fromUrl[name]) === clickIds[name])
       ? (session?.firstSeenAt ?? null)
       : null;
@@ -120,6 +129,8 @@ export async function leadFacts(
   const clickAt = {
     google: seenBySession("gclid", "gbraid", "wbraid"),
     meta: fbcTime(clickIds.fbc) ?? seenBySession("fbclid", "fbc"),
+    microsoft: seenBySession("msclkid"),
+    tiktok: seenBySession("ttclid"),
   };
   return {
     clickIds,
@@ -139,8 +150,8 @@ export interface RoutedSite {
   routingConfig: unknown;
 }
 
-/** `site.routing_config.destinations`, where set, lists what the site sends to. Unset: both. */
-export function siteSendsTo(site: RoutedSite, destination: "google" | "meta"): boolean {
+/** `site.routing_config.destinations`, where set, lists what the site sends to. Unset: all. */
+export function siteSendsTo(site: RoutedSite, destination: AdDestinationName): boolean {
   const listed = (site.routingConfig as { destinations?: unknown } | null)?.destinations;
   return Array.isArray(listed) ? listed.includes(destination) : true;
 }

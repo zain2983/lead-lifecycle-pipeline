@@ -22,6 +22,8 @@ export function sessionValues(
     fbclid: ad(fields.fbclid),
     fbc: ad(fields.fbc),
     fbp: ad(fields.fbp),
+    msclkid: ad(fields.msclkid),
+    ttclid: ad(fields.ttclid),
     utmSource: fields.utm_source ?? null,
     utmMedium: fields.utm_medium ?? null,
     utmCampaign: fields.utm_campaign ?? null,

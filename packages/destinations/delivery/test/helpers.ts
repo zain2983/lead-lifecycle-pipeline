@@ -1,5 +1,5 @@
 import { createHash, randomInt } from "node:crypto";
-import { loadEnv } from "@repo/core";
+import { type AdDestinationName, loadEnv } from "@repo/core";
 import { HubSpotClient } from "@repo/crm-hubspot";
 import { type FakeHubSpot, startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
@@ -7,13 +7,18 @@ import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-d
 import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { createMetaClient } from "@repo/dest-meta-capi";
 import { startFakeMeta } from "@repo/dest-meta-capi/testing";
-import { CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE, type Job } from "@repo/queue";
+import { createMicrosoftAdsClient, microsoftTokenSource } from "@repo/dest-microsoft-ads";
+import { startFakeMicrosoft } from "@repo/dest-microsoft-ads/testing";
+import { createTikTokClient } from "@repo/dest-tiktok-events";
+import { startFakeTikTok } from "@repo/dest-tiktok-events/testing";
+import type { Job } from "@repo/queue";
 import { demoLeads, type SyntheticLead } from "@repo/synthetic";
+import { QUEUE_OF } from "../src/deliver.ts";
 import type { DeliveryDeps, FollowUp } from "../src/deps.ts";
 import { createConversionHandler } from "../src/handlers.ts";
 
 /**
- * Real Postgres, in-process fakes for HubSpot, Meta and Google. Nothing leaves the machine. Rows stay
+ * Real Postgres, in-process fakes for HubSpot and every destination. Nothing leaves the machine. Rows stay
  * behind (the ledger is append-only), so every world has its own random portal ID.
  */
 export const SIMULATOR_SOURCE = "5000001";
@@ -21,7 +26,17 @@ export const SHOWED_STAGE = "900123";
 export const NOW = new Date("2026-11-30T12:00:00Z");
 const HOUR = 3_600_000;
 
-export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
+export const MICROSOFT_ACCOUNT = {
+  customerId: "3333333333",
+  customerAccountId: "4444444444",
+  developerToken: "fake-developer-token",
+};
+export const TIKTOK_PIXEL = { pixelCode: "FAKEPIXEL1", accessToken: "fake-tiktok-token" };
+
+export async function startWorld(
+  /** `moreDestinations`: configure Microsoft and TikTok too. Without it they are off. */
+  options: { unlimitedHubSpot?: boolean; moreDestinations?: boolean } = {},
+) {
   const prisma: PrismaClient = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
   const portalId = BigInt(800_000_000_000 + randomInt(1_000_000_000));
   const clock = { now: new Date(NOW) };
@@ -35,6 +50,20 @@ export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
   });
   const meta = await startFakeMeta({ datasetId: "100000000000001", accessToken: "fake", now });
   const google = await startFakeDataManager();
+  const microsoft = await startFakeMicrosoft(MICROSOFT_ACCOUNT);
+  const tiktok = await startFakeTikTok(TIKTOK_PIXEL);
+  const microsoftClient = (refreshToken: string) =>
+    createMicrosoftAdsClient({
+      ...MICROSOFT_ACCOUNT,
+      baseUrl: microsoft.url,
+      timeoutMs: 300,
+      tokens: microsoftTokenSource({
+        clientId: "id",
+        clientSecret: "secret",
+        refreshToken,
+        tokenUrl: microsoft.tokenUrl,
+      }),
+    });
   const scheduled: FollowUp[] = [];
   const logged: Record<string, unknown>[] = [];
   const names = ["lead", "mql", "sql_accepted", "showed", "closed_won"];
@@ -81,6 +110,22 @@ export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
         timeoutMs: 300,
       }),
     },
+    ...(options.moreDestinations
+      ? {
+          microsoft: {
+            customerAccountId: MICROSOFT_ACCOUNT.customerAccountId,
+            client: microsoftClient(microsoft.refreshToken),
+          },
+          tiktok: {
+            client: createTikTokClient({
+              ...TIKTOK_PIXEL,
+              testEventCode: "TEST1",
+              baseUrl: tiktok.url,
+              timeoutMs: 300,
+            }),
+          },
+        }
+      : {}),
     schedule: async (followUp) => {
       if (!scheduled.some((s) => s.id === followUp.id)) scheduled.push(followUp);
     },
@@ -158,10 +203,10 @@ export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
     };
   }
 
-  const run = (destination: "google" | "meta", data: object, over: Partial<DeliveryDeps> = {}) =>
+  const run = (destination: AdDestinationName, data: object, over: Partial<DeliveryDeps> = {}) =>
     createConversionHandler(destination, { ...deps, ...over })({
       id: "job",
-      name: destination === "google" ? CONVERSION_GOOGLE_QUEUE : CONVERSION_META_QUEUE,
+      name: QUEUE_OF[destination],
       data,
     } as Job<unknown>) as Promise<Record<string, string>>;
 
@@ -175,7 +220,7 @@ export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
   }
 
   /** Move the clock to a scheduled follow-up and run it. */
-  async function runNext(destination: "google" | "meta" = "google") {
+  async function runNext(destination: AdDestinationName = "google") {
     const followUp = scheduled.shift();
     if (!followUp) throw new Error("nothing scheduled");
     clock.now = new Date(Math.max(clock.now.getTime(), followUp.startAfter.getTime()));
@@ -189,6 +234,9 @@ export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
     hubspot,
     meta,
     google,
+    microsoft,
+    microsoftClient,
+    tiktok,
     deps,
     scheduled,
     logged,
@@ -198,7 +246,7 @@ export async function startWorld(options: { unlimitedHubSpot?: boolean } = {}) {
     runNext,
     rows,
     async close() {
-      await Promise.all([hubspot.close(), meta.close(), google.close()]);
+      await Promise.all([hubspot, meta, google, microsoft, tiktok].map((fake) => fake.close()));
       await prisma.$disconnect();
     },
   };

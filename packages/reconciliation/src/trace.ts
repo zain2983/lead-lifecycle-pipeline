@@ -95,7 +95,26 @@ export interface TraceOptions {
 const OWN: Record<AdDestinationName, readonly ClickIdName[]> = {
   google: ["gclid", "gbraid", "wbraid"],
   meta: ["fbc", "fbclid"],
+  microsoft: ["msclkid"],
+  tiktok: ["ttclid"],
 };
+
+/** Where each destination's redacted request keeps its rows, and what a row calls its name and time. */
+const SENT: Record<
+  AdDestinationName,
+  { rows: string; name: string | null; time: (row: Record<string, unknown>) => number | undefined }
+> = {
+  google: { rows: "events", name: null, time: (row) => isoTime(row.eventTimestamp) },
+  meta: { rows: "data", name: "event_name", time: (row) => unixTime(row.event_time) },
+  microsoft: {
+    rows: "OfflineConversions",
+    name: "ConversionName",
+    time: (row) => isoTime(row.ConversionTime),
+  },
+  tiktok: { rows: "data", name: "event", time: (row) => unixTime(row.event_time) },
+};
+const isoTime = (value: unknown) => (typeof value === "string" ? Date.parse(value) : undefined);
+const unixTime = (value: unknown) => (typeof value === "number" ? value * 1000 : undefined);
 
 const pass = (detail: string): Check => ({ verdict: "pass", detail });
 const fail = (detail: string): Check => ({ verdict: "fail", detail });
@@ -231,6 +250,8 @@ async function check(
         wbraid: session?.wbraid,
         fbclid: session?.fbclid,
         fbc: session?.fbc,
+        msclkid: session?.msclkid,
+        ttclid: session?.ttclid,
       }),
     ],
     ["landing URL", clickIdsFromUrl(session?.landingUrl)],
@@ -298,7 +319,8 @@ async function check(
     .filter((a) => a.destination === destination && a.mode !== "validate_only")
     .at(-1);
   const request = record(send?.requestRedacted);
-  const sentEvent = firstOf(destination === "meta" ? request.data : request.events);
+  const shape = SENT[destination];
+  const sentEvent = firstOf(request[shape.rows]);
   let actionName: Check;
   if (!event || !send) actionName = skip("nothing was sent");
   else {
@@ -307,11 +329,11 @@ async function check(
       event.action as ConversionActionName,
       lead?.site?.sensitive ?? false,
     );
-    if (destination === "meta") {
+    if (shape.name) {
       actionName =
-        sentEvent.event_name === name
+        sentEvent[shape.name] === name
           ? pass(String(name))
-          : fail(`sent ${String(sentEvent.event_name)}, expected ${name}`);
+          : fail(`sent ${String(sentEvent[shape.name])}, expected ${name}`);
     } else {
       const expected = options.googleActionRef?.(name);
       actionName = !expected
@@ -326,14 +348,7 @@ async function check(
   if (!event) timestamp = skip("no conversion was recorded");
   else {
     const source = website ? lead?.submittedAt : change?.occurredAt;
-    const sentAt =
-      destination === "meta"
-        ? typeof sentEvent.event_time === "number"
-          ? sentEvent.event_time * 1000
-          : undefined
-        : typeof sentEvent.eventTimestamp === "string"
-          ? Date.parse(sentEvent.eventTimestamp)
-          : undefined;
+    const sentAt = shape.time(sentEvent);
     const seconds = (ms: number) => Math.floor(ms / 1000);
     if (source && seconds(source.getTime()) !== seconds(event.eventTime.getTime())) {
       timestamp = fail("the conversion's time differs from the form or CRM change behind it");

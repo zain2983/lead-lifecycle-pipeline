@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { cleanUrl, readAttribution } from "@repo/capture/attribution";
-import { deterministicJobId, resolveClickIds } from "@repo/core";
+import { AD_DESTINATIONS, deterministicJobId, resolveClickIds } from "@repo/core";
 import {
   ensureContactProperties,
   getConversionContact,
@@ -13,17 +13,20 @@ import {
   createConversionHandler,
   type DeliveryDeps,
   type FollowUp,
+  QUEUE_OF,
   recordWebsiteLead,
 } from "@repo/delivery";
 import { createDataManagerClient, refreshTokenSource } from "@repo/dest-google-datamanager";
 import { startFakeDataManager } from "@repo/dest-google-datamanager/testing";
 import { createMetaClient } from "@repo/dest-meta-capi";
 import { startFakeMeta } from "@repo/dest-meta-capi/testing";
+import { createMicrosoftAdsClient, microsoftTokenSource } from "@repo/dest-microsoft-ads";
+import { startFakeMicrosoft } from "@repo/dest-microsoft-ads/testing";
+import { createTikTokClient } from "@repo/dest-tiktok-events";
+import { startFakeTikTok } from "@repo/dest-tiktok-events/testing";
 import { identifiersFor } from "@repo/identity";
 import {
   APP_QUEUES,
-  CONVERSION_GOOGLE_QUEUE,
-  CONVERSION_META_QUEUE,
   CONVERSION_QUEUES,
   conversionJobKey,
   crmEventJobId,
@@ -42,7 +45,8 @@ import { createRng, inZone, type Rng } from "@repo/synthetic";
 /**
  * A simulated stretch of traffic on two made-up sites, run through the real pipeline code (capture rules, the
  * lead's rows, the HubSpot upsert, the conversion handlers, routing, the ledger and pg-boss) against
- * **in-process fakes** of HubSpot, Meta and Google. Real local Postgres; nothing leaves the machine, and
+ * **in-process fakes** of HubSpot, Meta and Google (and of Microsoft and TikTok with `moreDestinations`).
+ * Real local Postgres; nothing leaves the machine, and
  * nothing a fake answers is a platform response. Used by the seeded-month check, the incident drill and
  * `pnpm scenario random`.
  *
@@ -74,6 +78,29 @@ export interface WorldOptions {
   seed: number;
   /** Midnight UTC of the first simulated day. */
   firstDay: Date;
+  /**
+   * Configure Microsoft and TikTok too, and send some of the traffic from their ads. Off (the default), the
+   * simulated traffic is Google's and Meta's only and the other two aren't configured.
+   */
+  moreDestinations?: boolean;
+}
+
+type Channel = "google" | "meta" | "microsoft" | "tiktok" | "none";
+
+/** Which ad brought a visitor, from one draw in [0, 1). */
+function channelOf(draw: number, more: boolean): Channel {
+  const shares: [Channel, number][] = more
+    ? [
+        ["google", 0.3],
+        ["meta", 0.5],
+        ["microsoft", 0.7],
+        ["tiktok", 0.9],
+      ]
+    : [
+        ["google", 0.5],
+        ["meta", 0.85],
+      ];
+  return shares.find(([, upTo]) => draw < upTo)?.[0] ?? "none";
 }
 
 export interface DayOptions {
@@ -87,7 +114,7 @@ export interface DayOptions {
 interface Visit {
   at: Date;
   site: Site;
-  channel: "google" | "meta" | "none";
+  channel: Channel;
   consent: "granted" | "denied" | "unspecified";
   gpc: boolean;
   submits: boolean;
@@ -123,6 +150,15 @@ export async function startWorld(options: WorldOptions) {
   await ensureContactProperties(hubspotClient);
   const meta = await startFakeMeta({ datasetId: "100000000000001", accessToken: "fake", now });
   const google = await startFakeDataManager();
+  const more = options.moreDestinations ?? false;
+  const microsoftAccount = {
+    customerId: "3333333333",
+    customerAccountId: "4444444444",
+    developerToken: "fake-developer-token",
+  };
+  const tiktokPixel = { pixelCode: "FAKEPIXEL1", accessToken: "fake-tiktok-token" };
+  const microsoft = more ? await startFakeMicrosoft(microsoftAccount) : undefined;
+  const tiktok = more ? await startFakeTikTok(tiktokPixel) : undefined;
 
   const makeSite = (key: string, vertical: "b2b_saas" | "rehab", sensitive: boolean) =>
     prisma.site.create({
@@ -134,7 +170,12 @@ export async function startWorld(options: WorldOptions) {
         timeZone: "Asia/Karachi",
         sensitive,
         // As the demo rehab site: its click-ID-only imports are on (ADR 0005, R6).
-        routingConfig: sensitive ? { sensitiveGoogleOffline: "click_id_only" } : {},
+        routingConfig: sensitive
+          ? {
+              sensitiveGoogleOffline: "click_id_only",
+              ...(more ? { sensitiveMicrosoftOffline: "click_id_only" } : {}),
+            }
+          : {},
       },
     });
   const saas = await makeSite("saas", "b2b_saas", false);
@@ -187,6 +228,36 @@ export async function startWorld(options: WorldOptions) {
         timeoutMs: 250,
       }),
     },
+    ...(microsoft
+      ? {
+          microsoft: {
+            customerAccountId: microsoftAccount.customerAccountId,
+            client: createMicrosoftAdsClient({
+              ...microsoftAccount,
+              baseUrl: microsoft.url,
+              timeoutMs: 250,
+              tokens: microsoftTokenSource({
+                clientId: "id",
+                clientSecret: "secret",
+                refreshToken: microsoft.refreshToken,
+                tokenUrl: microsoft.tokenUrl,
+              }),
+            }),
+          },
+        }
+      : {}),
+    ...(tiktok
+      ? {
+          tiktok: {
+            client: createTikTokClient({
+              ...tiktokPixel,
+              testEventCode: "TEST1",
+              baseUrl: tiktok.url,
+              timeoutMs: 250,
+            }),
+          },
+        }
+      : {}),
     // pg-boss only knows the real clock, so a follow-up is stored as a job that isn't due for a day, and
     // released when the simulated clock reaches its time. The database shows it waiting all along.
     schedule: async (followUp) => {
@@ -215,14 +286,15 @@ export async function startWorld(options: WorldOptions) {
         (job.data as { leadId: string }).leadId,
       );
     },
-    [CONVERSION_GOOGLE_QUEUE]: async (job) => {
-      failOn(job);
-      return createConversionHandler("google", deps)(job);
-    },
-    [CONVERSION_META_QUEUE]: async (job) => {
-      failOn(job);
-      return createConversionHandler("meta", deps)(job);
-    },
+    ...Object.fromEntries(
+      AD_DESTINATIONS.map((destination) => [
+        QUEUE_OF[destination],
+        async (job: Job<unknown>) => {
+          failOn(job);
+          return createConversionHandler(destination, deps)(job);
+        },
+      ]),
+    ),
   };
 
   /** Work every queued job that is ready, as the worker would. Returns how many ran. */
@@ -285,7 +357,7 @@ export async function startWorld(options: WorldOptions) {
     deliveryFailures: 0,
   };
 
-  /** What the intake does with a webhook: store the CRM event and queue both conversion jobs. */
+  /** What the intake does with a webhook: store the CRM event and queue the conversion jobs. */
   async function crmChange(input: {
     objectType: "contact" | "deal";
     objectId: string;
@@ -509,7 +581,15 @@ export async function startWorld(options: WorldOptions) {
               utm_source: "facebook",
               utm_medium: "paid_social",
             }
-          : {},
+          : v.channel === "microsoft"
+            ? { msclkid: `synthetic-msclkid-${click}`, utm_source: "bing", utm_medium: "cpc" }
+            : v.channel === "tiktok"
+              ? {
+                  ttclid: `synthetic-ttclid-${click}`,
+                  utm_source: "tiktok",
+                  utm_medium: "paid_social",
+                }
+              : {},
     ).toString();
     const origin = `https://${site.domain}`;
 
@@ -545,6 +625,8 @@ export async function startWorld(options: WorldOptions) {
           landingUrl: cleanUrl(seen) ?? null,
           gclid: found.gclid ?? null,
           fbclid: found.fbclid ?? null,
+          msclkid: found.msclkid ?? null,
+          ttclid: found.ttclid ?? null,
           fbc: fbc ?? null,
           fbp,
           utmSource: found.utm_source ?? null,
@@ -602,6 +684,8 @@ export async function startWorld(options: WorldOptions) {
             fbclid: carried.fbclid,
             fbc: carried.fbclid ? fbc : undefined,
             fbp: granted ? fbp : undefined,
+            msclkid: carried.msclkid,
+            ttclid: carried.ttclid,
           }).filter((entry): entry is [string, string] => Boolean(entry[1])),
         );
     if (visibleOnly) formSession = null;
@@ -672,6 +756,16 @@ export async function startWorld(options: WorldOptions) {
         });
       }
     }
+    if (platformTrouble && microsoft && tiktok) {
+      if (r.chance(0.2)) microsoft.failNext("hang");
+      if (r.chance(0.2)) {
+        microsoft.failNext({
+          status: 200,
+          body: { PartialErrors: [{ Code: 5604, ErrorCode: "Invalid click ID (fake)", Index: 0 }] },
+        });
+      }
+      if (r.chance(0.2)) tiktok.failNext("hang");
+    }
     await drain();
 
     const total = count ?? r.int(5, 9);
@@ -687,7 +781,7 @@ export async function startWorld(options: WorldOptions) {
         {
           at,
           site: v.chance(0.75) ? saas : rehab,
-          channel: channel < 0.5 ? "google" : channel < 0.85 ? "meta" : "none",
+          channel: channelOf(channel, more),
           consent: consent < 0.78 ? "granted" : consent < 0.9 ? "denied" : "unspecified",
           gpc: v.chance(fault === "gpc" ? 0.35 : 0.08),
           submits: v.chance(0.65),
@@ -716,6 +810,8 @@ export async function startWorld(options: WorldOptions) {
       gclid: p.click_gclid,
       fbclid: p.click_fbclid,
       fbc: p.click_fbc,
+      msclkid: p.click_msclkid,
+      ttclid: p.click_ttclid,
     });
   }
 
@@ -731,6 +827,8 @@ export async function startWorld(options: WorldOptions) {
     hubspot,
     meta,
     google,
+    microsoft,
+    tiktok,
     accessLog,
     injected,
     clock,
@@ -743,7 +841,7 @@ export async function startWorld(options: WorldOptions) {
     readCrm,
     /** Stop the fakes. `drop` also removes the queue schema (the app's rows stay: the ledger is append-only). */
     async close({ drop = true }: { drop?: boolean } = {}) {
-      await Promise.all([hubspot.close(), meta.close(), google.close()]);
+      await Promise.all([hubspot, meta, google, microsoft, tiktok].map((fake) => fake?.close()));
       if (drop) await schema.drop();
       else await boss.stop({ timeout: 2_000 });
     },

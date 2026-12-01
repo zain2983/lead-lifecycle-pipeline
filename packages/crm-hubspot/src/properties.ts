@@ -124,6 +124,7 @@ export const CONTACT_PROPERTIES: readonly PropertyDefinition[] = [
   text("click_fbc", "Meta fbc", "Meta _fbc value (fb.1.<ms>.<fbclid>)."),
   text("click_fbp", "Meta fbp", "Meta _fbp browser ID."),
   text("click_msclkid", "Click ID: msclkid", "Microsoft Advertising click ID."),
+  text("click_ttclid", "Click ID: ttclid", "TikTok click ID from the landing URL, case kept."),
   select(
     "consent_ad_user_data",
     "Consent: ad_user_data",

@@ -175,6 +175,15 @@ describe("retention of what grows with traffic", () => {
     const clicked = await visit(40, "synthetic-gclid-retention");
     const stale = await visit(100, "synthetic-gclid-retention");
     const fresh = await visit(10);
+    // Microsoft's and TikTok's click IDs keep a visit as long as Google's and Meta's.
+    const others = await Promise.all(
+      [{ msclkid: "synthetic-msclkid-retention" }, { ttclid: "synthetic-ttclid-retention" }].map(
+        (click) =>
+          prisma.attributionSession.create({
+            data: { siteId, firstSeenAt: ago(40), lastSeenAt: ago(40), ...click },
+          }),
+      ),
+    );
 
     const dry = await retention(prisma, { apply: false, now });
     expect(dry.visitsWithoutLead).toBeGreaterThanOrEqual(2);
@@ -182,6 +191,7 @@ describe("retention of what grows with traffic", () => {
     expect(await kept(old)).toEqual({ visit: true, consent: 1 });
 
     await retention(prisma, { apply: true, now });
+    for (const { id } of others) expect((await kept(id)).visit).toBe(true);
     expect(await kept(old)).toEqual({ visit: false, consent: 0 });
     expect(await kept(stale)).toEqual({ visit: false, consent: 0 });
     expect(await kept(clicked)).toEqual({ visit: true, consent: 1 });

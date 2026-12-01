@@ -102,7 +102,8 @@ async function visitRetention(
   const due = Prisma.sql`
     WITH idle AS (
       SELECT s.id, s.last_seen_at,
-             coalesce(s.gclid, s.gbraid, s.wbraid, s.fbclid, s.fbc) IS NOT NULL AS clicked
+             coalesce(s.gclid, s.gbraid, s.wbraid, s.fbclid, s.fbc, s.msclkid, s.ttclid) IS NOT NULL
+               AS clicked
         FROM attribution_session s
        WHERE NOT EXISTS (SELECT 1 FROM lead l WHERE l.session_id = s.id)
     ), ranked AS (

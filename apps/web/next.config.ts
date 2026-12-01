@@ -23,6 +23,8 @@ const config: NextConfig = {
     "@repo/delivery",
     "@repo/dest-google-datamanager",
     "@repo/dest-meta-capi",
+    "@repo/dest-microsoft-ads",
+    "@repo/dest-tiktok-events",
     "@repo/identity",
     "@repo/queue",
     "@repo/synthetic",

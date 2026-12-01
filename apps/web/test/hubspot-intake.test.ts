@@ -154,7 +154,7 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const first = await deliver(batch);
     expect(first).toEqual({
       status: 200,
-      body: { ok: true, received: 7, stored: 5, duplicates: 2, enqueued: 7, purged: 0 },
+      body: { ok: true, received: 7, stored: 5, duplicates: 2, enqueued: 13, purged: 0 },
     });
     const again = await deliver(batch.map((e) => ({ ...e, attemptNumber: e.attemptNumber + 1 })));
     expect(again.body).toMatchObject({ received: 7, stored: 0, duplicates: 7, enqueued: 0 });
@@ -208,7 +208,7 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const retried = await deliver(
       [lifecycle(), creation()].map((e) => ({ ...e, attemptNumber: 1 })),
     );
-    expect(retried.body).toMatchObject({ stored: 2, enqueued: 3 });
+    expect(retried.body).toMatchObject({ stored: 2, enqueued: 5 });
   });
 
   it("answers a 100-event batch well under 5 s", async () => {

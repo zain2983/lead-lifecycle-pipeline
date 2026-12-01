@@ -4,9 +4,11 @@ export { type BackfillItem, type BackfillOptions, backfill } from "./backfill.ts
 export {
   googleFromEnv,
   metaFromEnv,
+  microsoftFromEnv,
   parsePortalPairs,
   portalMappingFromEnv,
   salesforceFromEnv,
+  tiktokFromEnv,
 } from "./config.ts";
 export {
   CREDENTIAL_RECHECK_MS,
@@ -24,10 +26,12 @@ export type {
   FollowUp,
   GoogleDelivery,
   MetaDelivery,
+  MicrosoftDelivery,
   PortalMapping,
   SalesforceDelivery,
+  TikTokDelivery,
 } from "./deps.ts";
-export { destinationRef } from "./destination-ref.ts";
+export { destinationRef, microsoftDestinationRef } from "./destination-ref.ts";
 export { type RecordOutcome, recordConversion, syntheticLead } from "./events.ts";
 export { type LeadFacts, leadFacts } from "./facts.ts";
 export { conversionHandlers, createConversionHandler } from "./handlers.ts";

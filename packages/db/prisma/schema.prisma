@@ -140,6 +140,8 @@ enum EvalSplit {
 enum AdDestination {
   google
   meta
+  microsoft
+  tiktok
 
   @@map("ad_destination")
 }
@@ -227,6 +229,7 @@ enum CorrectionPath {
   data_manager
   ui_file
   not_correctable
+  microsoft_api
 
   @@map("correction_path")
 }
@@ -625,6 +628,8 @@ model AttributionSession {
   fbclid      String?
   fbc         String?
   fbp         String?
+  msclkid     String?
+  ttclid      String?
   utmSource   String?   @map("utm_source")
   utmMedium   String?   @map("utm_medium")
   utmCampaign String?   @map("utm_campaign")

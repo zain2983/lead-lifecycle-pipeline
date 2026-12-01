@@ -3,6 +3,8 @@ import type { SalesforceConfig, SalesforceRecordReader } from "@repo/crm-salesfo
 import type { PrismaClient } from "@repo/db";
 import type { DataManagerClient } from "@repo/dest-google-datamanager";
 import type { MetaClient } from "@repo/dest-meta-capi";
+import type { MicrosoftAdsClient } from "@repo/dest-microsoft-ads";
+import type { TikTokClient } from "@repo/dest-tiktok-events";
 import type { DeliveryJobData } from "./jobs.ts";
 
 export interface GoogleDelivery {
@@ -15,6 +17,16 @@ export interface GoogleDelivery {
 
 export interface MetaDelivery {
   client: MetaClient;
+}
+
+export interface MicrosoftDelivery {
+  client: MicrosoftAdsClient;
+  /** Part of the ledger's hash of where a conversion went (corrections). */
+  customerAccountId: string;
+}
+
+export interface TikTokDelivery {
+  client: TikTokClient;
 }
 
 export interface PortalMapping {
@@ -47,6 +59,9 @@ export interface DeliveryDeps {
   /** Absent: that destination has no credentials, and its events wait. */
   google?: GoogleDelivery;
   meta?: MetaDelivery;
+  /** Absent: not configured, and its events are withheld as that (ADR 0016). */
+  microsoft?: MicrosoftDelivery;
+  tiktok?: TikTokDelivery;
   /** Absent: Salesforce isn't set up, and its jobs are dead-lettered for replay. */
   salesforce?: SalesforceDelivery;
   /** Send a later job (a status poll, or a send that has to wait). */

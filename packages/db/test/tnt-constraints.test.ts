@@ -292,6 +292,11 @@ describe("a privacy deletion", () => {
     const leadId = await lead(sessionId);
     await client.query(insertIdentifier, [leadId, "google", HASH]);
     await client.query(insertIdentifier, [leadId, "meta", HASH]);
+    await client.query(insertIdentifier, [leadId, "tiktok", HASH]);
+    await client.query(
+      "UPDATE attribution_session SET msclkid = 'synthetic-msclkid-1', ttclid = 'synthetic-ttclid-1' WHERE id = $1",
+      [sessionId],
+    );
     expect(await violation(insertIdentifier, [leadId, "meta", "not-a-hash"])).toBe(
       "identifier_sha256_format",
     );
@@ -307,6 +312,8 @@ describe("a privacy deletion", () => {
       landing_url: null,
       gclid: null,
       fbp: null,
+      msclkid: null,
+      ttclid: null,
       user_agent: null,
       utm_source: "google",
     });
@@ -317,6 +324,9 @@ describe("a privacy deletion", () => {
     // A later gap-fill can't put anything back.
     expect(
       await violation("UPDATE attribution_session SET gclid = 'x' WHERE id = $1", [sessionId]),
+    ).toBe("attribution_session_pii_purged");
+    expect(
+      await violation("UPDATE attribution_session SET ttclid = 'x' WHERE id = $1", [sessionId]),
     ).toBe("attribution_session_pii_purged");
   });
 });
