@@ -20,7 +20,8 @@ import { SPLITS, type Split } from "./suite.ts";
  */
 
 export { SPLITS, type Split };
-export const SPLIT_SIZES: Record<Split, number> = { dev: 56, test: 30 };
+/** The lead suite has no `test-2`: it is a ticket split (tickets/datasets/test-2.json). */
+export const SPLIT_SIZES: Record<Split, number> = { dev: 56, test: 30, "test-2": 0 };
 
 export const CATEGORIES = [
   "sparse_records",
