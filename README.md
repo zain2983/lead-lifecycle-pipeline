@@ -145,7 +145,10 @@ AI coding agents wrote the code, directed by the author.
 [How AI was used](docs/how-ai-was-used.md) says who did what, how work was checked, and where generated code was
 wrong. Decisions are recorded in [`docs/adr/`](docs/adr/); the security model is in
 [`docs/security/threat-model.md`](docs/security/threat-model.md) and the local security pass in
-[`docs/evidence/phase-14/security.md`](docs/evidence/phase-14/security.md) (not checked on the deployed site).
+[`docs/evidence/phase-14/security.md`](docs/evidence/phase-14/security.md) (not checked on the deployed site). A second
+review after PR #44 ([QA pass 2](docs/security/threat-model.md#qa-pass-2-2026-12-01), PR #47) fixed a disposition written
+without a matching approval, two dependency advisories and unbounded request bodies; CI now fails on new high or
+critical advisories.
 
 ## Layout
 
