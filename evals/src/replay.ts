@@ -30,7 +30,8 @@ export function replay(
   for (const { recording } of all) {
     const { meta } = recording;
     const name = `v${meta.workflowVersion} ${meta.split} (${hashFolder(meta.sourceHash)})`;
-    const stale = staleCases(recording);
+    // The gate below demands every current case of the version being judged.
+    const stale = staleCases(recording, { allowNewDevCases: true });
     if (stale.length) {
       fail(`${name}: cases changed since it was recorded: ${stale.join(", ")}`);
       continue;

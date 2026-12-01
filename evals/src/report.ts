@@ -5,8 +5,16 @@ import type { Recording } from "./record.ts";
 
 /** Markdown from recordings. Every number is computed from the recorded outputs when the report is written. */
 
-export const scoreRecording = (recording: Recording): Scored =>
-  score(loadSplit(recording.meta.split), recording.cases);
+/**
+ * A dev recording is scored on the cases it ran: the dev set may have grown since (the gate refuses a candidate
+ * that hasn't run them all). The held-out split is always scored whole.
+ */
+export function scoreRecording(recording: Recording): Scored {
+  const { split } = recording.meta;
+  const ran = new Set(recording.cases.map((c) => c.key));
+  const specs = loadSplit(split).filter((spec) => split === "test" || ran.has(spec.key));
+  return score(specs, recording.cases);
+}
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 export const showRate = (r: Rate) =>
@@ -132,15 +140,29 @@ const delta = (a: number | null, b: number | null) =>
 /** The per-metric and per-category difference between two recordings of one split. */
 export function compareSection(base: Recording, target: Recording): string {
   if (base.meta.split !== target.meta.split) throw new Error("different splits");
-  const a = scoreRecording(base);
-  const b = scoreRecording(target);
+  // Two dev recordings made at different times may not hold the same cases: only shared ones are compared.
+  const keys = (r: Recording) => new Set(r.cases.map((c) => c.key));
+  const [inBase, inTarget] = [keys(base), keys(target)];
+  const only = (r: Recording, other: Set<string>) =>
+    r.cases.map((c) => c.key).filter((key) => !other.has(key));
+  const shared = (r: Recording, other: Set<string>): Recording =>
+    r.meta.split === "dev" ? { ...r, cases: r.cases.filter((c) => other.has(c.key)) } : r;
+  const a = scoreRecording(shared(base, inTarget));
+  const b = scoreRecording(shared(target, inBase));
   const names = [`v${base.meta.workflowVersion}`, `v${target.meta.workflowVersion}`] as const;
   const passed = new Map(a.scores.map((s) => [s.key, s.pass]));
   const fixed = b.scores.filter((s) => s.pass && !passed.get(s.key)).map((s) => s.key);
   const broken = b.scores.filter((s) => !s.pass && passed.get(s.key)).map((s) => s.key);
   const ops = operationRows(b.metrics);
+  const unshared = [
+    [names[0], only(base, inTarget)] as const,
+    [names[1], only(target, inBase)] as const,
+  ].flatMap(([name, list]) =>
+    list.length ? [`Left out, run by ${name} only (${list.length}): ${list.join(", ")}.`] : [],
+  );
   return [
     `## ${base.meta.split} split (${a.metrics.cases} cases)`,
+    ...unshared,
     table(
       ["", ...names],
       [

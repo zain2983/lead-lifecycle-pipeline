@@ -20,10 +20,10 @@ const get = (key: string) => {
 };
 
 describe("the labelled set", () => {
-  it("holds 50 dev and 30 held-out cases with unique keys and no shared input", () => {
+  it("holds 56 dev and 30 held-out cases with unique keys and no shared input", () => {
     expect([dev.length, test.length]).toEqual([SPLIT_SIZES.dev, SPLIT_SIZES.test]);
-    expect(new Set(all.map((c) => c.key)).size).toBe(80);
-    expect(new Set(all.map((c) => canonicalJson(c.snapshot))).size).toBe(80);
+    expect(new Set(all.map((c) => c.key)).size).toBe(86);
+    expect(new Set(all.map((c) => canonicalJson(c.snapshot))).size).toBe(86);
   });
 
   it("covers every category in both splits", () => {

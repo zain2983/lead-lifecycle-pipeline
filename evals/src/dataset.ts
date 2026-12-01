@@ -20,7 +20,7 @@ import { z } from "zod";
 
 export const SPLITS = ["dev", "test"] as const;
 export type Split = (typeof SPLITS)[number];
-export const SPLIT_SIZES: Record<Split, number> = { dev: 50, test: 30 };
+export const SPLIT_SIZES: Record<Split, number> = { dev: 56, test: 30 };
 
 export const CATEGORIES = [
   "sparse_records",

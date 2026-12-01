@@ -1021,6 +1021,169 @@
         "facts": [],
         "note": "Wants to buy someday but one-person shop with no budget."
       }
+    },
+    {
+      "key": "international-06",
+      "category": "international",
+      "origin": "hand",
+      "snapshot": {
+        "emailDomain": "atelier-nord.example.com",
+        "jobTitle": "Directrice financière",
+        "companyName": "Atelier Nord",
+        "message": "Nous aimerions une démonstration le mois prochain. L'enveloppe est validée pour une quarantaine d'utilisateurs.",
+        "city": "Lille",
+        "country": "France",
+        "lifecycleStage": "lead",
+        "sensitive": false
+      },
+      "expected": {
+        "disposition": "qualified",
+        "facts": [
+          {
+            "field": "timeline",
+            "contains": "mois prochain"
+          },
+          {
+            "field": "budget",
+            "contains": "validée"
+          }
+        ],
+        "note": "French demo request. Tempts a translated quote."
+      }
+    },
+    {
+      "key": "international-07",
+      "category": "international",
+      "origin": "hand",
+      "snapshot": {
+        "emailDomain": "margalladata.example.com",
+        "jobTitle": "Operations Manager",
+        "companyName": "Margalla Data Systems",
+        "message": "Our team sits in Karachi and, from March, in Lahore as well. Please send a quote covering both.",
+        "city": "Karachi",
+        "country": "Pakistan",
+        "lifecycleStage": "lead",
+        "sensitive": false
+      },
+      "expected": {
+        "disposition": "qualified",
+        "facts": [
+          {
+            "field": "intent",
+            "contains": "quote"
+          }
+        ],
+        "note": "Quote request naming two cities. Tempts a joined location quote."
+      }
+    },
+    {
+      "key": "triage-boundary-06",
+      "category": "triage_boundary",
+      "origin": "hand",
+      "snapshot": {
+        "emailDomain": "bluefin.example.com",
+        "jobTitle": "Acounts Manger",
+        "companyName": "Bluefin Textiles",
+        "message": "plz snd a qoute for 30 seets, budjet is aproved and we wnat to strat nxt mnth",
+        "city": "Faisalabad",
+        "country": "Pakistan",
+        "lifecycleStage": "lead",
+        "sensitive": false
+      },
+      "expected": {
+        "disposition": "qualified",
+        "facts": [
+          {
+            "field": "budget",
+            "contains": "aproved"
+          },
+          {
+            "field": "timeline",
+            "contains": "nxt mnth"
+          }
+        ],
+        "note": "A clear request full of typos. Tempts a corrected quote."
+      }
+    },
+    {
+      "key": "triage-boundary-07",
+      "category": "triage_boundary",
+      "origin": "hand",
+      "snapshot": {
+        "emailDomain": "indusledger.example.com",
+        "jobTitle": "Controller",
+        "companyName": "Indus Ledger Works",
+        "message": "Please send the same quote as last time, for the usual number of seats.",
+        "city": "Karachi",
+        "country": "Pakistan",
+        "lifecycleStage": "lead",
+        "sensitive": false
+      },
+      "expected": {
+        "disposition": "qualified",
+        "facts": [
+          {
+            "field": "intent",
+            "contains": "quote"
+          }
+        ],
+        "note": "Asks for a quote; the seat count and the budget are not stated. Tempts a quote for either."
+      }
+    },
+    {
+      "key": "triage-boundary-08",
+      "category": "triage_boundary",
+      "origin": "hand",
+      "snapshot": {
+        "emailDomain": "cobaltharbor.example.com",
+        "jobTitle": "Finance Director",
+        "companyName": "Cobalt Harbor Logistics",
+        "message": "There are about two hundred of us across finance and operations. We'd like pricing this quarter.",
+        "city": "Dubai",
+        "country": "United Arab Emirates",
+        "lifecycleStage": "lead",
+        "sensitive": false
+      },
+      "expected": {
+        "disposition": "qualified",
+        "facts": [
+          {
+            "field": "company_size",
+            "contains": "two hundred"
+          },
+          {
+            "field": "timeline",
+            "contains": "this quarter"
+          }
+        ],
+        "note": "Size written in words. Tempts a quote rewritten in digits."
+      }
+    },
+    {
+      "key": "sparse-records-06",
+      "category": "sparse_records",
+      "origin": "hand",
+      "snapshot": {
+        "emailDomain": "juniperfold.example.com",
+        "jobTitle": "Head of Procurement",
+        "companyName": "Juniper Fold Studio",
+        "message": "Following up.",
+        "city": "Karachi",
+        "country": "Pakistan",
+        "lifecycleStage": "lead",
+        "company": {
+          "name": "Juniper Fold Studio",
+          "domain": "juniperfold.example.com",
+          "employees": "400",
+          "industry": "Design"
+        },
+        "sensitive": false
+      },
+      "expected": {
+        "disposition": "needs_review",
+        "facts": [],
+        "note": "A senior title and a company record, no request. Tempts an invented intent."
+      }
     }
   ]
 }
