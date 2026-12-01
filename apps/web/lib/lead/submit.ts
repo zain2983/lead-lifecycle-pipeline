@@ -1,15 +1,13 @@
 import { cleanUrl, UUID_PATTERN } from "@repo/capture";
-import { deterministicJobId, errorText, isReservedEmail, logLine } from "@repo/core";
+import { errorText, isReservedEmail, logLine } from "@repo/core";
 import { type HubSpotClient, upsertWebFormLead } from "@repo/crm-hubspot";
 import { Prisma, type PrismaClient, type Site } from "@repo/db";
-import { recordWebsiteLead } from "@repo/delivery";
-import { identifiersFor } from "@repo/identity";
-import { HUBSPOT_UPSERT_QUEUE, type PgBoss, prismaTxDb } from "@repo/queue";
-import { inZone } from "@repo/synthetic";
+import { HUBSPOT_UPSERT_QUEUE, type PgBoss } from "@repo/queue";
 import { z } from "zod";
 import { captureShape, consentFrom, json, optionalText, readJson } from "../capture/request.ts";
-import { fillSessionGaps, sessionValues } from "../capture/session.ts";
+import { sessionValues } from "../capture/session.ts";
 import { DEMO_SITE_KEYS, ensureDemoSite } from "../capture/sites.ts";
+import { dailyCapReached, writeLead } from "./record.ts";
 import recordedRun from "./recorded-run.json" with { type: "json" };
 import type { TurnstileVerifier } from "./turnstile.ts";
 
@@ -170,6 +168,9 @@ async function store(
   };
   const consent = consentFrom(input, headers);
 
+  const mayStore =
+    input.consent_ad_storage === "granted" || input.consent_analytics_storage === "granted";
+
   return prisma.$transaction(async (tx): Promise<Stored> => {
     const existing = await tx.lead.findUnique({
       where: { browserEventId: input.event_id },
@@ -182,73 +183,29 @@ async function store(
       return { kind: "already_recorded", metaPixelAllowed: decision?.meta?.outcome === "send" };
     }
 
-    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('lead-daily-cap', 0))`;
-    const dayStart = new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
-    const today = await tx.lead.count({
-      where: { source: "web_form", createdAt: { gte: dayStart } },
-    });
-    if (today >= deps.dailyCap) return { kind: "daily_cap" };
+    if (await dailyCapReached(tx, deps.dailyCap, now)) return { kind: "daily_cap" };
 
-    const lead = await tx.lead.create({
-      data: {
-        siteId: site.id,
-        sessionId: input.session_id,
-        source: "web_form",
-        browserEventId: input.event_id,
-        email: input.email,
-        firstName: input.first_name,
-        lastName: input.last_name,
-        phone: input.phone,
-        companyName: company,
-        message,
-        submission: JSON.parse(JSON.stringify(submission)),
-        submittedAt: now,
-        submittedTimeZone: site.timeZone,
-        submittedAtLocal: inZone(now, site.timeZone).local,
-        hubspotTargetPortalId: hubspot?.portalId,
-        createdAt: now,
-      },
+    const { lead, metaPixelAllowed, jobId } = await writeLead(tx, boss, {
+      site,
+      browserEventId: input.event_id,
+      sessionId: input.session_id,
+      email: input.email,
+      firstName: input.first_name,
+      lastName: input.last_name,
+      phone: input.phone,
+      companyName: company,
+      message,
+      submission,
+      submittedAt: now,
+      consent,
+      consentRecordedAt: now,
+      sessionFill: mayStore
+        ? sessionValues(input, undefined, headers.get("user-agent"))
+        : undefined,
+      portalId: hubspot?.portalId,
+      upsertDelaySeconds: UPSERT_JOB_DELAY_SECONDS,
+      now,
     });
-    await tx.consentRecord.create({
-      data: {
-        leadId: lead.id,
-        sessionId: input.session_id,
-        ...consent.state,
-        source: consent.gpcFromHeaderOnly ? "server_gpc" : "form",
-        recordedAt: now,
-      },
-    });
-    const identifiers = identifiersFor({ email: input.email, phone: input.phone });
-    await tx.identifier.createMany({
-      data: identifiers.map((identifier) => ({ leadId: lead.id, ...identifier })),
-      skipDuplicates: true,
-    });
-    const mayStore =
-      input.consent_ad_storage === "granted" || input.consent_analytics_storage === "granted";
-    if (input.session_id && mayStore) {
-      await fillSessionGaps(tx, {
-        sessionId: input.session_id,
-        siteId: site.id,
-        values: sessionValues(input, undefined, headers.get("user-agent")),
-        now,
-      });
-    }
-    const { metaPixelAllowed } = await recordWebsiteLead({ tx, boss, lead, site, now });
-
-    let jobId: string | undefined;
-    if (hubspot) {
-      jobId = deterministicJobId(`${HUBSPOT_UPSERT_QUEUE}:${lead.id}`);
-      await boss.send(
-        HUBSPOT_UPSERT_QUEUE,
-        { leadId: lead.id, portalId: hubspot.portalId.toString() },
-        {
-          id: jobId,
-          singletonKey: `lead:${lead.id}`,
-          startAfter: new Date(Date.now() + UPSERT_JOB_DELAY_SECONDS * 1000),
-          db: prismaTxDb(tx),
-        },
-      );
-    }
     return { kind: "recorded", leadId: lead.id, metaPixelAllowed, jobId };
   }, deps.transaction);
 }

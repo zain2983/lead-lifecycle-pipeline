@@ -32,6 +32,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@repo/reconciliation": "workspace:*",
     "@playwright/test": "1.65.1",
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",

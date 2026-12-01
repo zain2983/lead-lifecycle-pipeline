@@ -17,6 +17,8 @@ export const RATE_LIMITS = {
   console_auth: { limit: 20, windowSeconds: 5 * 60 },
   /** Refused GoHighLevel deliveries; a good signature is given back. */
   gohighlevel: { limit: 300, windowSeconds: 60 },
+  /** Refused Typeform deliveries; a good signature is given back. */
+  typeform: { limit: 300, windowSeconds: 60 },
 } as const;
 
 export type RateLimitedRoute = keyof typeof RATE_LIMITS;

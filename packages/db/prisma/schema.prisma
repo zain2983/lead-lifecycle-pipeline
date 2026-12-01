@@ -330,6 +330,7 @@ model Lead {
   salesforceLinks   SalesforceRecordLink[]
   gohighlevelEvents GoHighLevelEvent[]
   gohighlevelLinks  GoHighLevelContactLink[]
+  typeformResponses TypeformResponse[]
 
   @@unique([hubspotPortalId, hubspotContactId])
   @@unique([hubspotPortalId, syntheticKey])
@@ -338,6 +339,26 @@ model Lead {
   @@index([sessionId])
   @@index([submittedAt])
   @@map("lead")
+}
+
+/// A Typeform response that became a lead (ADR 0020). `(formId, token)` makes a redelivery a no-op.
+model TypeformResponse {
+  id              BigInt   @id @default(autoincrement())
+  formId          String   @map("form_id")
+  /// Typeform's ID of the submission (`form_response.token`).
+  token           String
+  /// The webhook delivery's own `event_id`: not the browser event ID.
+  deliveryEventId String   @map("delivery_event_id")
+  leadId          String   @map("lead_id") @db.Uuid
+  /// The response as received (URLs cleaned; allow-listed for a sensitive site). Null after a privacy purge.
+  payload         Json?
+  receivedAt      DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@unique([formId, token])
+  @@index([leadId])
+  @@map("typeform_response")
 }
 
 /// Every HubSpot webhook event, stored once. HubSpot's `eventId` is not unique and retries resend the

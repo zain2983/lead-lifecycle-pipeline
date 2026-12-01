@@ -7,6 +7,7 @@ import {
   SIGNATURE_HEADER,
   verifySignature,
 } from "@repo/crm-gohighlevel";
+import { boundedBody } from "../bounded-body.ts";
 
 /** Far above the documented payloads; a longer body is refused unread. */
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -38,18 +39,6 @@ function ignore(reason: string, detail: Record<string, unknown> = {}): Response 
   return answer(200, { ok: true, ignored: reason });
 }
 
-/** The body's bytes, or null past the cap: counted as they arrive, whatever the headers claim. */
-async function boundedBody(request: Request): Promise<Buffer | null> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of request.body ?? []) {
-    size += chunk.byteLength;
-    if (size > MAX_BODY_BYTES) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 /**
  * POST /api/webhooks/gohighlevel (docs/adr/0018-gohighlevel.md, decision 2). In this order: the limit, the
  * Ed25519 signature over the raw bytes, then parsing, the signed time, whose location it is, and one
@@ -61,7 +50,7 @@ export async function handleGoHighLevelWebhook(
 ): Promise<Response> {
   const limited = await config.limit();
   if (limited) return limited;
-  const rawBody = await boundedBody(request);
+  const rawBody = await boundedBody(request, MAX_BODY_BYTES);
   if (!rawBody) return refuse(413, "body_too_large");
   const check = verifySignature({
     rawBody,

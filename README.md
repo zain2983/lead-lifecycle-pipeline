@@ -65,7 +65,8 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   noise and don't remove it. Version 6's live check, like version 2's, is one approved write and one rejection, both
 >   decided by a script with no person reviewing, from trigger events a script built.
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
->   Salesforce is built offline with no live client, and GoHighLevel offline with no account.
+>   Salesforce is built offline with no live client, and GoHighLevel and [Typeform](docs/typeform.md) offline with
+>   no account.
 > - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.
 
 ## Screenshots
@@ -227,6 +228,15 @@ erDiagram
     DateTime piiPurgedAt "nullable"
     DateTime createdAt
     DateTime updatedAt
+  }
+  TypeformResponse {
+    BigInt id PK
+    String formId
+    String token
+    String deliveryEventId
+    String leadId FK
+    Json payload "nullable"
+    DateTime receivedAt
   }
   CrmEvent {
     BigInt id PK
@@ -566,6 +576,7 @@ erDiagram
     Boolean immature
   }
   Site |o--o{ Lead : "siteId"
+  Lead ||--o{ TypeformResponse : "leadId"
   Lead |o--o{ CrmEvent : "leadId"
   Lead ||--o{ AgentRun : "leadId"
   CrmEvent |o--o{ AgentRun : "crmEventId"

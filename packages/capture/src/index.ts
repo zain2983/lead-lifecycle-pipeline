@@ -19,6 +19,13 @@ export {
 } from "./consent.ts";
 export { CONSENT_WAIT_MS, type DataLayer, type DataLayerEvent, gtagOn } from "./data-layer.ts";
 export {
+  decodeEmbedValue,
+  embedValues,
+  encodeEmbedValue,
+  hiddenAttribute,
+  TYPEFORM_EMBED_TYPES,
+} from "./embed.ts";
+export {
   CLICK_PARAMS,
   type ClickParam,
   CONSENT_FIELDS,

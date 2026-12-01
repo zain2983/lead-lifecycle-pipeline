@@ -8,6 +8,7 @@ import {
 import { cookieString, gpcOn, navigationUrl, newEventId, readCookie } from "./browser.ts";
 import { type ConsentChoice, consentSignals, consentSnapshot } from "./consent.ts";
 import { CONSENT_WAIT_MS, type DataLayer, type DataLayerEvent, gtagOn } from "./data-layer.ts";
+import { embedValues, hiddenAttribute, TYPEFORM_EMBED_TYPES } from "./embed.ts";
 import {
   CLICK_PARAMS,
   HIDDEN_FIELDS,
@@ -26,7 +27,9 @@ import { decorateUrl, isLinked, linkedSession } from "./linker.ts";
  * - **cookies and the session** need consent: the attribution cookie needs `ad_storage`; the session handle
  *   and `POST /api/collect` need `ad_storage` or `analytics_storage`. Withdrawing deletes them and tells the
  *   server;
- * - links to linked domains are decorated only with `ad_storage`.
+ * - links to linked domains are decorated only with `ad_storage`;
+ * - an embedded Typeform marked `data-llp-form` gets the same hidden fields in `data-tf-hidden`, with ad
+ *   identifiers only with `ad_storage` (docs/adr/0020-typeform.md).
  *
  * Install: create and `start()` as early as possible, then connect the consent banner to `setConsent`.
  */
@@ -64,6 +67,12 @@ export interface Capture {
   leadPayload(form: HTMLFormElement): Record<string, string>;
   /** The server recorded the lead: push `llp.lead_accepted` and let the next submit have a new ID. */
   leadAccepted(form: HTMLFormElement, result: LeadAccepted): void;
+  /**
+   * Call from the Typeform embed's `onSubmit` with the form ID it passes: pushes `llp.lead_submit` with the
+   * event ID that went into the hidden fields. The server answers Typeform, not the page, so there is no
+   * `llp.lead_accepted`.
+   */
+  embedSubmitted(typeformId: string): void;
   attribution(): Attribution;
   sessionId(): string | null;
   /** Resolves when the session calls made so far have been answered. */
@@ -74,9 +83,12 @@ const COOKIE_SECONDS = 90 * 24 * 60 * 60;
 const FORM = "form[data-llp-form]";
 const OWNED = "data-llp-hidden";
 const ORIGINAL_HREF = "data-llp-href";
+const EMBED = TYPEFORM_EMBED_TYPES.map((type) => `[data-llp-form][${type}]`).join(",");
 declare global {
   interface Window {
     dataLayer?: DataLayer;
+    /** Typeform's embed script, where the page loads it. `load` builds the embeds not built yet. */
+    tf?: { load?: () => void };
   }
 }
 
@@ -108,6 +120,9 @@ export function createCapture(options: CaptureOptions): Capture {
   const pending = new WeakMap<HTMLFormElement, string>();
   const submitted = new Set<string>();
   const accepted = new Set<string>();
+  const embedIds = new WeakMap<Element, string>();
+  /** Embeds the visitor has been in: rebuilding one would throw their answers away. */
+  const entered = new WeakSet<Element>();
 
   const gpc = () => honourGpc && gpcOn(win);
   const adsGranted = () => choice?.ads === true;
@@ -171,6 +186,48 @@ export function createCapture(options: CaptureOptions): Capture {
     }
   }
 
+  function fillEmbed(embed: Element) {
+    let id = embedIds.get(embed);
+    if (!id) {
+      id = newEventId(win.crypto);
+      embedIds.set(embed, id);
+    }
+    const values = embedValues({ ...fieldValues(), event_id: id }, adsGranted());
+    const current = embed.getAttribute("data-tf-hidden");
+    const next = hiddenAttribute(current, values);
+    if (next === (current ?? "")) return;
+    embed.setAttribute("data-tf-hidden", next);
+    // The frame was built with the old values. An inline widget nobody has touched is built again; the
+    // other embed types keep theirs (rebuilding a button would bind it twice).
+    const built = embed.getAttribute("data-tf-loaded") === "true";
+    if (built && embed.hasAttribute("data-tf-widget") && !entered.has(embed) && win.tf?.load) {
+      embed.removeAttribute("data-tf-loaded");
+      win.tf.load();
+    }
+  }
+
+  /** Focus moving into a frame is all the page can see of the visitor starting to answer. */
+  function onBlur() {
+    const embed = doc.activeElement?.closest(EMBED);
+    if (embed) entered.add(embed);
+  }
+
+  function embedSubmitted(typeformId: string) {
+    const matching = [...doc.querySelectorAll(EMBED)].filter((embed) =>
+      TYPEFORM_EMBED_TYPES.some((type) => embed.getAttribute(type) === typeformId),
+    );
+    const embed = matching.find((found) => entered.has(found)) ?? matching[0];
+    const id = embed && embedIds.get(embed);
+    if (!embed || !id || submitted.has(id)) return;
+    submitted.add(id);
+    push({
+      event: "llp.lead_submit",
+      site_key: siteKey,
+      form_id: embed.getAttribute("data-llp-form") ?? "",
+      event_id: id,
+    });
+  }
+
   function decorate(link: HTMLAnchorElement) {
     const original = link.getAttribute(ORIGINAL_HREF) ?? link.getAttribute("href");
     if (!original || !isLinked(original, linkedHosts, win.location.href)) return;
@@ -183,6 +240,7 @@ export function createCapture(options: CaptureOptions): Capture {
 
   function scan() {
     for (const form of doc.querySelectorAll<HTMLFormElement>(FORM)) fill(form);
+    for (const embed of doc.querySelectorAll(EMBED)) fillEmbed(embed);
     if (linkedHosts.length === 0) return;
     for (const link of doc.querySelectorAll<HTMLAnchorElement>("a[href]")) decorate(link);
   }
@@ -330,6 +388,7 @@ export function createCapture(options: CaptureOptions): Capture {
       pageView();
       doc.addEventListener("submit", onSubmit, true);
       win.addEventListener("popstate", onPopState);
+      win.addEventListener("blur", onBlur);
       if (linkedHosts.length > 0) {
         for (const name of pointerEvents) doc.addEventListener(name, onPointer, true);
       }
@@ -343,10 +402,12 @@ export function createCapture(options: CaptureOptions): Capture {
       observer?.disconnect();
       doc.removeEventListener("submit", onSubmit, true);
       win.removeEventListener("popstate", onPopState);
+      win.removeEventListener("blur", onBlur);
       for (const name of pointerEvents) doc.removeEventListener(name, onPointer, true);
     },
     setConsent,
     pageView,
+    embedSubmitted,
     leadPayload(form) {
       prepare(form);
       const payload: Record<string, string> = {};
