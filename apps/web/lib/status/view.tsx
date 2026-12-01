@@ -49,7 +49,9 @@ export function StatusView({ status }: { status: Status | null }) {
   return (
     <main className="case">
       <p>
-        <a href="/">Overview</a>
+        <a href="/" className="tap">
+          Overview
+        </a>
       </p>
       <h1>Pipeline status</h1>
       <p>

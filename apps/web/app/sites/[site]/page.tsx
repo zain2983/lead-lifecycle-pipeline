@@ -20,7 +20,9 @@ export default async function DemoSite({ params }: { params: Promise<{ site: str
         <h1>{site.name}</h1>
         <p>{copy.intro}</p>
         <p>
-          <a href={`${config.bookingOrigin}/sites/${site.key}/book`}>{copy.bookingLink}</a>
+          <a className="tap" href={`${config.bookingOrigin}/sites/${site.key}/book`}>
+            {copy.bookingLink}
+          </a>
         </p>
         <h2>{copy.formTitle}</h2>
         <LeadForm

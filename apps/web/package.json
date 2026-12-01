@@ -34,8 +34,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@repo/reconciliation": "workspace:*",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.1",
+    "@repo/reconciliation": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
