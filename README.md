@@ -258,9 +258,20 @@ erDiagram
     DateTime receivedAt
     String leadId FK "nullable"
   }
+  TicketSubject {
+    String id PK
+    String externalId UK
+    String ref UK
+    DateTime receivedAt
+    DateTime piiPurgedAt "nullable"
+    DateTime createdAt
+    DateTime updatedAt
+  }
   AgentRun {
     String id PK
-    String leadId FK
+    AgentSubject subjectType
+    String leadId FK "nullable"
+    String ticketId FK "nullable"
     BigInt crmEventId FK "nullable"
     String workflowId
     Int workflowVersion
@@ -578,7 +589,8 @@ erDiagram
   Site |o--o{ Lead : "siteId"
   Lead ||--o{ TypeformResponse : "leadId"
   Lead |o--o{ CrmEvent : "leadId"
-  Lead ||--o{ AgentRun : "leadId"
+  Lead |o--o{ AgentRun : "leadId"
+  TicketSubject |o--o{ AgentRun : "ticketId"
   CrmEvent |o--o{ AgentRun : "crmEventId"
   AgentRun ||--o| Approval : "agentRunId"
   Approval |o--o| EvalCase : "promotedFromApprovalId"
@@ -610,6 +622,7 @@ Enums:
 - `LeadSource`: `web_form` · `hubspot_direct`
 - `AgentRunMode`: `shadow` · `propose`
 - `ApprovalDecision`: `approved` · `rejected`
+- `AgentSubject`: `lead` · `ticket`
 - `EvalSplit`: `dev` · `test`
 - `AdDestination`: `google` · `meta` · `microsoft` · `tiktok`
 - `ConsentState`: `granted` · `denied` · `unspecified`

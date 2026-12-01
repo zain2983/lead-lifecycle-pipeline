@@ -115,7 +115,10 @@ export async function promote(
     throw new Error(`approval ${approvalId} is ${approval.decision ?? "pending"}, not rejected`);
   }
   // Sim still holds the log of a lead that asked to be deleted. It must not come back as a test case.
-  if (approval.agentRun.lead.piiPurgedAt) throw new Error("the lead's data was purged");
+  const { lead } = approval.agentRun;
+  // A ticket's approval has no lead: its cases are labelled by hand (evals/tickets).
+  if (!lead) throw new Error("promote reads lead approvals only");
+  if (lead.piiPurgedAt) throw new Error("the lead's data was purged");
   const diff = approvalDiffSchema.parse(approval.diff);
   const snapshot = snapshotFromLog(await deps.sim.getLog(approval.agentRun.proposalRunId));
 

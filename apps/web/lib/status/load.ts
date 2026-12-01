@@ -112,7 +112,8 @@ async function stages(prisma: PrismaClient, dayStart: Date, weekStart: Date, now
       (
         await prisma.agentRun.groupBy({
           by: ["status"],
-          where: { createdAt },
+          // The lead pipeline's page: ticket runs (ADR 0019) are not part of it.
+          where: { createdAt, subjectType: "lead" },
           _count: { _all: true },
         })
       ).map((r) => ({ outcome: r.status, n: r._count._all })),
@@ -121,7 +122,7 @@ async function stages(prisma: PrismaClient, dayStart: Date, weekStart: Date, now
       (
         await prisma.approval.groupBy({
           by: ["decision"],
-          where: { createdAt },
+          where: { createdAt, agentRun: { subjectType: "lead" } },
           _count: { _all: true },
         })
       ).map((r) => ({ outcome: r.decision ?? "waiting", n: r._count._all })),

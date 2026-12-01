@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { SimApiError, type SimClient, SimOutcomeUnknownError } from "@repo/agent-runtime";
 import { ensureProposalRun, type TransactionLimits } from "@repo/agent-runtime/store";
-import { Prisma, type PrismaClient } from "@repo/db";
+import { type AgentRun, Prisma, type PrismaClient } from "@repo/db";
 
 /**
  * Start the `propose` run for a triaged lead (PLAN Phase 5, step 4). The `AgentRun` is written first, then
@@ -64,12 +64,22 @@ export async function startProposalRun(
   );
   if (!ensured) return { propose: "skipped", reason: "lead_purged" };
   const { run } = ensured;
-  const ids = { agentRunId: run.id, runId: run.proposalRunId };
-  // `pending` and `unknown` are the states where Sim may not have the run: ask again with the same ID.
-  if (run.status !== "pending" && run.status !== "unknown") {
-    return { propose: "already_started", ...ids };
-  }
+  const propose = await executeProposalRun(deps, run, simInput);
+  return { propose, agentRunId: run.id, runId: run.proposalRunId };
+}
 
+/**
+ * Ask Sim for a run whose row is written, and record the answer on it. Shared by every subject. Throws on
+ * Sim's error or no answer, after recording it.
+ */
+export async function executeProposalRun(
+  deps: Pick<ProposeDeps, "prisma" | "sim">,
+  run: AgentRun,
+  input: Record<string, unknown>,
+): Promise<"started" | "already_started"> {
+  const { prisma } = deps;
+  // `pending` and `unknown` are the states where Sim may not have the run: ask again with the same ID.
+  if (run.status !== "pending" && run.status !== "unknown") return "already_started";
   /** Never moves a run backwards: the approval notification may already have marked it paused. */
   const mark = (data: Prisma.AgentRunUpdateManyMutationInput) =>
     prisma.agentRun.updateMany({
@@ -81,12 +91,12 @@ export async function startProposalRun(
     await deps.sim.execute(run.workflowId, {
       runId: run.proposalRunId,
       version: run.workflowVersion,
-      input: simInput,
+      input,
     });
   } catch (error) {
     if (error instanceof SimApiError && error.isRunIdConflict) {
       await mark(running);
-      return { propose: "already_started", ...ids };
+      return "already_started";
     }
     if (error instanceof SimOutcomeUnknownError) {
       // The run may or may not exist. The retry reuses the ID, so it can't start a second one.
@@ -104,5 +114,5 @@ export async function startProposalRun(
     throw error;
   }
   await mark(running);
-  return { propose: "started", ...ids };
+  return "started";
 }

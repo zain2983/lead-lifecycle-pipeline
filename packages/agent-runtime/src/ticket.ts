@@ -126,6 +126,15 @@ export const ticketNotificationSchema = z.looseObject({
   changes: z.array(triageChangeSchema),
 });
 
+/** What a ticket's `Approval.diff` holds: the proposal as the notification or the pause point showed it. */
+export const ticketApprovalDiffSchema = z.looseObject({
+  ticketId: z.string().min(1),
+  proposal: ticketProposalSchema,
+  checks: z.array(ticketCheckSchema),
+  changes: z.array(triageChangeSchema),
+});
+
+export type TicketApprovalDiff = z.infer<typeof ticketApprovalDiffSchema>;
 export type TicketProposal = z.infer<typeof ticketProposalSchema>;
 export type TicketSnapshot = z.infer<typeof ticketSnapshotSchema>;
 export type TicketRunResult = z.infer<typeof ticketRunResultSchema>;

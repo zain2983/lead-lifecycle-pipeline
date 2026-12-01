@@ -142,7 +142,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "promote") {
     if (!a) throw new Error(`promote needs an approval ID\n${USAGE}`);
-    // Approvals are rows of the lead workflow; ticket approvals live in the helpdesk, not the database.
+    // Only a lead's rejected approval can be turned into a case.
     if (suite !== leadSuite) throw new Error("promote reads lead approvals only");
     const { promoteLive } = await import("./live.ts");
     const { candidate, added } = await promoteLive(a);

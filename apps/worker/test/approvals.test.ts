@@ -52,11 +52,15 @@ beforeEach(async () => {
   runId = started.runId;
 });
 
-const run = () =>
-  prisma.agentRun.findUniqueOrThrow({
+const run = async () => {
+  const found = await prisma.agentRun.findUniqueOrThrow({
     where: { proposalRunId: runId },
     include: { approval: true, lead: true },
   });
+  // A lead's run: its link is set (a ticket's run has none).
+  if (!found.lead) throw new Error("not a lead run");
+  return { ...found, lead: found.lead };
+};
 async function pauseAndRecord() {
   sim.set(runId, "paused");
   await syncAgentRuns(deps);

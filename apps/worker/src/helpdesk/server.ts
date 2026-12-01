@@ -2,18 +2,28 @@ import { createServer } from "node:http";
 import { createSimClient } from "@repo/agent-runtime";
 import { loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
+import { createPrismaClient } from "@repo/db";
+import { startAgentRunSync } from "../approvals.ts";
 import { createHelpdesk } from "./helpdesk.ts";
 
 /**
  * `pnpm --filter @repo/worker helpdesk`: the fake helpdesk on 127.0.0.1. Sim, in Docker, reaches it as
- * host.docker.internal.
+ * host.docker.internal. It also runs the approval sync for its own tickets, so a decision made in the console
+ * is resumed (and a lost notification recovered) without the full worker.
  */
 
 loadRootEnvFile();
-const env = loadEnv(["sim", "helpdesk", "simApprovals", "consoleAdmin"]);
+const env = loadEnv(["database", "sim", "helpdesk", "simApprovals", "consoleAdmin"]);
 const log = (event: Record<string, unknown>) => console.info(logLine(event));
+const prisma = createPrismaClient(env.DATABASE_URL);
+const sim = createSimClient({
+  baseUrl: env.SIM_BASE_URL,
+  apiKey: env.SIM_API_KEY,
+  timeoutMs: 60_000,
+});
 const helpdesk = createHelpdesk({
-  sim: createSimClient({ baseUrl: env.SIM_BASE_URL, apiKey: env.SIM_API_KEY, timeoutMs: 60_000 }),
+  prisma,
+  sim,
   workflowId: env.SIM_TICKET_WORKFLOW_ID,
   version: env.SIM_TICKET_WORKFLOW_VERSION,
   token: env.HELPDESK_TOKEN,
@@ -57,4 +67,15 @@ const server = createServer(async (incoming, outgoing) => {
 server.listen(env.HELPDESK_PORT, "127.0.0.1", () =>
   log({ msg: "fake helpdesk listening", port: env.HELPDESK_PORT }),
 );
-for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => server.close());
+const sync = startAgentRunSync({
+  prisma,
+  sim,
+  log,
+  only: { subjectType: "ticket", workflowId: env.SIM_TICKET_WORKFLOW_ID },
+});
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    server.close();
+    void sync.stop().then(() => prisma.$disconnect());
+  });
+}

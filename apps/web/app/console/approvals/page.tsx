@@ -1,6 +1,11 @@
-import { type ApprovalDiff, approvalDiffSchema } from "@repo/agent-runtime";
 import { loadEnv } from "@repo/core";
 import type { Metadata } from "next";
+import {
+  Proposal,
+  proposedLabel,
+  SUBJECT_SELECT,
+  subjectLabel,
+} from "../../../lib/console/approvals-view.tsx";
 import { requireAdmin } from "../../../lib/console/require-admin.ts";
 import { webDb } from "../../../lib/db.ts";
 
@@ -17,67 +22,6 @@ const NOTICES: Record<string, string> = {
 
 const time = (value: Date | null) => value?.toISOString().replace(".000Z", "Z") ?? "—";
 
-function Proposal({ diff }: { diff: ApprovalDiff }) {
-  const { proposal, changes, checks } = diff;
-  return (
-    <>
-      <p>
-        <strong>{proposal.triage_disposition}</strong> · confidence {proposal.confidence} · route{" "}
-        {proposal.route} · owner {proposal.owner}
-      </p>
-      <p>{proposal.rationale}</p>
-      <table>
-        <caption>Changes if approved</caption>
-        <thead>
-          <tr>
-            <th>Property</th>
-            <th>Now</th>
-            <th>Proposed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {changes.map((change) => (
-            <tr key={change.property}>
-              <td>
-                <code>{change.property}</code>
-              </td>
-              <td>{change.current ?? "(empty)"}</td>
-              <td>{change.proposed}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <table>
-        <caption>Evidence</caption>
-        <thead>
-          <tr>
-            <th>Field</th>
-            <th>Value</th>
-            <th>Words from the lead</th>
-          </tr>
-        </thead>
-        <tbody>
-          {proposal.extracted.map((item) => (
-            <tr key={`${item.field}:${item.value}:${item.evidence}`}>
-              <td>{item.field}</td>
-              <td>{item.value}</td>
-              <td>
-                <q>{item.evidence}</q>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {checks.length > 0 && (
-        <p>
-          Checks:{" "}
-          {checks.map((check) => `${check.name} ${check.passed ? "passed" : "FAILED"}`).join(", ")}
-        </p>
-      )}
-    </>
-  );
-}
-
 export default async function ApprovalsPage({
   searchParams,
 }: {
@@ -86,9 +30,7 @@ export default async function ApprovalsPage({
   await requireAdmin();
   const { result } = await searchParams;
   const { prisma } = webDb(loadEnv(["database"]).DATABASE_URL);
-  const include = {
-    agentRun: { include: { lead: { select: { hubspotContactId: true } } } },
-  } as const;
+  const include = { agentRun: { include: SUBJECT_SELECT } } as const;
   const [pending, decided, runs] = await Promise.all([
     prisma.approval.findMany({
       where: { decision: null },
@@ -102,63 +44,60 @@ export default async function ApprovalsPage({
       take: 20,
       include,
     }),
-    prisma.agentRun.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
+    prisma.agentRun.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: SUBJECT_SELECT,
+    }),
   ]);
   return (
     <main className="console">
       <h1>Approvals</h1>
       <p>
-        Each proposal below paused a triage run. Nothing is written to the CRM unless a person
-        approves it here. All data is synthetic.
+        Each proposal below paused a triage run, of a lead or of a support ticket. Nothing is
+        written to the CRM or the helpdesk unless a person approves it. All data is synthetic.
       </p>
       {result && NOTICES[result] && <p role="status">{NOTICES[result]}</p>}
 
       <h2>Pending ({pending.length})</h2>
       {pending.length === 0 && <p>Nothing is waiting.</p>}
-      {pending.map((approval) => {
-        const diff = approvalDiffSchema.safeParse(approval.diff);
-        return (
-          <section key={approval.id}>
-            <h3>Contact {approval.agentRun.lead.hubspotContactId?.toString() ?? "—"}</h3>
-            <p>
-              Run <code>{approval.agentRun.proposalRunId}</code> · workflow version{" "}
-              {approval.agentRun.workflowVersion} · waiting since {time(approval.createdAt)}
-            </p>
-            {diff.success ? (
-              <Proposal diff={diff.data} />
-            ) : (
-              <p>The proposal text isn't available.</p>
-            )}
-            <form method="post" action={`/api/console/approvals/${approval.id}`}>
-              <label>
-                Your name
-                <input name="approver" maxLength={80} autoComplete="name" />
-              </label>
-              <label>
-                Comment
-                <input name="comment" maxLength={1000} />
-              </label>
-              <label>
-                Admin passcode
-                <input name="passcode" type="password" required autoComplete="current-password" />
-              </label>
-              <button type="submit" name="decision" value="approve">
-                Approve
-              </button>
-              <button type="submit" name="decision" value="reject">
-                Reject
-              </button>
-            </form>
-          </section>
-        );
-      })}
+      {pending.map((approval) => (
+        <section key={approval.id}>
+          <h3>{subjectLabel(approval.agentRun)}</h3>
+          <p>
+            Run <code>{approval.agentRun.proposalRunId}</code> · workflow version{" "}
+            {approval.agentRun.workflowVersion} · waiting since {time(approval.createdAt)}
+          </p>
+          <Proposal subject={approval.agentRun.subjectType} diff={approval.diff} />
+          <form method="post" action={`/api/console/approvals/${approval.id}`}>
+            <label>
+              Your name
+              <input name="approver" maxLength={80} autoComplete="name" />
+            </label>
+            <label>
+              Comment
+              <input name="comment" maxLength={1000} />
+            </label>
+            <label>
+              Admin passcode
+              <input name="passcode" type="password" required autoComplete="current-password" />
+            </label>
+            <button type="submit" name="decision" value="approve">
+              Approve
+            </button>
+            <button type="submit" name="decision" value="reject">
+              Reject
+            </button>
+          </form>
+        </section>
+      ))}
 
       <h2>Decided</h2>
       <div className="scroll">
         <table>
           <thead>
             <tr>
-              <th>Contact</th>
+              <th>Subject</th>
               <th>Decision</th>
               <th>By</th>
               <th>Run result</th>
@@ -169,7 +108,7 @@ export default async function ApprovalsPage({
           <tbody>
             {decided.map(({ agentRun, ...approval }) => (
               <tr key={approval.id}>
-                <td>{agentRun.lead.hubspotContactId?.toString() ?? "—"}</td>
+                <td>{subjectLabel(agentRun)}</td>
                 <td>
                   {approval.decision} {time(approval.decidedAt)}
                 </td>
@@ -197,10 +136,11 @@ export default async function ApprovalsPage({
           <thead>
             <tr>
               <th>Started</th>
+              <th>Subject</th>
               <th>Version</th>
               <th>Status</th>
               <th>Outcome</th>
-              <th>Disposition</th>
+              <th>Proposed</th>
               <th>Proposal run ID</th>
             </tr>
           </thead>
@@ -208,10 +148,11 @@ export default async function ApprovalsPage({
             {runs.map((run) => (
               <tr key={run.id}>
                 <td>{time(run.createdAt)}</td>
+                <td>{subjectLabel(run)}</td>
                 <td>{run.workflowVersion}</td>
                 <td>{run.status}</td>
                 <td>{(run.output as { outcome?: string } | null)?.outcome ?? "—"}</td>
-                <td>{run.proposedDisposition ?? "—"}</td>
+                <td>{proposedLabel(run)}</td>
                 <td>
                   <code>{run.proposalRunId}</code>
                 </td>

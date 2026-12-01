@@ -4,26 +4,29 @@ import {
   SimApiError,
   type SimClient,
   SimOutcomeUnknownError,
+  ticketProposalSchema,
+  ticketRunResultSchema,
   triageProposalSchema,
   triageRunResultSchema,
 } from "@repo/agent-runtime";
 import {
   finishAgentRun,
   OPEN_RUN_STATUSES,
+  type PendingProposal,
   recordPendingApproval,
   type TransactionLimits,
 } from "@repo/agent-runtime/store";
 import { errorText } from "@repo/core";
-import type { PrismaClient } from "@repo/db";
+import type { AgentSubject, Prisma, PrismaClient } from "@repo/db";
 
 /**
- * The local worker's side of an approval (PLAN Phase 5, step 5). Vercel can't reach the Mac, so the console
- * only writes the decision; this loop resumes Sim with it, and follows every run to its end:
+ * The local worker's side of an approval (PLAN Phase 5, step 5), for every subject (leads and tickets, ADR
+ * 0019). Vercel can't reach the Mac, so the console only writes the decision; this loop resumes Sim with it, and follows every run to its end:
  *
  * 1. **Open runs** (started, not yet paused or finished): read them from Sim. A paused one with no `Approval`
  *    row gets one here, because Sim carries on when its notification fails.
  * 2. **Decided approvals**: resume the pause point, once, and store the run ID Sim returns.
- * 3. **Resumed runs**: record how they ended (`written` sets the lead's disposition).
+ * 3. **Resumed runs**: record how they ended (a lead's `written` sets its disposition).
  *
  * Every step reads before it writes, so running a pass twice changes nothing. A call with no answer is left
  * for the next pass, which first asks Sim what happened.
@@ -36,6 +39,8 @@ export interface SyncDeps {
   log: (event: Record<string, unknown>) => void;
   /** Rows looked at per step and pass. */
   batch?: number;
+  /** Look at these runs only (the fake helpdesk: its tickets). Absent: every run. */
+  only?: Prisma.AgentRunWhereInput;
 }
 
 const FINAL = ["completed", "failed", "cancelled"] as const;
@@ -56,22 +61,28 @@ async function readRun(
   }
 }
 
+/** What differs between the subjects: the contract of each one's workflow. */
+const CONTRACTS = {
+  lead: { proposal: triageProposalSchema, result: triageRunResultSchema, refKey: "contactId" },
+  ticket: { proposal: ticketProposalSchema, result: ticketRunResultSchema, refKey: "ticketId" },
+} as const satisfies Record<AgentSubject, unknown>;
+
 /** The body of the workflow's Response block, wherever the run status puts it. */
-export function readRunResult(output: unknown) {
+export function readRunResult(output: unknown, subject: AgentSubject = "lead") {
   const body = (output as { data?: unknown } | null | undefined)?.data ?? output;
-  return triageRunResultSchema.safeParse(body);
+  return CONTRACTS[subject].result.safeParse(body);
 }
 
 async function finish(
   deps: SyncDeps,
-  agentRunId: string,
+  run: { id: string; subjectType: AgentSubject },
   status: RunStatus,
 ): Promise<{ status: string; outcome?: string }> {
   const final = status.status as Final;
-  const parsed = final === "completed" ? readRunResult(status.output) : null;
+  const parsed = final === "completed" ? readRunResult(status.output, run.subjectType) : null;
   await finishAgentRun(
     deps.prisma,
-    agentRunId,
+    run.id,
     {
       status: final,
       latencyMs: status.durationMs,
@@ -119,6 +130,7 @@ export function proposalFromPausePoint(point: PausePoint): {
 async function followOpenRuns(deps: SyncDeps): Promise<void> {
   const runs = await deps.prisma.agentRun.findMany({
     where: {
+      ...(deps.only ? { AND: [deps.only] } : {}),
       mode: "propose",
       OR: [
         { status: { in: [...OPEN_RUN_STATUSES] } },
@@ -128,14 +140,17 @@ async function followOpenRuns(deps: SyncDeps): Promise<void> {
     },
     orderBy: { updatedAt: "asc" },
     take: deps.batch ?? 25,
-    include: { lead: { select: { hubspotContactId: true } } },
+    include: {
+      lead: { select: { hubspotContactId: true } },
+      ticket: { select: { ref: true } },
+    },
   });
   for (const run of runs) {
     try {
       const status = await readRun(deps, run.workflowId, run.proposalRunId);
       if (!status) continue;
       if (isFinal(status.status)) {
-        const done = await finish(deps, run.id, status);
+        const done = await finish(deps, run, status);
         deps.log({ msg: "agent run finished", runId: run.proposalRunId, ...done });
         continue;
       }
@@ -143,7 +158,8 @@ async function followOpenRuns(deps: SyncDeps): Promise<void> {
       const point = status.paused?.points.find((p) => p.kind === "human" && p.status === "paused");
       if (!point) continue;
       const shown = proposalFromPausePoint(point);
-      const proposal = triageProposalSchema.safeParse(shown?.proposal);
+      const contract = CONTRACTS[run.subjectType];
+      const proposal = contract.proposal.safeParse(shown?.proposal);
       if (!shown || !proposal.success || !Array.isArray(shown.changes)) {
         deps.log({ msg: "paused run without a readable proposal", runId: run.proposalRunId });
         continue;
@@ -155,12 +171,12 @@ async function followOpenRuns(deps: SyncDeps): Promise<void> {
           proposalRunId: run.proposalRunId,
           contextId: point.contextId,
           diff: {
-            contactId: run.lead.hubspotContactId?.toString() ?? null,
+            [contract.refKey]: run.ticket?.ref ?? run.lead?.hubspotContactId?.toString() ?? null,
             proposal: proposal.data,
             // The workflow pauses only when every check passed.
             checks: [],
-            changes: shown.changes as never,
-          },
+            changes: shown.changes,
+          } as unknown as PendingProposal["diff"],
         },
         deps.transaction,
       );
@@ -177,7 +193,11 @@ async function followOpenRuns(deps: SyncDeps): Promise<void> {
 
 async function resumeDecided(deps: SyncDeps): Promise<void> {
   const approvals = await deps.prisma.approval.findMany({
-    where: { decision: { not: null }, resumedAt: null },
+    where: {
+      decision: { not: null },
+      resumedAt: null,
+      ...(deps.only ? { agentRun: deps.only } : {}),
+    },
     orderBy: { decidedAt: "asc" },
     take: deps.batch ?? 25,
     include: { agentRun: true },
@@ -241,7 +261,11 @@ async function resumeDecided(deps: SyncDeps): Promise<void> {
 
 async function followResumedRuns(deps: SyncDeps): Promise<void> {
   const runs = await deps.prisma.agentRun.findMany({
-    where: { status: "paused", approval: { resumedAt: { not: null } } },
+    where: {
+      ...(deps.only ? { AND: [deps.only] } : {}),
+      status: "paused",
+      approval: { resumedAt: { not: null } },
+    },
     orderBy: { updatedAt: "asc" },
     take: deps.batch ?? 25,
   });
@@ -250,7 +274,7 @@ async function followResumedRuns(deps: SyncDeps): Promise<void> {
     try {
       const status = await readRun(deps, run.workflowId, runId);
       if (!status || !isFinal(status.status)) continue;
-      const done = await finish(deps, run.id, status);
+      const done = await finish(deps, run, status);
       deps.log({
         msg: "agent run finished",
         runId: run.proposalRunId,

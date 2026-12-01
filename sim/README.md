@@ -192,7 +192,8 @@ Start {ticketId | snapshot, mode}
 secrets `GEMINI_API_KEY`, `SIM_APPROVAL_SECRET`, `HELPDESK_TOKEN` and `HELPDESK_URL`
 (`http://host.docker.internal:3110`, with `EGRESS_ALLOWED_HOSTS=host.docker.internal`). Create it as in section 4,
 put its ID and version in `.env` (`SIM_TICKET_WORKFLOW_ID`, `SIM_TICKET_WORKFLOW_VERSION`), then run the helpdesk:
-`pnpm --filter @repo/worker helpdesk`. Its evals: `pnpm eval <command> --suite tickets`.
+`pnpm --filter @repo/worker helpdesk`. It needs the app database (`pnpm setup:local`) for its runs and approvals,
+which also show in the web console (`/console/approvals`). Its evals: `pnpm eval <command> --suite tickets`.
 
 ## What is committed
 

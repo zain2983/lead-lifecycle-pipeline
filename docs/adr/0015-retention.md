@@ -24,6 +24,7 @@ All through the daily `pnpm ops retention` job (`apps/worker/src/ops/retention.t
 | Completed and cancelled queue jobs                   | 40 days                              | the reconciliation explains skipped changes with them (ADR 0013)              |
 | Failed and dead-lettered jobs                        | 90 days, pg-boss                     | deleting a failed job releases its contact (ADR 0002)                         |
 | Ledger, conversions, leads, CRM events, lead consent | kept; lead PII erased after 400 days | reconciliation and audit                                                      |
+| Ticket runs and approvals (ADR 0019)                 | kept; their text erased at 400 days  | the same period as a lead's, counted from the ticket's intake                 |
 
 - **pg-boss 12 has no archive table.** Its setting is `deleteAfterSeconds` per queue, one value for completed
   and failed jobs alike. The queues keep it at 90 days for the failed ones, and the retention job deletes

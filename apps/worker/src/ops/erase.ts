@@ -1,21 +1,26 @@
 import { parseArgs } from "node:util";
+import { purgeTicketPii } from "@repo/agent-runtime/store";
 import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { purgeLeadPii } from "@repo/crm-hubspot";
 import { createPrismaClient, type Prisma, type PrismaClient } from "@repo/db";
 
-export const ERASE_USAGE = `usage: pnpm ops erase (--lead <uuid> | --portal <id> --contact <id>) [--apply]
+export const ERASE_USAGE = `usage: pnpm ops erase (--lead <uuid> | --portal <id> --contact <id> | --ticket <T-id>) [--apply]
 
   erase          delete one person's data from this database: the same purge a HubSpot privacy deletion
                  runs (form text, hashes, session identifiers, agent text, job outputs). Rows stay, without
                  personal data, so counts still reconcile. Without --apply it only says what it would do.
-                 It does not delete anything in HubSpot, Meta, Google or Sim.`;
+                 With --ticket: the agent's text about one helpdesk ticket (run output, approval text).
+                 It does not delete anything in HubSpot, Meta, Google, Sim or the helpdesk.`;
 
 /** What a person must still delete by hand. */
 export const NOT_COVERED =
   "Not covered: the HubSpot contact, anything already sent to an ad platform, and Sim's own logs.";
+export const TICKET_NOT_COVERED =
+  "Not covered: the helpdesk's own ticket, and Sim's logs and paused-run snapshots.";
 
-export type EraseTarget = { leadId: string } | { portalId: bigint; contactId: bigint };
+export type LeadTarget = { leadId: string } | { portalId: bigint; contactId: bigint };
+export type EraseTarget = LeadTarget | { ticketRef: string };
 
 export function parseEraseArgs(argv: readonly string[]): { target: EraseTarget; apply: boolean } {
   const { values } = parseArgs({
@@ -24,22 +29,27 @@ export function parseEraseArgs(argv: readonly string[]): { target: EraseTarget; 
       lead: { type: "string" },
       portal: { type: "string" },
       contact: { type: "string" },
+      ticket: { type: "string" },
       apply: { type: "boolean" },
     },
     strict: true,
   });
   const apply = values.apply ?? false;
-  const { lead, portal, contact } = values;
-  if (lead && !portal && !contact && /^[0-9a-f-]{36}$/i.test(lead)) {
+  const { lead, portal, contact, ticket } = values;
+  if (ticket !== undefined) {
+    if (!lead && !portal && !contact && /^T-[A-Za-z0-9-]{1,40}$/.test(ticket)) {
+      return { target: { ticketRef: ticket }, apply };
+    }
+  } else if (lead && !portal && !contact && /^[0-9a-f-]{36}$/i.test(lead)) {
     return { target: { leadId: lead }, apply };
   }
-  if (!lead && /^\d+$/.test(portal ?? "") && /^\d+$/.test(contact ?? "")) {
+  if (!ticket && !lead && /^\d+$/.test(portal ?? "") && /^\d+$/.test(contact ?? "")) {
     return {
       target: { portalId: BigInt(portal as string), contactId: BigInt(contact as string) },
       apply,
     };
   }
-  throw new Error(`name one lead, or one portal and contact\n\n${ERASE_USAGE}`);
+  throw new Error(`name one lead, one portal and contact, or one ticket\n\n${ERASE_USAGE}`);
 }
 
 export interface EraseResult {
@@ -74,7 +84,7 @@ async function purgeUnlinked(tx: Prisma.TransactionClient, leadId: string): Prom
 }
 
 /** Every lead row of the same person on the same HubSpot portal. */
-export async function samePerson(prisma: PrismaClient, target: EraseTarget) {
+export async function samePerson(prisma: PrismaClient, target: LeadTarget) {
   const select = {
     id: true,
     email: true,
@@ -115,7 +125,7 @@ export async function samePerson(prisma: PrismaClient, target: EraseTarget) {
 
 export async function erase(
   prisma: PrismaClient,
-  target: EraseTarget,
+  target: LeadTarget,
   apply: boolean,
 ): Promise<EraseResult> {
   const leads = await samePerson(prisma, target);
@@ -146,15 +156,47 @@ export async function erase(
   return result;
 }
 
+export interface TicketEraseResult {
+  /** The ticket's subject row, empty when this database has no such ticket. */
+  ticketIds: string[];
+  alreadyPurged: string[];
+  applied: boolean;
+}
+
+export async function eraseTicket(
+  prisma: PrismaClient,
+  ref: string,
+  apply: boolean,
+): Promise<TicketEraseResult> {
+  const found = await prisma.ticketSubject.findUnique({ where: { ref } });
+  if (found && apply) {
+    await prisma.$transaction((tx) => purgeTicketPii(tx, found.id), {
+      timeout: 30_000,
+      maxWait: 10_000,
+    });
+  }
+  return {
+    ticketIds: found ? [found.id] : [],
+    alreadyPurged: found?.piiPurgedAt ? [found.id] : [],
+    applied: apply,
+  };
+}
+
 export async function runErase(args: ReturnType<typeof parseEraseArgs>): Promise<boolean> {
   loadRootEnvFile();
   const prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
   try {
-    const result = await erase(prisma, args.target, args.apply);
+    const { target, apply } = args;
+    const ticket = "ticketRef" in target;
+    const result = ticket
+      ? await eraseTicket(prisma, target.ticketRef, apply)
+      : await erase(prisma, target, apply);
     console.log(logLine({ ...result }));
-    console.log(args.apply ? "Erased." : "Dry run: nothing changed. Add --apply to erase.");
-    console.log(NOT_COVERED);
-    return result.leadIds.length > 0 || args.apply;
+    console.log(apply ? "Erased." : "Dry run: nothing changed. Add --apply to erase.");
+    console.log(ticket ? TICKET_NOT_COVERED : NOT_COVERED);
+    const found = "ticketIds" in result ? result.ticketIds : result.leadIds;
+    // A ticket ref that matches nothing is an error, applied or not.
+    return found.length > 0 || (apply && !ticket);
   } catch (error) {
     console.error(errorText(error));
     return false;
