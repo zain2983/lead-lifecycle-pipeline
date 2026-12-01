@@ -366,3 +366,15 @@ export function createHelpdesk(deps: HelpdeskDeps) {
     },
   };
 }
+
+/**
+ * A request's address as it is logged: no query string, and the ticket or approval ID in the second segment
+ * replaced by `:id`, so a log line names the route and not the ticket.
+ */
+export function logPath(url: string | undefined): string {
+  const { pathname } = new URL(url ?? "/", "http://helpdesk.local");
+  return pathname
+    .split("/")
+    .map((segment, index) => (index === 2 ? ":id" : segment.slice(0, 40)))
+    .join("/");
+}

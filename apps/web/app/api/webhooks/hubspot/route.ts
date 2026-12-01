@@ -7,6 +7,7 @@ import { guarded } from "../../../../lib/guarded.ts";
 import { fileCapture } from "../../../../lib/hubspot/capture.ts";
 import { ingestHubSpotEvents } from "../../../../lib/hubspot/intake.ts";
 import { handleHubSpotWebhook } from "../../../../lib/hubspot/webhook.ts";
+import { forgiveRateLimit, rateLimit } from "../../../../lib/rate-limit.ts";
 
 export const dynamic = "force-dynamic";
 /**
@@ -32,7 +33,12 @@ export async function POST(request: Request): Promise<Response> {
     const loaded = routeEnv(["hubspotWebhook", "database"]);
     if (!loaded.ok) return loaded.response;
     const { env } = loaded;
+    const { prisma } = webDb(env.DATABASE_URL);
+    // One instant for both, so the count is given back to the window it was taken from.
+    const at = Date.now();
     const response = await handleHubSpotWebhook(request, {
+      limit: () => rateLimit(prisma, request, "hubspot", { now: () => at }),
+      forgive: () => forgiveRateLimit(prisma, request, "hubspot", { now: () => at }),
       clientSecret: env.HUBSPOT_CLIENT_SECRET,
       publicWebhookUrl: env.PUBLIC_WEBHOOK_URL,
       ingest: (events) => ingest(env.DATABASE_URL, events),

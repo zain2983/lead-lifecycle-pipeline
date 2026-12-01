@@ -20,6 +20,7 @@ test("every response carries the security headers", async ({ request }) => {
     expect(headers["content-security-policy"]).not.toContain("unsafe-eval");
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(headers["permissions-policy"]).toContain("camera=()");
     // HSTS is for the production deployment only.
     expect(headers["strict-transport-security"]).toBeUndefined();
   }

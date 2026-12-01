@@ -71,6 +71,15 @@ describe("POST /api/webhooks/hubspot", () => {
   }
   const stored = () => prisma.crmEvent.count({ where: { portalId: BigInt(portalId) } });
 
+  it("refuses a body over the cap unread, even a signed one, and writes nothing", async () => {
+    // 300 kB of padding: far above a batch of 100 events. The cap is on the bytes as they arrive.
+    const big = `[${"0,".repeat(150_000)}0]`;
+    const response = await post({ sent: big });
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ ok: false, error: "body_too_large" });
+    expect(await stored()).toBe(0);
+  });
+
   it.each([
     ["no signature", { unsigned: true as const }, "missing_signature"],
     ["another secret", { secret: "not-the-client-secret" }, "signature_mismatch"],

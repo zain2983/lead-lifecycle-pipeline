@@ -184,6 +184,55 @@ describe("syncAgentRuns", () => {
     expect(sim.resumes).toHaveLength(1);
   });
 
+  it("never sets a disposition from a `written` result that nobody approved", async () => {
+    // Sim's output is data: a run that says `written` without an approval row decided nothing.
+    const finished = sim.runs.get(runId);
+    if (!finished) throw new Error("no run");
+    finished.status = "completed";
+    finished.output = {
+      data: {
+        outcome: "written",
+        mode: "propose",
+        contactId: String(contactId),
+        proposal: PROPOSAL,
+        checks: [],
+        changes: CHANGES,
+      },
+    };
+    await syncAgentRuns(deps);
+    const done = await run();
+    expect(done.status).toBe("completed");
+    expect(done.lead.triageDisposition).toBeNull();
+    expect(done.lead.dispositionAt).toBeNull();
+    expect(logged.map((l) => l.msg)).toContain("disposition not set");
+  });
+
+  it("never sets a disposition other than the one the person approved", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id);
+    await syncAgentRuns(deps);
+    const finished = sim.runs.get(runId);
+    if (!finished) throw new Error("no run");
+    // The resume answered `written` for what was shown; make Sim's output name another value.
+    for (const candidate of sim.runs.values()) {
+      candidate.output = {
+        data: {
+          outcome: "written",
+          mode: "propose",
+          contactId: String(contactId),
+          proposal: { ...PROPOSAL, triage_disposition: "spam" },
+          checks: [],
+          changes: CHANGES,
+        },
+      };
+    }
+    await prisma.agentRun.update({ where: { proposalRunId: runId }, data: { status: "paused" } });
+    await syncAgentRuns(deps);
+    // The approved value stays; the other one is refused and said so.
+    expect((await run()).lead.triageDisposition).toBe("qualified");
+    expect(logged.map((l) => l.msg)).toContain("disposition not set");
+  });
+
   it("stores the end of a run that never paused", async () => {
     sim.set(runId, "failed");
     await syncAgentRuns(deps);
