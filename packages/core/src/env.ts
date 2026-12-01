@@ -76,6 +76,15 @@ export const envGroups = {
   database: z.object({
     DATABASE_URL: postgresUrl,
   }),
+  /**
+   * OpenTelemetry traces (docs/adr/0022). All optional: tracing is off unless the endpoint is set. The
+   * exporter itself also reads the standard OTEL_EXPORTER_OTLP_HEADERS.
+   */
+  otel: z.object({
+    OTEL_EXPORTER_OTLP_ENDPOINT: optional,
+    /** Head-sampling ratio of new traces, 0 to 1. A trace that arrives sampled is always followed. */
+    OTEL_TRACES_SAMPLER_ARG: optional,
+  }),
   /** CLI, migrations and long-running workers: the session pooler in production. */
   databaseDirect: z.object({
     DIRECT_URL: postgresUrl,

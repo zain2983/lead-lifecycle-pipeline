@@ -30,7 +30,10 @@
     "hs:replay": "pnpm --filter @repo/crm-hubspot run replay",
     "hs:setup": "pnpm --filter @repo/crm-hubspot run setup",
     "hs:seed": "pnpm --filter @repo/crm-hubspot run seed",
-    "hs:ping": "pnpm --filter @repo/crm-hubspot run ping"
+    "hs:ping": "pnpm --filter @repo/crm-hubspot run ping",
+    "trace:up": "docker compose -f infra/docker-compose.yml --profile trace up -d --wait",
+    "trace:down": "docker compose -f infra/docker-compose.yml --profile trace down",
+    "trace:local": "pnpm --filter @repo/delivery run trace:sale"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

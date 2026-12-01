@@ -1,5 +1,6 @@
 import { type AdDestinationName, ROUTING_RULE_VERSION } from "@repo/core";
 import { Prisma, type PrismaClient } from "@repo/db";
+import { withSpan } from "@repo/telemetry";
 
 /**
  * The delivery ledger (PLAN Phase 10.6). Every send is one append-only `delivery_attempt`; the current
@@ -152,7 +153,8 @@ export function createLedger(
   prisma: PrismaClient,
   transaction?: { timeout: number; maxWait: number },
 ) {
-  const run = <T>(work: (tx: Tx) => Promise<T>) => prisma.$transaction(work, transaction);
+  const run = <T>(work: (tx: Tx) => Promise<T>) =>
+    withSpan("db.transaction ledger", {}, () => prisma.$transaction(work, transaction));
 
   async function setStatus(
     tx: Tx,

@@ -1,4 +1,5 @@
 import { errorText, logLine } from "@repo/core";
+import { withSpan } from "@repo/telemetry";
 
 /**
  * Run a route's work. Left to Next, a thrown error is logged with its whole message, which can quote what a
@@ -6,7 +7,16 @@ import { errorText, logLine } from "@repo/core";
  */
 export async function guarded(route: string, work: () => Promise<Response>): Promise<Response> {
   try {
-    return await work();
+    return await withSpan(
+      `route ${route}`,
+      { route },
+      async (span) => {
+        const response = await work();
+        span.setAttribute("http.response.status_code", response.status);
+        return response;
+      },
+      { kind: "server" },
+    );
   } catch (error) {
     console.error(
       logLine({

@@ -6,6 +6,7 @@ import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPgPool, createPrismaClient } from "@repo/db";
 import { createBoss } from "@repo/queue";
+import { startTelemetry } from "@repo/telemetry/node";
 import { startAgentRunSync } from "./approvals.ts";
 import { conversionHandlersFromEnv } from "./conversions.ts";
 import { localWorkerHandlers } from "./handlers.ts";
@@ -17,6 +18,7 @@ const log = (event: Record<string, unknown>) =>
   console.info(logLine({ at: new Date().toISOString(), ...event }));
 
 loadRootEnvFile();
+const telemetry = startTelemetry({ service: "worker" });
 const env = loadEnv([
   "database",
   "databaseDirect",
@@ -58,6 +60,7 @@ async function shutdown(signal: string): Promise<void> {
   log({ msg: "stopping: waiting for running jobs", signal });
   try {
     await Promise.all([worker?.stop(), sync?.stop()]);
+    await telemetry.shutdown();
     await prisma.$disconnect();
     await pool.end();
     log({ msg: "stopped", ms: Date.now() - signalledAt });

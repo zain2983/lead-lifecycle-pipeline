@@ -18,6 +18,7 @@
   "dependencies": {
     "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/telemetry": "workspace:*",
     "pg-boss": "catalog:"
   },
   "devDependencies": {

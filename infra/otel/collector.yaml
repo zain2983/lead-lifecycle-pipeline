@@ -1,0 +1,21 @@
+# The local OpenTelemetry Collector: takes OTLP over HTTP from the web app and the workers, batches, and
+# forwards to Jaeger (docs/otel.md). Nothing leaves the machine.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+processors:
+  batch:
+    timeout: 1s
+exporters:
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_grpc/jaeger]

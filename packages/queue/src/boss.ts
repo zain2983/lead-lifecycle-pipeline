@@ -1,5 +1,6 @@
 import { errorText } from "@repo/core";
 import { type PgPool, pgConnectionConfig } from "@repo/db";
+import { bossOpenTelemetry } from "@repo/telemetry";
 import { type ConstructorOptions, type Db, PgBoss } from "pg-boss";
 import { SESSION_POOL_MAX } from "./pools.ts";
 
@@ -92,7 +93,12 @@ export function createBoss(options: CreateBossOptions): PgBoss {
   const connection: ConstructorOptions = pool
     ? { db: poolDb(pool) }
     : pgConnectionConfig(connectionString as string);
-  const boss = new PgBoss({ ...MODE_OPTIONS[mode], ...connection, ...overrides });
+  const boss = new PgBoss({
+    ...MODE_OPTIONS[mode],
+    ...connection,
+    openTelemetry: bossOpenTelemetry,
+    ...overrides,
+  });
   const onError =
     options.onError ?? ((error: unknown) => console.error(`[pg-boss:${mode}]`, errorText(error)));
   boss.on("error", onError);

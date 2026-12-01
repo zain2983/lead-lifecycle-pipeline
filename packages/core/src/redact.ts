@@ -5,6 +5,8 @@
  * that came from a person.
  */
 
+import { trace } from "@opentelemetry/api";
+
 const REDACTED = "[redacted]";
 
 /** Keys whose value is personal data or a secret, whatever it looks like. Compared without `_` and `-`. */
@@ -77,9 +79,17 @@ export function redact(value: unknown): unknown {
   );
 }
 
-/** One structured log line. */
+/** The active trace and span IDs (docs/adr/0022): nothing when no span is active. */
+function traceIds(): Record<string, string> {
+  const span = trace.getActiveSpan()?.spanContext();
+  return span && trace.isSpanContextValid(span)
+    ? { trace_id: span.traceId, span_id: span.spanId }
+    : {};
+}
+
+/** One structured log line, with the trace and span IDs when a span is active. */
 export function logLine(event: Record<string, unknown>): string {
-  return JSON.stringify(redact(event));
+  return JSON.stringify({ ...(redact(event) as Record<string, unknown>), ...traceIds() });
 }
 
 /**
