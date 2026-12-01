@@ -163,10 +163,11 @@ function candidates(facts: Facts, options: TraceOptions & ClassifyOptions): Cand
       });
     }
   }
+  const changeById = new Map(facts.changes.map((c) => [c.id.toString(), c]));
   for (const p of [...result.placements, ...result.unexplained]) {
     if (p.hop !== "stage_events" || !inRange(p.clickDate)) continue;
     if ("bucket" in p && p.bucket === "passed") continue;
-    const change = facts.changes.find((c) => c.id.toString() === p.recordId);
+    const change = changeById.get(p.recordId);
     if (!change) continue;
     // A change that was never a sales stage isn't a missing conversion.
     if ("reason" in p && p.reason === "no_rule_for_change") continue;

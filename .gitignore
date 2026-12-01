@@ -40,3 +40,6 @@ blob-report/
 
 # drill data written by pnpm scenario random
 .drill/
+
+# Output of pnpm scenario load
+tmp/

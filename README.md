@@ -93,7 +93,25 @@ Checks: `pnpm check` (secrets, lint, type-check, tests) and `pnpm e2e` (browser 
 
 ## Scale
 
-Load-test numbers: to be added.
+`pnpm scenario load --events 50000 --seed 1` on a laptop with local Postgres. HubSpot, Meta and Google are
+**mock servers** with injected rate limits, errors and timeouts, so none of this says anything about those
+platforms. Two runs, 2026-12-01, on the code before routing-2 and recon-2 were merged in
+([full results](docs/evidence/phase-14/load.md)):
+
+| Measure                                                    | Run 1  | Run 2  |
+| ---------------------------------------------------------- | ------ | ------ |
+| Conversion events (to two destinations)                    | 49,941 | 49,949 |
+| Visits and forms intake, per second                        | 549    | 616    |
+| Worker jobs per second: contacts and website leads         | 224    | 298    |
+| Worker jobs per second: stage conversions, sends, polls    | 83     | 101    |
+| Dead-lettered jobs (all injected unfixable HubSpot errors) | 31     | 66     |
+| Rows with two accepted sends                               | 0      | 0      |
+| Database after the run                                     | 371 MB | 373 MB |
+
+The first run made the reconciliation fail on a database parameter limit; fixed, it takes about 5 s and 1.1 GB
+with an unexplained gap of 0. A real HubSpot limit would make the same backfill take hours.
+[Retention](docs/adr/0015-retention.md) keeps visits and queue jobs bounded; the ledger still grows by about
+72 MB per 10,000 leads.
 
 ## How it was built
 

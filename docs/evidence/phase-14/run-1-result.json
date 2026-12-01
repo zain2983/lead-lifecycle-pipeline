@@ -1,0 +1,1471 @@
+{
+  "args": {
+    "events": 50000,
+    "seed": 1,
+    "workers": 4,
+    "concurrency": 4,
+    "faults": true,
+    "out": "tmp/load"
+  },
+  "startedAt": "2026-12-01T02:45:32.321Z",
+  "machine": "Apple M2 Pro, 10 CPUs, 16 GB, Node v26.5.0",
+  "commit": "5c8380b",
+  "faultRates": {
+    "rateLimited": 0.01,
+    "serverError": 0.005,
+    "timeout": 0.0002,
+    "badData": 0.0003,
+    "processingProblem": 0.01
+  },
+  "planned": {
+    "visits": 35488,
+    "leads": 24256,
+    "conversions": 50000
+  },
+  "actual": {
+    "sessions": 27631,
+    "leads": 24256,
+    "changes": 31465,
+    "conversions": 49941
+  },
+  "window": {
+    "from": "2026-11-25",
+    "to": "2026-11-30"
+  },
+  "stages": [
+    {
+      "name": "intake: visits and forms",
+      "unit": "visits",
+      "units": 35488,
+      "seconds": 64.6
+    },
+    {
+      "name": "workers: contact upserts and website lead sends",
+      "unit": "jobs",
+      "units": 81790,
+      "seconds": 365.4,
+      "busySeconds": 335
+    },
+    {
+      "name": "intake: HubSpot changes",
+      "unit": "changes",
+      "units": 31465,
+      "seconds": 52.8
+    },
+    {
+      "name": "workers: stage conversions, sends and status polls",
+      "unit": "jobs",
+      "units": 73142,
+      "seconds": 886.3,
+      "busySeconds": 871
+    }
+  ],
+  "released": {
+    "retries": 943,
+    "followUps": 19950
+  },
+  "jobs": [
+    {
+      "queue": "conversion-google",
+      "kind": "crm_change",
+      "state": "completed",
+      "jobs": 31451,
+      "retried": 320,
+      "retries": 338,
+      "p50Ms": 304,
+      "p95Ms": 954.6
+    },
+    {
+      "queue": "conversion-google",
+      "kind": "crm_change",
+      "state": "created",
+      "jobs": 4,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": null,
+      "p95Ms": null
+    },
+    {
+      "queue": "conversion-google",
+      "kind": "crm_change",
+      "state": "failed",
+      "jobs": 10,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": 94.6,
+      "p95Ms": 435.5
+    },
+    {
+      "queue": "conversion-google",
+      "kind": "poll",
+      "state": "completed",
+      "jobs": 19880,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": 76.8,
+      "p95Ms": 153.2
+    },
+    {
+      "queue": "conversion-google",
+      "kind": "send",
+      "state": "completed",
+      "jobs": 24324,
+      "retried": 307,
+      "retries": 315,
+      "p50Ms": 134.2,
+      "p95Ms": 302.8
+    },
+    {
+      "queue": "conversion-google",
+      "kind": "send",
+      "state": "failed",
+      "jobs": 2,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": 355.3,
+      "p95Ms": 553.6
+    },
+    {
+      "queue": "conversion-meta",
+      "kind": "crm_change",
+      "state": "completed",
+      "jobs": 31450,
+      "retried": 103,
+      "retries": 107,
+      "p50Ms": 292.5,
+      "p95Ms": 909.9
+    },
+    {
+      "queue": "conversion-meta",
+      "kind": "crm_change",
+      "state": "created",
+      "jobs": 3,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": null,
+      "p95Ms": null
+    },
+    {
+      "queue": "conversion-meta",
+      "kind": "crm_change",
+      "state": "failed",
+      "jobs": 12,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": 235.5,
+      "p95Ms": 727.5
+    },
+    {
+      "queue": "conversion-meta",
+      "kind": "send",
+      "state": "completed",
+      "jobs": 24249,
+      "retried": 55,
+      "retries": 58,
+      "p50Ms": 122.1,
+      "p95Ms": 244.9
+    },
+    {
+      "queue": "conversion-meta",
+      "kind": "send",
+      "state": "failed",
+      "jobs": 7,
+      "retried": 0,
+      "retries": 0,
+      "p50Ms": 79.1,
+      "p95Ms": 103.9
+    },
+    {
+      "queue": "hubspot-upsert",
+      "kind": "",
+      "state": "completed",
+      "jobs": 23547,
+      "retried": 125,
+      "retries": 125,
+      "p50Ms": 79.4,
+      "p95Ms": 170.9
+    }
+  ],
+  "perMinute": [
+    {
+      "minute": "02:46",
+      "queue": "conversion-google",
+      "jobs": 1562
+    },
+    {
+      "minute": "02:46",
+      "queue": "conversion-meta",
+      "jobs": 1805
+    },
+    {
+      "minute": "02:46",
+      "queue": "hubspot-upsert",
+      "jobs": 2425
+    },
+    {
+      "minute": "02:47",
+      "queue": "conversion-google",
+      "jobs": 4319
+    },
+    {
+      "minute": "02:47",
+      "queue": "conversion-meta",
+      "jobs": 5024
+    },
+    {
+      "minute": "02:47",
+      "queue": "hubspot-upsert",
+      "jobs": 7038
+    },
+    {
+      "minute": "02:48",
+      "queue": "conversion-google",
+      "jobs": 4389
+    },
+    {
+      "minute": "02:48",
+      "queue": "conversion-meta",
+      "jobs": 5652
+    },
+    {
+      "minute": "02:48",
+      "queue": "hubspot-upsert",
+      "jobs": 9287
+    },
+    {
+      "minute": "02:49",
+      "queue": "conversion-google",
+      "jobs": 6457
+    },
+    {
+      "minute": "02:49",
+      "queue": "conversion-meta",
+      "jobs": 7832
+    },
+    {
+      "minute": "02:49",
+      "queue": "hubspot-upsert",
+      "jobs": 4797
+    },
+    {
+      "minute": "02:50",
+      "queue": "conversion-google",
+      "jobs": 7412
+    },
+    {
+      "minute": "02:50",
+      "queue": "conversion-meta",
+      "jobs": 3943
+    },
+    {
+      "minute": "02:51",
+      "queue": "conversion-google",
+      "jobs": 4930
+    },
+    {
+      "minute": "02:52",
+      "queue": "conversion-google",
+      "jobs": 4918
+    },
+    {
+      "minute": "02:53",
+      "queue": "conversion-google",
+      "jobs": 200
+    },
+    {
+      "minute": "02:53",
+      "queue": "conversion-meta",
+      "jobs": 221
+    },
+    {
+      "minute": "02:54",
+      "queue": "conversion-google",
+      "jobs": 1144
+    },
+    {
+      "minute": "02:54",
+      "queue": "conversion-meta",
+      "jobs": 1186
+    },
+    {
+      "minute": "02:55",
+      "queue": "conversion-google",
+      "jobs": 1343
+    },
+    {
+      "minute": "02:55",
+      "queue": "conversion-meta",
+      "jobs": 1468
+    },
+    {
+      "minute": "02:56",
+      "queue": "conversion-google",
+      "jobs": 1250
+    },
+    {
+      "minute": "02:56",
+      "queue": "conversion-meta",
+      "jobs": 1306
+    },
+    {
+      "minute": "02:57",
+      "queue": "conversion-google",
+      "jobs": 1225
+    },
+    {
+      "minute": "02:57",
+      "queue": "conversion-meta",
+      "jobs": 1314
+    },
+    {
+      "minute": "02:58",
+      "queue": "conversion-google",
+      "jobs": 1523
+    },
+    {
+      "minute": "02:58",
+      "queue": "conversion-meta",
+      "jobs": 1634
+    },
+    {
+      "minute": "02:59",
+      "queue": "conversion-google",
+      "jobs": 1855
+    },
+    {
+      "minute": "02:59",
+      "queue": "conversion-meta",
+      "jobs": 2048
+    },
+    {
+      "minute": "03:00",
+      "queue": "conversion-google",
+      "jobs": 1685
+    },
+    {
+      "minute": "03:00",
+      "queue": "conversion-meta",
+      "jobs": 1817
+    },
+    {
+      "minute": "03:01",
+      "queue": "conversion-google",
+      "jobs": 1991
+    },
+    {
+      "minute": "03:01",
+      "queue": "conversion-meta",
+      "jobs": 2138
+    },
+    {
+      "minute": "03:02",
+      "queue": "conversion-google",
+      "jobs": 1721
+    },
+    {
+      "minute": "03:02",
+      "queue": "conversion-meta",
+      "jobs": 1806
+    },
+    {
+      "minute": "03:03",
+      "queue": "conversion-google",
+      "jobs": 2771
+    },
+    {
+      "minute": "03:03",
+      "queue": "conversion-meta",
+      "jobs": 2977
+    },
+    {
+      "minute": "03:04",
+      "queue": "conversion-google",
+      "jobs": 3559
+    },
+    {
+      "minute": "03:04",
+      "queue": "conversion-meta",
+      "jobs": 3747
+    },
+    {
+      "minute": "03:05",
+      "queue": "conversion-google",
+      "jobs": 3867
+    },
+    {
+      "minute": "03:05",
+      "queue": "conversion-meta",
+      "jobs": 4339
+    },
+    {
+      "minute": "03:06",
+      "queue": "conversion-google",
+      "jobs": 4757
+    },
+    {
+      "minute": "03:06",
+      "queue": "conversion-meta",
+      "jobs": 5289
+    },
+    {
+      "minute": "03:07",
+      "queue": "conversion-google",
+      "jobs": 8966
+    },
+    {
+      "minute": "03:07",
+      "queue": "conversion-meta",
+      "jobs": 172
+    },
+    {
+      "minute": "03:08",
+      "queue": "conversion-google",
+      "jobs": 3823
+    }
+  ],
+  "deadLetters": [
+    {
+      "queue": "conversion-google-dlq",
+      "errorClass": "bad_data",
+      "message": "hubspot: GET /crm/objects/N-N/contacts/N?properties=click_gclid,click_gbraid,click_wbraid,click_fbclid,click_fbc,click_fbp,click_msc",
+      "jobs": 8
+    },
+    {
+      "queue": "conversion-google-dlq",
+      "errorClass": "bad_data",
+      "message": "hubspot: GET /crm/objects/N-N/contacts/N?properties=click_gclid,click_gbraid,click_wbraid,click_fbclid,click_fbc,click_fbp,click_mscl",
+      "jobs": 3
+    },
+    {
+      "queue": "conversion-google-dlq",
+      "errorClass": "bad_data",
+      "message": "hubspot: GET /crm/objects/N-N/N-N/N?properties=amount,dealstage&associations=contacts&archived=false -> N: {\"status\":\"error\",\"mess",
+      "jobs": 1
+    },
+    {
+      "queue": "conversion-meta-dlq",
+      "errorClass": "bad_data",
+      "message": "hubspot: GET /crm/objects/N-N/contacts/N?properties=click_gclid,click_gbraid,click_wbraid,click_fbclid,click_fbc,click_fbp,click_msc",
+      "jobs": 13
+    },
+    {
+      "queue": "conversion-meta-dlq",
+      "errorClass": "bad_data",
+      "message": "hubspot: GET /crm/objects/N-N/contacts/N?properties=click_gclid,click_gbraid,click_wbraid,click_fbclid,click_fbc,click_fbp,click_mscl",
+      "jobs": 6
+    }
+  ],
+  "held": [
+    {
+      "queue": "conversion-google",
+      "jobs": 4
+    },
+    {
+      "queue": "conversion-meta",
+      "jobs": 3
+    }
+  ],
+  "deliveries": [
+    {
+      "destination": "google",
+      "state": "accepted",
+      "reason": "",
+      "rows": 19377
+    },
+    {
+      "destination": "google",
+      "state": "not_sent_policy",
+      "reason": "no_own_click_id",
+      "rows": 17576
+    },
+    {
+      "destination": "google",
+      "state": "not_sent_policy",
+      "reason": "no_click_id",
+      "rows": 7408
+    },
+    {
+      "destination": "google",
+      "state": "not_sent_policy",
+      "reason": "consent_denied",
+      "rows": 3002
+    },
+    {
+      "destination": "google",
+      "state": "not_sent_policy",
+      "reason": "consent_unspecified",
+      "rows": 2430
+    },
+    {
+      "destination": "google",
+      "state": "partial",
+      "reason": "PARTIAL_SUCCESS: PROCESSING_ERROR_REASON_CLICK_NOT_FOUND xN",
+      "rows": 65
+    },
+    {
+      "destination": "google",
+      "state": "pending",
+      "reason": "recorded",
+      "rows": 4
+    },
+    {
+      "destination": "google",
+      "state": "rejected",
+      "reason": "FAILED: PROCESSING_ERROR_REASON_INVALID_GCLID xN",
+      "rows": 56
+    },
+    {
+      "destination": "google",
+      "state": "rejected",
+      "reason": "HTTP N",
+      "rows": 13
+    },
+    {
+      "destination": "meta",
+      "state": "accepted",
+      "reason": "",
+      "rows": 11084
+    },
+    {
+      "destination": "meta",
+      "state": "not_sent_policy",
+      "reason": "no_own_click_id",
+      "rows": 24945
+    },
+    {
+      "destination": "meta",
+      "state": "not_sent_policy",
+      "reason": "no_click_id",
+      "rows": 7404
+    },
+    {
+      "destination": "meta",
+      "state": "not_sent_policy",
+      "reason": "sensitive_website_event",
+      "rows": 2193
+    },
+    {
+      "destination": "meta",
+      "state": "not_sent_policy",
+      "reason": "consent_denied",
+      "rows": 1825
+    },
+    {
+      "destination": "meta",
+      "state": "not_sent_policy",
+      "reason": "consent_unspecified",
+      "rows": 1502
+    },
+    {
+      "destination": "meta",
+      "state": "not_sent_policy",
+      "reason": "gpc_no_location",
+      "rows": 962
+    },
+    {
+      "destination": "meta",
+      "state": "pending",
+      "reason": "recorded",
+      "rows": 12
+    },
+    {
+      "destination": "meta",
+      "state": "rejected",
+      "reason": "HTTP N",
+      "rows": 4
+    }
+  ],
+  "attempts": [
+    {
+      "destination": "google",
+      "mode": "ingest",
+      "status": "pending",
+      "errorClass": "",
+      "httpStatus": 200,
+      "attempts": 19568
+    },
+    {
+      "destination": "google",
+      "mode": "ingest",
+      "status": "rejected",
+      "errorClass": "bad_data",
+      "httpStatus": 400,
+      "attempts": 8
+    },
+    {
+      "destination": "google",
+      "mode": "ingest",
+      "status": "rejected",
+      "errorClass": "rate_limited",
+      "httpStatus": 429,
+      "attempts": 208
+    },
+    {
+      "destination": "google",
+      "mode": "ingest",
+      "status": "unknown",
+      "errorClass": "transient",
+      "httpStatus": 503,
+      "attempts": 117
+    },
+    {
+      "destination": "google",
+      "mode": "ingest",
+      "status": "unknown",
+      "errorClass": "transient",
+      "httpStatus": null,
+      "attempts": 4
+    },
+    {
+      "destination": "google",
+      "mode": "validate_only",
+      "status": "pending",
+      "errorClass": "",
+      "httpStatus": 200,
+      "attempts": 19905
+    },
+    {
+      "destination": "google",
+      "mode": "validate_only",
+      "status": "rejected",
+      "errorClass": "bad_data",
+      "httpStatus": 400,
+      "attempts": 5
+    },
+    {
+      "destination": "google",
+      "mode": "validate_only",
+      "status": "rejected",
+      "errorClass": "rate_limited",
+      "httpStatus": 429,
+      "attempts": 212
+    },
+    {
+      "destination": "google",
+      "mode": "validate_only",
+      "status": "unknown",
+      "errorClass": "transient",
+      "httpStatus": 503,
+      "attempts": 106
+    },
+    {
+      "destination": "google",
+      "mode": "validate_only",
+      "status": "unknown",
+      "errorClass": "transient",
+      "httpStatus": null,
+      "attempts": 6
+    },
+    {
+      "destination": "meta",
+      "mode": "test_event",
+      "status": "accepted",
+      "errorClass": "",
+      "httpStatus": 200,
+      "attempts": 11084
+    },
+    {
+      "destination": "meta",
+      "mode": "test_event",
+      "status": "rejected",
+      "errorClass": "bad_data",
+      "httpStatus": 400,
+      "attempts": 4
+    },
+    {
+      "destination": "meta",
+      "mode": "test_event",
+      "status": "rejected",
+      "errorClass": "rate_limited",
+      "httpStatus": 429,
+      "attempts": 115
+    },
+    {
+      "destination": "meta",
+      "mode": "test_event",
+      "status": "unknown",
+      "errorClass": "transient",
+      "httpStatus": 503,
+      "attempts": 49
+    },
+    {
+      "destination": "meta",
+      "mode": "test_event",
+      "status": "unknown",
+      "errorClass": "transient",
+      "httpStatus": null,
+      "attempts": 1
+    }
+  ],
+  "ledger": {
+    "metaAccepted": 11084,
+    "googleRequested": 19498,
+    "sentTwice": 0
+  },
+  "workers": {
+    "failures": {
+      "conversion-google|rate_limited": 420,
+      "hubspot-upsert|WebLeadUpsertError": 123,
+      "conversion-google|transient": 233,
+      "conversion-meta|transient": 50,
+      "conversion-meta|rate_limited": 115,
+      "conversion-meta|bad_data": 19,
+      "conversion-google|bad_data": 12,
+      "hubspot-upsert|HubSpotApiError": 2
+    },
+    "messages": {
+      "google ingest: HTTP N, RESOURCE_EXHAUSTED, Mock rate_limited: injected by the mock server": 208,
+      "google validate_only: HTTP N, RESOURCE_EXHAUSTED, Mock rate_limited: injected by the mock server": 212,
+      "HubSpot upsert unknown: POST /crm/objects/N-N/contacts/batch/upsert: outcome unknown (HubSpot answered N: {\"status\":\"error\",\"message\":\"Mock server_error: ": 112,
+      "google ingest: HTTP N, UNAVAILABLE, Mock server_error: injected by the mock server": 117,
+      "HubSpot upsert unknown: POST /crm/objects/N-N/contacts/batch/upsert: outcome unknown (no response within N ms)": 5,
+      "meta: HTTP N, code N, Mock server_error: injected by the mock server": 49,
+      "google validate_only: HTTP N, UNAVAILABLE, Mock server_error: injected by the mock server": 106,
+      "meta: HTTP N, code N, Mock rate_limited: injected by the mock server": 115,
+      "HubSpot upsert failed: N {\"status\":\"error\",\"message\":\"Mock bad_data: injected by the mock server\",\"correlationId\":\"N-mock-N-N-N\",\"cate": 6,
+      "google validate_only: no response within N ms": 6,
+      "hubspot: GET /crm/objects/N-N/contacts/N?properties=click_gclid,click_gbraid,click_wbraid,click_fbclid,click_fbc,click_fbp,click_msclkid,consent_ad_user": 21,
+      "google ingest: no response within N ms": 4,
+      "POST /crm/objects/N-N/contacts/batch/read -> N: {\"status\":\"error\",\"message\":\"Mock bad_data: injected by the mock server\",\"correlationId\":\"N-mock-N": 2,
+      "hubspot: GET /crm/objects/N-N/contacts/N?properties=click_gclid,click_gbraid,click_wbraid,click_fbclid,click_fbc,click_fbp,click_msclkid,consent_ad_user_": 9,
+      "meta: no response within N ms": 1,
+      "hubspot: GET /crm/objects/N-N/N-N/N?properties=amount,dealstage&associations=contacts&archived=false -> N: {\"status\":\"error\",\"message\":\"Mock bad_data:": 1
+    },
+    "peakRssMb": 273
+  },
+  "mock": {
+    "requests": {
+      "hubspot": {
+        "property.read": 4,
+        "property.write": 16,
+        "token": 12,
+        "contact.batch_read": 24028,
+        "contact.batch_upsert": 22812,
+        "contact.read": 164610,
+        "contact.update": 28369,
+        "deal.create": 7174,
+        "deal.read": 14687
+      },
+      "meta": {
+        "events": 11253
+      },
+      "google": {
+        "token": 10,
+        "ingest": 40139,
+        "status": 19880
+      }
+    },
+    "faults": {
+      "hubspot": {
+        "server_error": 1122,
+        "rate_limited": 2232,
+        "timeout": 49,
+        "bad_data": 39,
+        "timeout_after_applying": 25
+      },
+      "meta": {
+        "rate_limited": 115,
+        "server_error": 49,
+        "bad_data": 4,
+        "timeout": 1,
+        "timeout_after_applying": 1
+      },
+      "google": {
+        "rate_limited": 620,
+        "server_error": 323,
+        "bad_data": 19,
+        "timeout": 16,
+        "timeout_after_applying": 8
+      }
+    },
+    "violations": [],
+    "meta": {
+      "storedEvents": 11084,
+      "repeatedEvents": 1
+    },
+    "google": {
+      "acceptedTransactions": 19498,
+      "repeatedTransactions": 71
+    }
+  },
+  "sizes": {
+    "before": {
+      "databaseBytes": 10237619,
+      "tables": [
+        {
+          "table": "pgboss.job",
+          "rows": 0,
+          "totalBytes": 147456,
+          "indexBytes": 139264
+        },
+        {
+          "table": "public.lead",
+          "rows": 0,
+          "totalBytes": 73728,
+          "indexBytes": 65536
+        },
+        {
+          "table": "public.agent_run",
+          "rows": 0,
+          "totalBytes": 65536,
+          "indexBytes": 57344
+        },
+        {
+          "table": "public.salesforce_change_event",
+          "rows": 0,
+          "totalBytes": 57344,
+          "indexBytes": 49152
+        },
+        {
+          "table": "public.conversion_event",
+          "rows": 0,
+          "totalBytes": 57344,
+          "indexBytes": 49152
+        },
+        {
+          "table": "pgboss.queue_stats",
+          "rows": 0,
+          "totalBytes": 49152,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.crm_event",
+          "rows": 0,
+          "totalBytes": 49152,
+          "indexBytes": 40960
+        },
+        {
+          "table": "public.delivery_attempt",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.eval_result",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.eval_case",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.consent_record",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "pgboss.queue",
+          "rows": 8,
+          "totalBytes": 32768,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public._prisma_migrations",
+          "rows": 12,
+          "totalBytes": 32768,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.approval",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "public.site",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "public.delivery_check",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "public.correction_item",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "pgboss.warning",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.reconciliation_run",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.oauth_token",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.heartbeat",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.job_dependency",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.attribution_session",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.rate_limit_window",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.salesforce_record_link",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.delivery_status",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.reconciliation_row",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.identifier",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.version",
+          "rows": 1,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.eval_run",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.bam",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.subscription",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "public.correction_batch",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.instance",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.schedule",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "public.salesforce_replay_cursor",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        }
+      ]
+    },
+    "after": {
+      "databaseBytes": 388986547,
+      "tables": [
+        {
+          "table": "pgboss.job",
+          "rows": 154970,
+          "totalBytes": 166928384,
+          "indexBytes": 74211328
+        },
+        {
+          "table": "public.delivery_attempt",
+          "rows": 51392,
+          "totalBytes": 51068928,
+          "indexBytes": 6782976
+        },
+        {
+          "table": "public.conversion_event",
+          "rows": 49941,
+          "totalBytes": 38993920,
+          "indexBytes": 14008320
+        },
+        {
+          "table": "public.identifier",
+          "rows": 97024,
+          "totalBytes": 31834112,
+          "indexBytes": 18014208
+        },
+        {
+          "table": "public.lead",
+          "rows": 24256,
+          "totalBytes": 22233088,
+          "indexBytes": 9707520
+        },
+        {
+          "table": "public.delivery_status",
+          "rows": 99862,
+          "totalBytes": 17817600,
+          "indexBytes": 7651328
+        },
+        {
+          "table": "public.crm_event",
+          "rows": 31465,
+          "totalBytes": 16850944,
+          "indexBytes": 8175616
+        },
+        {
+          "table": "public.consent_record",
+          "rows": 51887,
+          "totalBytes": 11837440,
+          "indexBytes": 6234112
+        },
+        {
+          "table": "public.attribution_session",
+          "rows": 27631,
+          "totalBytes": 11288576,
+          "indexBytes": 2662400
+        },
+        {
+          "table": "public.delivery_check",
+          "rows": 19880,
+          "totalBytes": 9773056,
+          "indexBytes": 3096576
+        },
+        {
+          "table": "pgboss.instance",
+          "rows": 8,
+          "totalBytes": 98304,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.queue",
+          "rows": 9,
+          "totalBytes": 81920,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.site",
+          "rows": 2,
+          "totalBytes": 65536,
+          "indexBytes": 49152
+        },
+        {
+          "table": "public.agent_run",
+          "rows": 0,
+          "totalBytes": 65536,
+          "indexBytes": 57344
+        },
+        {
+          "table": "public.salesforce_change_event",
+          "rows": 0,
+          "totalBytes": 57344,
+          "indexBytes": 49152
+        },
+        {
+          "table": "pgboss.version",
+          "rows": 1,
+          "totalBytes": 57344,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.queue_stats",
+          "rows": 0,
+          "totalBytes": 49152,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.oauth_token",
+          "rows": 1,
+          "totalBytes": 49152,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.eval_result",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.eval_case",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.correction_item",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "public._prisma_migrations",
+          "rows": 12,
+          "totalBytes": 32768,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.approval",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "pgboss.warning",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.reconciliation_run",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.heartbeat",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.job_dependency",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.rate_limit_window",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.salesforce_record_link",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.reconciliation_row",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.eval_run",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.schedule",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.bam",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "public.salesforce_replay_cursor",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "public.correction_batch",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.subscription",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        }
+      ]
+    },
+    "compacted": {
+      "databaseBytes": 308942515,
+      "tables": [
+        {
+          "table": "pgboss.job",
+          "rows": 154970,
+          "totalBytes": 111116288,
+          "indexBytes": 22601728
+        },
+        {
+          "table": "public.delivery_attempt",
+          "rows": 51392,
+          "totalBytes": 49479680,
+          "indexBytes": 5472256
+        },
+        {
+          "table": "public.conversion_event",
+          "rows": 49941,
+          "totalBytes": 35512320,
+          "indexBytes": 10772480
+        },
+        {
+          "table": "public.identifier",
+          "rows": 97024,
+          "totalBytes": 27869184,
+          "indexBytes": 14155776
+        },
+        {
+          "table": "public.lead",
+          "rows": 24256,
+          "totalBytes": 17145856,
+          "indexBytes": 5808128
+        },
+        {
+          "table": "public.crm_event",
+          "rows": 31465,
+          "totalBytes": 14598144,
+          "indexBytes": 5996544
+        },
+        {
+          "table": "public.delivery_status",
+          "rows": 99862,
+          "totalBytes": 13787136,
+          "indexBytes": 4784128
+        },
+        {
+          "table": "public.consent_record",
+          "rows": 51887,
+          "totalBytes": 10690560,
+          "indexBytes": 5144576
+        },
+        {
+          "table": "public.attribution_session",
+          "rows": 27631,
+          "totalBytes": 10551296,
+          "indexBytes": 2023424
+        },
+        {
+          "table": "public.delivery_check",
+          "rows": 19880,
+          "totalBytes": 8732672,
+          "indexBytes": 2277376
+        },
+        {
+          "table": "public.agent_run",
+          "rows": 0,
+          "totalBytes": 65536,
+          "indexBytes": 57344
+        },
+        {
+          "table": "public.site",
+          "rows": 2,
+          "totalBytes": 65536,
+          "indexBytes": 49152
+        },
+        {
+          "table": "public.salesforce_change_event",
+          "rows": 0,
+          "totalBytes": 57344,
+          "indexBytes": 49152
+        },
+        {
+          "table": "public.reconciliation_run",
+          "rows": 1,
+          "totalBytes": 49152,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.oauth_token",
+          "rows": 1,
+          "totalBytes": 49152,
+          "indexBytes": 32768
+        },
+        {
+          "table": "pgboss.queue_stats",
+          "rows": 0,
+          "totalBytes": 49152,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.eval_result",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "public.eval_case",
+          "rows": 0,
+          "totalBytes": 40960,
+          "indexBytes": 32768
+        },
+        {
+          "table": "pgboss.instance",
+          "rows": 8,
+          "totalBytes": 40960,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.queue",
+          "rows": 9,
+          "totalBytes": 32768,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.correction_item",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "public._prisma_migrations",
+          "rows": 12,
+          "totalBytes": 32768,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.approval",
+          "rows": 0,
+          "totalBytes": 32768,
+          "indexBytes": 24576
+        },
+        {
+          "table": "pgboss.warning",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.heartbeat",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.job_dependency",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.rate_limit_window",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.salesforce_record_link",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.reconciliation_row",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "pgboss.version",
+          "rows": 1,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.eval_run",
+          "rows": 0,
+          "totalBytes": 24576,
+          "indexBytes": 16384
+        },
+        {
+          "table": "public.correction_batch",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.bam",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "public.salesforce_replay_cursor",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.subscription",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        },
+        {
+          "table": "pgboss.schedule",
+          "rows": 0,
+          "totalBytes": 16384,
+          "indexBytes": 8192
+        }
+      ]
+    }
+  },
+  "commands": [
+    {
+      "command": "ops reconcile",
+      "exitCode": 1,
+      "seconds": 2.1,
+      "peakRssMb": 584
+    },
+    {
+      "command": "ops trace --sample 10 --read-crm",
+      "exitCode": 1,
+      "seconds": 5.1,
+      "peakRssMb": 420
+    }
+  ],
+  "totalSeconds": 1404.6
+}
