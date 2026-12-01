@@ -10,6 +10,7 @@
     "objectId": 610000000001,
     "objectTypeId": "0-1",
     "changeSource": "CRM_UI",
-    "sourceId": "userId:81000001"
+    "sourceId": "userId:81000001",
+    "changeFlag": "CREATED"
   }
 ]

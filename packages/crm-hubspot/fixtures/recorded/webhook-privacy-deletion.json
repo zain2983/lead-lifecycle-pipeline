@@ -1,0 +1,14 @@
+[
+  {
+    "appId": 7100101,
+    "eventId": 4200000004,
+    "objectId": 620000000001,
+    "portalId": 900000101,
+    "changeFlag": "DELETED",
+    "occurredAt": 1795892487056,
+    "changeSource": "CRM_UI",
+    "attemptNumber": 0,
+    "subscriptionId": 5200003,
+    "subscriptionType": "contact.privacyDeletion"
+  }
+]
