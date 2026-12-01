@@ -304,8 +304,9 @@ export default function AgentCaseStudy() {
       <h2>Read this before quoting version 2</h2>
       <ul>
         <li>
-          One person wrote the cases, the labels and both prompts. Version 2’s rules read much like
-          the labelling rules. A held-out set does not guard against a shared blind spot.
+          One author wrote the cases, labels and prompts: an AI coding agent directed by the
+          project’s author. Version 2’s rules read much like the labelling rules. A held-out set
+          does not guard against a shared blind spot.
         </li>
         <li>
           30 of 30 is not proof of 100%. The 95% interval starts at 88.6%. On the label alone, the
@@ -316,7 +317,7 @@ export default function AgentCaseStudy() {
           rules the scorers expect.
         </li>
         <li>
-          Version 2 broke one dev case (<code>protected-field-request-01</code>). I left its label
+          Version 2 broke one dev case (<code>protected-field-request-01</code>). Its label was left
           as written.
         </li>
         <li>
@@ -324,8 +325,9 @@ export default function AgentCaseStudy() {
           category falling will sometimes block noise.
         </li>
         <li>
-          Version 1’s held-out results were recorded before version 2 was deployed. I did not open
-          its case results while writing version 2, but its total accuracy did appear on screen.
+          Version 1’s held-out results were recorded before version 2 was deployed. The agent did
+          not open its case results while writing version 2, but its total accuracy did appear on
+          screen.
         </li>
         <li>
           Version 2 has run in shadow evals and the mocked workflow test. The live CRM write with an

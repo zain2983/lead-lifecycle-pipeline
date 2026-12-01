@@ -28,6 +28,7 @@ export default async function DemoSite({ params }: { params: Promise<{ site: str
           formId="contact"
           sensitive={site.sensitive}
           turnstileSiteKey={config.turnstileSiteKey}
+          generator
         />
       </CaptureProvider>
     </main>

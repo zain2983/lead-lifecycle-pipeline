@@ -1,36 +1,129 @@
 # lead-lifecycle-pipeline
 
-A synthetic ad click becomes a lead. An AI triage workflow, running on self-hosted [Sim](https://github.com/simstudioai/sim),
-proposes a disposition with evidence for every field, and a person approves it before anything is written to the CRM
-(HubSpot). Sales outcomes recorded in the CRM go back to the ad platforms (Meta Conversions API and Google Data
-Manager API) as consent-aware, deduplicated conversions, and a daily reconciliation accounts for every record at
-every hop.
+A synthetic ad click becomes a lead. An AI triage workflow, running on self-hosted
+[Sim](https://github.com/simstudioai/sim), proposes a disposition with evidence for every field, and a person approves
+it before anything is written to the CRM (HubSpot). Sales outcomes recorded in the CRM become conversion events for
+Meta (Conversions API) and Google (Data Manager API), consent-aware and with one stable ID each, and a daily
+reconciliation accounts for every record at every hop.
 
-**Status:** early build. Everything here is synthetic. Platform responses are shown exactly as they came back,
-including errors and test-mode results.
+All data is synthetic: test level, synthetic clicks, no ad spend, a simulated customer.
+
+![A demo site and its consent banner, a generated test lead, then the public status page](docs/images/end-to-end.gif)
+
+## In 60 seconds
+
+| Question                                  | Answer                                                                                                              | Proof                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Does every record get accounted for?      | A simulated month (153 leads, 274 conversions × 2 platforms) reconciles with an unexplained gap of 0, against fakes | [report](docs/evidence/phase-13/01-seeded-month.md)                                                                       |
+| What happens when tracking breaks?        | Seven broken installs, each shown losing data and then fixed, in a browser                                          | [Phase 9](docs/evidence/phase-9/README.md)                                                                                |
+| Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it    | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show) |
+| Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion) and one approved triage write on version 1, approved by a script  | [live webhooks](docs/evidence/spike-c/live/README.md), [end to end](docs/evidence/phase-5/README.md)                      |
+| Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google or Meta                                                                     | [QA verdict](docs/qa/launch-readiness.md)                                                                                 |
+
+Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
+submissions only when real bot-check (Turnstile) keys are configured on it. Run it locally to try the whole demo.
+
+## Start here
+
+**Reviewing the conversion tracking:**
+
+1. [Evidence from each phase](docs/evidence/), each saying how it was produced
+2. [A reconciliation report](docs/evidence/phase-13/01-seeded-month.md): every record, hop by hop
+3. [A record trace](docs/evidence/phase-13/02-trace.md): ten records, seven checks each
+4. [The QA write-up](docs/qa/launch-readiness.md): should anyone spend on ads yet?
+
+**Reviewing the agent:**
+
+1. [`sim/lead-triage/`](sim/lead-triage/): the workflow as code ([how it runs](sim/README.md))
+2. [The eval report for version 2](evals/reports/2026-11-30-v2.md), and
+   [version 2 against 3](evals/reports/compare-v2-v3.md)
+3. upstream PR: link added when opened
+
+Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
+[the conversions](docs/case-studies/conversions/README.md), also pages in the app (`/case-studies/agent`,
+`/case-studies/conversions`).
+
+> ### Honest limits
+>
+> - **Synthetic everything.** Invented businesses and people, synthetic click IDs, no ad spend, no live ad account.
+> - **No platform answer from Google or Meta exists here.** Their clients are tested against in-process fakes; what a
+>   fake answers is not a platform response. Corrections are never uploaded.
+> - **The agent is local.** It runs on self-hosted Sim on one machine.
+> - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
+>   the project's author. Each version ran once per case, and version 2 has not made a live approved write.
+> - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
+>   Salesforce is built offline with no live client.
+> - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.
+
+## Screenshots
+
+Taken by Playwright from the app on a local database holding simulated traffic
+([`screenshots.ts`](apps/web/scripts/screenshots.ts)).
+
+|                                                                                                        |                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| ![A demo site with its consent banner](docs/images/demo-site-consent.png) Demo site and consent banner | ![The form after a generated test lead was recorded](docs/images/form-submission.png) A submitted test lead                        |
+| ![The public status page: counts only](docs/images/status.png) Public status: counts only              | ![The top of a reconciliation report](docs/images/reconciliation-report.png) A reconciliation report (the Markdown file, rendered) |
+| ![The triage agent case study page](docs/images/case-study-agent.png) Case study: the agent            | ![The conversions case study page](docs/images/case-study-conversions.png) Case study: conversions                                 |
+
+## Run it locally
+
+Needs Node 22.12 or later, pnpm 11 (`corepack enable`), Docker, and an internet connection for the bot-check widget.
+No account or key: `.env.example` carries Cloudflare's public Turnstile test keys, and HubSpot, Sim and the ad
+platforms stay unconnected.
+
+```sh
+git clone https://github.com/zain2983/lead-lifecycle-pipeline.git && cd lead-lifecycle-pipeline
+pnpm install && cp .env.example .env
+pnpm setup:local      # docker compose up (Postgres on localhost:5433), Prisma and pg-boss migrations
+pnpm demo:seed        # 14 days of simulated traffic and one reconciliation (about a minute)
+pnpm dev              # the web app: http://localhost:3100
+```
+
+Open `/` for the overview, `/sites/saas` and press **Generate a test lead**, then `/status`. The operator console
+(`/console/approvals`) needs `ADMIN_PASSCODE` (16 characters or more) in `.env`.
+
+`pnpm dev` starts the web app only, so jobs from the form wait in the queue. The workers need HubSpot app credentials
+(`pnpm --filter @repo/worker start:conversions`), and the full worker also needs [Sim](sim/README.md)
+(`pnpm --filter @repo/worker start`). To run the web app, migrations and the conversions worker in containers instead,
+see the `conversions` profile in [`infra/docker-compose.yml`](infra/docker-compose.yml).
+
+Checks: `pnpm check` (secrets, lint, type-check, tests) and `pnpm e2e` (browser tests; install Chromium once with
+`pnpm --filter @repo/web exec playwright install chromium`).
+
+## Scale
+
+Load-test numbers: to be added.
+
+## How it was built
+
+AI coding agents wrote the code, directed by the author.
+[How AI was used](docs/how-ai-was-used.md) says who did what, how work was checked, and where generated code was
+wrong. Decisions are recorded in [`docs/adr/`](docs/adr/); the security model is in
+[`docs/security/threat-model.md`](docs/security/threat-model.md).
 
 ## Layout
 
 ```
-apps/web        Next.js: demo sites, API routes, operator console, case studies (port 3100)
+apps/web        Next.js: overview, demo sites, public status, API routes, operator console, case studies (port 3100)
 apps/worker     local worker and operations CLIs
-packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, agent-runtime (Sim v2 API client),
+packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforce, agent-runtime (Sim v2 API client),
                 synthetic, capture, identity, destinations/*, corrections, reconciliation
 sim/            the triage workflow as code (Sim CLI source directory)
 evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
-docs/           ADRs, evidence from real platforms, QA write-ups
+integrations/   HubSpot app configuration; a Tag Manager container (untested in Tag Manager)
+docs/           ADRs, evidence from real platforms and local runs, case studies, QA and security write-ups
 ```
 
 ## Data model
 
 Postgres through Prisma 7 ([`packages/db/prisma/schema.prisma`](packages/db/prisma/schema.prisma)). It holds the
 leads and triage runs, and the conversion side: attribution sessions, consent, identifiers, conversion events,
-deliveries, corrections and reconciliation (delivery and corrections are built against fakes only; reconciliation
-isn't built yet). pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few rules live in the migrations as
-CHECK constraints and triggers: reserved-domain emails only; a timed-out run or send is `unknown`; a decision always
-has an approver and a time; an agent-approved event is never primary; consent records and delivery attempts are
-append-only; and purging a lead deletes its hashed identifiers.
+deliveries, corrections and reconciliation. pg-boss keeps its own tables in the `pgboss` schema, outside Prisma. A few
+rules live in the migrations as CHECK constraints and triggers: reserved-domain emails only; a timed-out run or send
+is `unknown`; a decision always has an approver and a time; an agent-approved event is never primary; consent records
+and delivery attempts are append-only; and purging a lead deletes its hashed identifiers.
 
 The diagram is generated from the schema (`pnpm --filter @repo/db erd`), and a test fails if it is stale.
 
@@ -433,16 +526,3 @@ Enums:
 - `CorrectionKind`: `retract` · `restate`
 - `ReconciliationBucket`: `passed` · `excluded_by_policy` · `lost_or_pending`
 <!-- erd:end -->
-
-## Run it locally
-
-```sh
-pnpm install
-cp .env.example .env
-pnpm db:up            # Postgres on localhost:5433
-pnpm db:generate
-pnpm check            # lint, type-check, tests
-pnpm --filter @repo/web dev   # http://localhost:3100
-```
-
-Decisions are recorded in [`docs/adr/`](docs/adr/).
