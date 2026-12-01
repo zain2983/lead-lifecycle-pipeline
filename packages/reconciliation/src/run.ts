@@ -2,7 +2,7 @@ import { AD_DESTINATIONS, ROUTING_RULE_VERSION } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
 import { type Classified, classify, type Placement, type Unexplained } from "./classify.ts";
 import { dateInZone, isDate, isImmature } from "./dates.ts";
-import { type Facts, loadFacts, type Scope } from "./facts.ts";
+import { type Facts, inChunks, loadFacts, type Scope } from "./facts.ts";
 import { type MatchCoverage, matchCoverage, type StageLag, stageLags } from "./quality.ts";
 import {
   CONVERSION_LAG_DAYS,
@@ -179,12 +179,20 @@ export async function reconcile(prisma: PrismaClient, options: ReconcileOptions)
       result.placements.filter((p) => inRange(p.clickDate)).map((p) => p.recordId),
     );
     const events = facts.events.filter((e) => ids.has(e.id));
-    const corrections = await prisma.correctionItem.groupBy({
-      by: ["status"],
-      where: { conversionEventId: { in: events.map((e) => e.id) } },
-      _count: { _all: true },
-      orderBy: { status: "asc" },
-    });
+    const corrections = new Map<string, number>();
+    const grouped = await inChunks(
+      events.map((e) => e.id),
+      async (chunk) =>
+        prisma.correctionItem.groupBy({
+          by: ["status"],
+          where: { conversionEventId: { in: chunk } },
+          _count: { _all: true },
+          orderBy: { status: "asc" },
+        }),
+    );
+    for (const { status, _count } of grouped) {
+      corrections.set(status, (corrections.get(status) ?? 0) + _count._all);
+    }
     const report: Report = {
       runId: run?.id ?? null,
       from,
@@ -206,7 +214,9 @@ export async function reconcile(prisma: PrismaClient, options: ReconcileOptions)
         ).length,
       },
       platformStatuses: platformStatuses(events),
-      corrections: corrections.map((c) => ({ status: c.status, count: c._count._all })),
+      corrections: [...corrections]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([status, count]) => ({ status, count })),
       jobsAvailable: facts.jobsAvailable,
     };
     if (run) {
