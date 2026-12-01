@@ -281,7 +281,7 @@ describe("an opportunity's stage change", () => {
       occurrenceKey: lead.opportunity,
       tier: "primary",
       recordedBy: "person",
-      ruleVersion: "routing-1",
+      ruleVersion: "routing-2",
       currency: "USD",
       crmEventId: null,
       routingDecision: { google: { outcome: "send" }, meta: { outcome: "send" } },

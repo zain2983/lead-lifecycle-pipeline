@@ -82,7 +82,7 @@ export const REASONS: Record<string, ReasonInfo> = {
   // Excluded by policy: counting rules.
   no_form_submission: info("The visit ended without a form.", NOTHING),
   repeat_submission: info(
-    "The same person sent the form again. HubSpot has one contact, which belongs to the first lead.",
+    "The same person sent the form again. HubSpot keeps one contact (the first lead's), and one lead conversion per person per site is sent.",
     NOTHING,
   ),
   no_hubspot_portal_configured: info(

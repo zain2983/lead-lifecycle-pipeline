@@ -2,8 +2,8 @@
 
 - **Status:** accepted for building Phase 10, with one rule **provisional until Spike D** (consent, R3).
   Built in Phase 10 (`routing-1` in `@repo/core`); nothing has been sent to a platform
-- **Date:** 2026-11-29. Platform pages read the same day
-- **Rule version:** `routing-1`. Any change to a rule below is a new version, and every decision stores the version
+- **Date:** 2026-11-29. Platform pages read the same day. Amended 2026-12-01 (R10)
+- **Rule version:** `routing-2`. Any change to a rule below is a new version, and every decision stores the version
   that made it
 
 ## Context
@@ -47,7 +47,7 @@ UTM values are labels someone typed into a URL: they are stored and reported, an
 Consent is the latest `consent_record` at or before the moment of sending, matched to the lead or its session.
 No record counts as `unspecified`.
 
-| `ad_user_data` | Google (routing-1)                       | Meta (routing-1)                |
+| `ad_user_data` | Google                                   | Meta                            |
 | -------------- | ---------------------------------------- | ------------------------------- |
 | granted        | send, with both consent values as stored | send                            |
 | denied         | withhold: `consent_denied`               | withhold: `consent_denied`      |
@@ -68,7 +68,7 @@ No record counts as `unspecified`.
   consent field we found, so the rule is ours.
 - **UNVERIFIED, and what Spike D settles:** what Google actually does with a click-ID-only event whose consent is
   denied or unspecified. Spike D ingests one of each (plus granted) under ADR 0004's rule; this table is then
-  confirmed or changed from the returned statuses, as `routing-2`. Spike D is the only send that bypasses it.
+  confirmed or changed from the returned statuses, as a new version. Spike D is the only send that bypasses it.
 
 ### R4. Global Privacy Control
 
@@ -165,6 +165,26 @@ An event time is never changed to pass a check.
   ([send events](https://developers.google.com/data-manager/api/devguides/events/google-ads/offline/send-events)).
   A row that succeeded is never resent.
 
+### R10. One website lead per person per site (`routing-2`)
+
+A person (the email address) gets **at most one website `lead` conversion per site and destination**. A repeat
+submission still stores its lead, its consent and its conversion event; routing withholds that event as
+`repeat_submission`, and its Pixel doesn't fire (R5's pair).
+
+- **Why:** `routing-1` sent every submission, so one person who sent the form twice reached a platform as two
+  leads, and `ops trace`'s "appears once" failed (Phase 13).
+- Google offers the same idea as the "One" counting option and suggests it for leads, but counts **one per ad
+  click**, per conversion action
+  ([conversion counting options](https://support.google.com/google-ads/answer/3438531), read 2026-12-01). One per
+  **person per site** is our policy and is stricter: a second ad click by the same person sends nothing.
+- It is a repeat when another website `lead` of the same person has reached that destination (`accepted`,
+  `partial`, `duplicate`, `unknown`) or is being sent or processed, or when an **earlier** one still may be sent
+  (pending, or recorded as not withheld and not yet routed). An earlier one that was withheld or `rejected`
+  doesn't count: nothing of it arrived, so the later submission may be the one that is sent.
+- No time limit. A person is matched on the stored email address only, so after a privacy deletion a new
+  submission counts as a first one. Two addresses are two people.
+- CRM stages are unaffected: they are once per lead, and later stages attach to the first lead.
+
 ## Order of evaluation
 
 The first rule that withholds gives the reason, so each withheld event has exactly one:
@@ -172,9 +192,10 @@ The first rule that withholds gives the reason, so each withheld event has exact
 1. destination configured for the site (`destination_not_configured`);
 2. own click ID (R1, R2, R5: `no_click_id`, `no_own_click_id`);
 3. sensitive mode (R6: `sensitive_website_event`);
-4. consent (R3: `consent_denied`, `consent_unspecified`);
-5. GPC (R4: `gpc_no_location`);
-6. age and timing (R8).
+4. repeat (R10: `repeat_submission`);
+5. consent (R3: `consent_denied`, `consent_unspecified`);
+6. GPC (R4: `gpc_no_location`);
+7. age and timing (R8).
 
 `no_click_id` means no platform's click is known; `no_own_click_id` means another platform's is.
 
@@ -196,7 +217,7 @@ is Meta's click time and says nothing about Google's.
 
 ## Consequences
 
-- `routing-1` withholds more than the platforms require (R3, R5). That is visible: reconciliation shows policy
+- The policy withholds more than the platforms require (R3, R5, R10). That is visible: reconciliation shows policy
   exclusions per rule.
 - The synthetic generator's Microsoft click IDs route nowhere (`no_own_click_id`).
 - Meta match quality will be low: no IP address is stored, and a sensitive site sends `fbc` alone.

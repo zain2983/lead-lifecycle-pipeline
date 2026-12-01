@@ -5,7 +5,7 @@
  *
  * Any change to a rule here is a new version.
  */
-export const ROUTING_RULE_VERSION = "routing-1";
+export const ROUTING_RULE_VERSION = "routing-2";
 
 export const AD_DESTINATIONS = ["google", "meta"] as const;
 export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
@@ -73,6 +73,11 @@ export interface RoutingFacts {
   destinationConfigured: boolean;
   /** An event that happened on the website (the form `lead`), as opposed to a CRM stage. */
   websiteEvent: boolean;
+  /**
+   * R10: another website `lead` of the same person on this site has reached this destination, or an earlier
+   * one still may. Unset: not a repeat.
+   */
+  repeatSubmission?: boolean;
   eventTime: Date;
   now: Date;
   clickIds: ClickIds;
@@ -90,6 +95,7 @@ export type WithholdReason =
   | "no_click_id"
   | "no_own_click_id"
   | "sensitive_website_event"
+  | "repeat_submission"
   | "consent_denied"
   | "consent_unspecified"
   | "gpc_no_location"
@@ -147,6 +153,8 @@ export function routeToDestination(
   if (destination === "meta" && facts.site.sensitive && facts.websiteEvent) {
     return withhold("sensitive_website_event");
   }
+
+  if (facts.repeatSubmission) return withhold("repeat_submission");
 
   const { adUserData, adPersonalization, gpc } = facts.consent;
   if (adUserData === "denied") return withhold("consent_denied");

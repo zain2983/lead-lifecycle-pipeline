@@ -1,5 +1,6 @@
 import {
   AD_DESTINATIONS,
+  type AdDestinationName,
   type ConversionActionName,
   CURRENCY,
   conversionEventId,
@@ -116,6 +117,8 @@ export function decisionsAtRecording(
   eventTime: Date,
   facts: LeadFacts,
   now: Date,
+  /** Where this website `lead` is a repeat (R10). */
+  repeats: Partial<Record<AdDestinationName, boolean>> = {},
 ): Record<string, RouteDecision> {
   return Object.fromEntries(
     AD_DESTINATIONS.map((destination) => [
@@ -124,6 +127,7 @@ export function decisionsAtRecording(
         site,
         destinationConfigured: siteSendsTo(site, destination),
         websiteEvent: action === "lead",
+        repeatSubmission: repeats[destination],
         eventTime,
         now,
         clickIds: facts.clickIds,

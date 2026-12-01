@@ -4,7 +4,7 @@
   been run against Salesforce. Fixtures are built from Salesforce's documentation, and the live subscription is
   untested
 - **Date:** 2026-12-01. Salesforce pages read the same day
-- **Mapping version:** `sf-stage-1` (`@repo/crm-salesforce`). Routing stays `routing-1`
+- **Mapping version:** `sf-stage-1` (`@repo/crm-salesforce`). Routing is unchanged by this ADR
 
 ## Context
 
@@ -113,7 +113,7 @@ example), **unconfirmed** against a live org.
 
 - `conversion_event.event_id` is `conversionEventId(lead, action, occurrence)`, with the opportunity ID as the
   occurrence of a repeatable action. No timestamp, so a replay gives the same ID.
-- `event_time` is `commitTimestamp`. Routing is `routing-1` against the lead's own facts.
+- `event_time` is `commitTimestamp`. Routing is ADR 0005's, against the lead's own facts.
 - The job is a new `salesforce_change` kind on the two `conversion-*` queues, keyed per record
   (`sf:<org>:<recordId>`). Delivery is unchanged.
 - An opportunity's `Amount` is in the event only if it changed. Otherwise the worker asks the record reader; with

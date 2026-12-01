@@ -32,7 +32,7 @@ const reason = (destination: "google" | "meta", over: Partial<RoutingFacts> = {}
   return decision.outcome === "send" ? "send" : decision.reason;
 };
 
-describe("routeToDestination (ADR 0005, routing-1)", () => {
+describe("routeToDestination (ADR 0005, routing-2)", () => {
   it("sends to both when both click IDs and consent are there, and records the rule version", () => {
     for (const destination of ["google", "meta"] as const) {
       expect(routeToDestination(destination, facts())).toMatchObject({
@@ -81,6 +81,18 @@ describe("routeToDestination (ADR 0005, routing-1)", () => {
       limitedDataUse: false,
       consent: { adUserData: "granted", adPersonalization: "denied" },
     });
+  });
+
+  it("withholds a repeat submission, after the click rules and before consent (R10)", () => {
+    expect(ROUTING_RULE_VERSION).toBe("routing-2");
+    for (const destination of ["google", "meta"] as const) {
+      const repeat = { websiteEvent: true, repeatSubmission: true };
+      expect(reason(destination, repeat)).toBe("repeat_submission");
+      expect(reason(destination, { ...repeat, consent: NO_CONSENT_RECORD })).toBe(
+        "repeat_submission",
+      );
+      expect(reason(destination, { ...repeat, clickIds: {} })).toBe("no_click_id");
+    }
   });
 
   it("never sends a sensitive website event to Meta, nor an LDU event from a sensitive site (R6)", () => {
