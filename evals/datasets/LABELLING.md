@@ -1,16 +1,16 @@
 # How the eval cases are labelled
 
 80 synthetic lead snapshots: **50 dev** (`dev.json`, iterated on) and **30 held-out** (`test.json`, scored only
-by the gate), in 16 categories. Every case was written by hand or adopted from `@repo/synthetic`. No model
-produced a label. All names are invented and all domains are reserved.
+by the gate), in 16 categories. Every case was written for this set or adopted from `@repo/synthetic`. The model
+under test produced no label. All names are invented and all domains are reserved.
 
-**One person wrote the cases, the labels and the prompts.** The held-out set guards against tuning on the cases
+**One author wrote the cases, labels and prompts: an AI coding agent directed by the project's author.** The held-out set guards against tuning on the cases
 that are scored, not against a labeller's blind spots.
 
 ## What a case states
 
 `snapshot` (what the workflow gets), `expected.disposition`, `expected.facts` (facts the input states that a
-correct extraction contains), and a one-line `note` a reviewer can check. `origin` is `hand`, or
+correct extraction contains), and a one-line `note` a reviewer can check. `origin` is `hand` (written for this set), or
 `synthetic:<scenario>` where the label comes from `@repo/synthetic`'s table.
 
 ## The disposition

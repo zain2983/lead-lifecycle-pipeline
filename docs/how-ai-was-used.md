@@ -5,14 +5,14 @@ author. The `Co-Authored-By` lines on the commits name the model.
 
 ## Who did what
 
-| Work                                                                                      | Done by                                                                                                                                      |
-| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Direction: what to build, the agent runtime, which platforms, the $0 limit, when to pause | the author                                                                                                                                   |
-| Accounts, credentials, sign-ins, and approving the HubSpot app install                    | the author (some CLI and dashboard steps by agents, when asked)                                                                              |
-| Policy choices (consent, routing, retention, lead values)                                 | proposed by agents; accepted by the author or delegated to the coordinating agent                                                            |
-| Code, tests, migrations, ADRs, evidence files, QA documents and case studies              | agents, one per task, each on its own branch and local database                                                                              |
-| The eval cases, their labels and the prompts                                              | agents. The same author wrote all three, which [limits what the scores show](case-studies/agent/eval-write-up.md#what-the-numbers-dont-show) |
-| Synthetic data, simulated discovery and the simulated customer                            | agents                                                                                                                                       |
+| Work                                                                                      | Done by                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction: what to build, the agent runtime, which platforms, the $0 limit, when to pause | the author                                                                                                                                                                                               |
+| Accounts, credentials, sign-ins, and approving the HubSpot app install                    | the author (some CLI and dashboard steps by agents, when asked)                                                                                                                                          |
+| Policy choices (consent, routing, retention, lead values)                                 | proposed by agents; accepted by the author or delegated to the coordinating agent                                                                                                                        |
+| Code, tests, migrations, ADRs, evidence files, QA documents and case studies              | agents, one per task, each on its own branch and local database                                                                                                                                          |
+| The eval cases, their labels and the prompts                                              | One author wrote the cases, labels and prompts: an AI coding agent directed by the project's author, which [limits what the scores show](case-studies/agent/eval-write-up.md#what-the-numbers-dont-show) |
+| Synthetic data, simulated discovery and the simulated customer                            | agents                                                                                                                                                                                                   |
 
 ## How work was checked
 

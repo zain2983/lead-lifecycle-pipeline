@@ -48,8 +48,9 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 > - **Synthetic everything.** Invented businesses and people, synthetic click IDs, no ad spend, no live ad account.
 > - **No platform answer from Google or Meta exists here.** Their clients are tested against in-process fakes; what a
 >   fake answers is not a platform response. Corrections are never uploaded.
-> - **The agent is local.** It runs on self-hosted Sim on one machine. The same author wrote the eval cases, labels and
->   prompts, each version ran once per case, and version 2 has not made a live approved write.
+> - **The agent is local.** It runs on self-hosted Sim on one machine.
+> - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
+>   the project's author. Each version ran once per case, and version 2 has not made a live approved write.
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
 >   Salesforce is built offline with no live client.
 > - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.
