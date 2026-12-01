@@ -230,6 +230,8 @@ async function check(
         wbraid: session?.wbraid,
         fbclid: session?.fbclid,
         fbc: session?.fbc,
+        msclkid: session?.msclkid,
+        ttclid: session?.ttclid,
       }),
     ],
     ["landing URL", clickIdsFromUrl(session?.landingUrl)],

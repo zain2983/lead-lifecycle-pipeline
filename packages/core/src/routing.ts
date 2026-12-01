@@ -12,8 +12,16 @@ export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
 
 export type ConsentValue = "granted" | "denied" | "unspecified";
 
-/** The click IDs that decide a destination (R2). `msclkid` routes nowhere but is a known click. */
-export const CLICK_ID_NAMES = ["gclid", "gbraid", "wbraid", "fbclid", "fbc", "msclkid"] as const;
+/** The click IDs that decide a destination (R2). */
+export const CLICK_ID_NAMES = [
+  "gclid",
+  "gbraid",
+  "wbraid",
+  "fbclid",
+  "fbc",
+  "msclkid",
+  "ttclid",
+] as const;
 export type ClickIdName = (typeof CLICK_ID_NAMES)[number];
 export type ClickIds = Partial<Record<ClickIdName, string>>;
 

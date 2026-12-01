@@ -251,6 +251,8 @@ erDiagram
     String fbclid "nullable"
     String fbc "nullable"
     String fbp "nullable"
+    String msclkid "nullable"
+    String ttclid "nullable"
     String utmSource "nullable"
     String utmMedium "nullable"
     String utmCampaign "nullable"
@@ -421,7 +423,7 @@ Enums:
 - `AgentRunMode`: `shadow` · `propose`
 - `ApprovalDecision`: `approved` · `rejected`
 - `EvalSplit`: `dev` · `test`
-- `AdDestination`: `google` · `meta`
+- `AdDestination`: `google` · `meta` · `microsoft` · `tiktok`
 - `ConsentState`: `granted` · `denied` · `unspecified`
 - `IdentifierType`: `email` · `phone`
 - `ConversionAction`: `lead` · `call` · `mql` · `qualified_call` · `sql_accepted` · `verified` · `showed` · `closed_won` · `admit`
@@ -429,7 +431,7 @@ Enums:
 - `ConversionRecorder`: `website` · `call_tracking` · `agent_approved` · `person` · `simulated_sales` · `simulated_triage`
 - `DeliveryState`: `accepted` · `partial` · `rejected` · `not_sent_policy` · `duplicate` · `pending` · `unknown`
 - `DeliveryMode`: `validate_only` · `test_event` · `ingest`
-- `CorrectionPath`: `data_manager` · `ui_file` · `not_correctable`
+- `CorrectionPath`: `data_manager` · `ui_file` · `not_correctable` · `microsoft_api`
 - `CorrectionKind`: `retract` · `restate`
 - `ReconciliationBucket`: `passed` · `excluded_by_policy` · `lost_or_pending`
 <!-- erd:end -->

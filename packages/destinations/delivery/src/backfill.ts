@@ -97,7 +97,7 @@ async function plan(prisma: PrismaClient, options: BackfillOptions): Promise<Pla
     orderBy: [{ eventTime: "asc" }, { id: "asc" }],
   });
   for (const event of events) {
-    const has = new Set<AdDestinationName>(event.deliveryStatuses.map((s) => s.destination));
+    const has = new Set<string>(event.deliveryStatuses.map((s) => s.destination));
     for (const destination of AD_DESTINATIONS.filter((d) => !has.has(d))) {
       const queue = QUEUE_OF[destination];
       planned.push({

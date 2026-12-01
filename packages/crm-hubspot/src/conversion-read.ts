@@ -16,6 +16,7 @@ export const CONVERSION_CONTACT_PROPERTIES = [
   "click_fbc",
   "click_fbp",
   "click_msclkid",
+  "click_ttclid",
   // The seeded consent state, used only for synthetic contacts (`fixture_key`).
   "consent_ad_user_data",
   "consent_ad_personalization",

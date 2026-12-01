@@ -113,6 +113,8 @@ describe("hash once", () => {
       { type: "phone", normalizedFor: "google", sha256: sha("+12015550142") },
       { type: "email", normalizedFor: "meta", sha256: sha("syn.thetic@gmail.com") },
       { type: "phone", normalizedFor: "meta", sha256: sha("12015550142") },
+      { type: "email", normalizedFor: "tiktok", sha256: sha("syn.thetic@gmail.com") },
+      { type: "phone", normalizedFor: "tiktok", sha256: sha("+12015550142") },
     ]);
     expect(identifiersFor({ email: null, phone: "call me" })).toEqual([]);
   });

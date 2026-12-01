@@ -58,6 +58,7 @@ function crmClickIds(contact: ConversionContact | null): ClickIds {
     fbclid: p?.click_fbclid,
     fbc: p?.click_fbc,
     msclkid: p?.click_msclkid,
+    ttclid: p?.click_ttclid,
   });
 }
 
@@ -68,6 +69,8 @@ function sessionClickIds(session: AttributionSession | null): ClickIds {
     wbraid: session?.wbraid,
     fbclid: session?.fbclid,
     fbc: session?.fbc,
+    msclkid: session?.msclkid,
+    ttclid: session?.ttclid,
   });
 }
 

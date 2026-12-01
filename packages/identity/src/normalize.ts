@@ -5,9 +5,13 @@
  * - Google (Data Manager API): https://developers.google.com/data-manager/api/devguides/concepts/formatting
  * - Meta (Conversions API):
  *   https://developers.facebook.com/documentation/ads-commerce/conversions-api/parameters/customer-information-parameters
+ * - TikTok (Events API 2.0): https://business-api.tiktok.com/portal/docs/parameters/v1.3
  */
 
-export const DESTINATIONS = ["google", "meta"] as const;
+/**
+ * Whose rules a hash was made by. Microsoft gets no user data (ADR 0015), so nothing is hashed for it.
+ */
+export const DESTINATIONS = ["google", "meta", "tiktok"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
 export const IDENTIFIER_TYPES = ["email", "phone"] as const;
@@ -21,7 +25,8 @@ export function normalizeEmail(raw: string, destination: Destination): string | 
   // address with a space inside is refused for Meta.
   const email = (destination === "google" ? raw.replace(/\s+/g, "") : raw.trim()).toLowerCase();
   if (!EMAIL.test(email)) return null;
-  if (destination === "meta") return email;
+  // TikTok, like Meta: "trim any leading and trailing spaces" and lowercase.
+  if (destination !== "google") return email;
 
   const [local = "", domain = ""] = email.split("@");
   if (!GMAIL_DOMAINS.has(domain)) return email;
@@ -76,8 +81,8 @@ export function normalizePhone(
   if (!digits || !E164_DIGITS.test(digits)) return null;
   // A North American number is exactly the code and 10 digits.
   if (digits.startsWith(NANP_CODE) && digits.length !== 11) return null;
-  // Google wants E.164 with the plus sign; Meta wants the digits only.
-  return destination === "google" ? `+${digits}` : digits;
+  // Google and TikTok want E.164 with the plus sign; Meta wants the digits only.
+  return destination === "meta" ? digits : `+${digits}`;
 }
 
 export function normalizeIdentifier(

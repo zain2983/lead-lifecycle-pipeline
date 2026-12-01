@@ -63,6 +63,19 @@ describe("redact and logLine", () => {
   });
 });
 
+describe("the Microsoft and TikTok click IDs", () => {
+  it("are removed by key and by their query parameter", () => {
+    expect(redact({ msclkid: "AbC1", ttclid: "E.C.P.x", MicrosoftClickId: "AbC1" })).toEqual({
+      msclkid: "[redacted]",
+      ttclid: "[redacted]",
+      MicrosoftClickId: "[redacted]",
+    });
+    expect(errorText(new Error("GET /lp?msclkid=AbC1&ttclid=E.C.P.x"))).toBe(
+      "GET /lp?msclkid=[redacted]&ttclid=[redacted]",
+    );
+  });
+});
+
 describe("errorText", () => {
   it("keeps only a Prisma error's reason, not the query it quotes", () => {
     const error = new Error(

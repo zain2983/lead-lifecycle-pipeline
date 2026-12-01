@@ -144,7 +144,7 @@ describe("POST /api/lead", () => {
     });
     expect(lead?.submission).not.toHaveProperty("cf-turnstile-response");
     expect(lead?.consentRecords).toMatchObject([{ adUserData: "granted", source: "form" }]);
-    expect(lead?.identifiers).toHaveLength(4);
+    expect(lead?.identifiers).toHaveLength(6);
     const event = lead?.conversionEvents[0];
     expect(event).toMatchObject({
       eventId: body.event_id,

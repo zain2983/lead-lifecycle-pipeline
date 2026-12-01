@@ -69,6 +69,7 @@ describe("hs:setup (ensureContactProperties)", () => {
       "click_gclid",
       "click_fbclid",
       "click_msclkid",
+      "click_ttclid",
       "consent_ad_user_data",
       "consent_gpc",
     ]) {
@@ -313,11 +314,11 @@ describe("the CLIs, end to end against the fake", () => {
     expect(setup1.code).toBe(0);
     expect(setup1.out).toContain("NOT HubSpot");
     expect(setup1.out).toMatch(
-      /summary {3}created 15 {2}updated 0 {2}unchanged 0 {2}failed 0 {2}unknown 0/,
+      /summary {3}created 16 {2}updated 0 {2}unchanged 0 {2}failed 0 {2}unknown 0/,
     );
     const setup2 = await cli("setup", ["--account", "demo"]);
     expect(setup2.out).toMatch(
-      /summary {3}created 0 {2}updated 0 {2}unchanged 15 {2}failed 0 {2}unknown 0/,
+      /summary {3}created 0 {2}updated 0 {2}unchanged 16 {2}failed 0 {2}unknown 0/,
     );
 
     const seed1 = await cli("seed", ["--account", "demo", "--seed", "42"]);
