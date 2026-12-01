@@ -46,6 +46,20 @@ describe("/case-studies/agent", () => {
     expect(html).toContain('<span data-tickets="test">45/45</span>');
   });
 
+  it("states ticket version 2 as blocked, with the numbers of its runs", () => {
+    const file = (name: string) => readFileSync(path.join(root, name), "utf8");
+    expect(file("evals/tickets/reports/2026-12-01-v2.md")).toContain(
+      "| case_pass_rate | 91.2% (31/34) |",
+    );
+    const evidence = (name: string) => file(`docs/evidence/agent-packaging/${name}`);
+    expect(evidence("02-gate.txt")).toContain("gate: v2 against v1: BLOCKED");
+    expect(evidence("03-series-partial.txt")).toContain("45 of 90 runs recorded");
+    expect(html).toContain('<span data-tickets-v2="dev">31/34</span>');
+    expect(html).toContain('<span data-tickets-v2="series">45 of 90</span>');
+    const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Version 2 is not promoted and version 1 still runs");
+  });
+
   it("says who decided the live runs and what they did not cover", () => {
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
     expect(text).toContain(

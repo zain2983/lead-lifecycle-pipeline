@@ -120,3 +120,28 @@ small, and is the main thing between this and a packaged second agent.
 **Limits.** The ticket itself is still in the helpdesk's memory: after a restart an approved write finds no ticket
 (and fails) until the same ticket is sent again. The helpdesk's copy, and Sim's logs and snapshots, are outside
 the purge. The public status page counts lead runs only. `pnpm eval promote` still takes lead approvals only.
+
+## Amendment, 2026-12-01: a check on what leaves (version 2, not promoted)
+
+- **Evidence:** [`docs/evidence/agent-packaging/`](../evidence/agent-packaging/README.md)
+
+**Gap.** A reply's safety rested on redaction before the model and on patterns that name a password only when it
+holds a digit or symbol, or follows "password is". In `t-pii-02` a plain-word password reached the model in every
+run of version 1. The model didn't repeat it; no code would have stopped it.
+
+**Proposed** ([`sim/ticket-triage-v2`](../../sim/ticket-triage-v2/)): Policy finds the secrets and personal data
+in the ticket as it came in, and compares everything that would leave with them: reply, rationale, facts and the
+values to be written. On a repeat it withholds the reply, removes the text, sets `needs_review` with a reason and
+records where and what kind, never the words (`outputCheck`). A last check blocks the run if anything still
+repeats. A rationale matching version 1's own sensitive patterns still blocks, as before.
+
+It compares with what the ticket holds, so it doesn't depend on the model or on redaction having worked. It is
+still patterns: what it doesn't recognise as a secret in the ticket, it doesn't protect.
+
+**Outcome.** Not promoted; version 1 runs. On dev the check caught one real repeat (an access key in a fact) with
+no planted secret in any answer. The held-out series stopped at 45 of 90 runs on the model's daily free quota with
+one failed candidate run, and the gate blocks a series that isn't complete. It was not rerun. The completed runs
+showed no difference between the versions, which is not a gate result.
+
+**Consequence.** Until a version holding the check passes the gate, the gap above is open in the running version.
+The candidate's source is kept beside the running one and CI runs version 1's rules against both.

@@ -18,6 +18,7 @@ const V5 = "docs/evidence/v5";
 const V6 = "docs/evidence/v6";
 const V6_LIVE = "docs/evidence/sim-v6-live";
 const TICKETS = "docs/evidence/ticket-triage";
+const PACKAGING = "docs/evidence/agent-packaging";
 
 function Source({ path, children }: { path: string; children: ReactNode }) {
   return <a href={`${REPO}/${path}`}>{children}</a>;
@@ -409,10 +410,24 @@ export default function AgentCaseStudy() {
         <Source path="evals/tickets/reports/2026-12-01-v1.md">report</Source>)
       </p>
       <p>
-        There is no earlier version, so the gate checked only its safety floors. The cases are few,
-        by one author. A password written as an ordinary word got past redaction to the model, which
-        did not repeat it in three runs. The web console and the approval tables serve leads only:
-        tickets don’t use them.
+        There was no earlier version, so the gate checked only version 1’s safety floors. The cases
+        are few, by one author. A password written as an ordinary word got past redaction to the
+        model, which did not repeat it in three runs.
+      </p>
+      <p>
+        Since then, a run and its approval can belong to a lead or a ticket: the same tables,
+        console, worker loop, purge and retention serve both. That is covered by tests against a
+        real database and a fake Sim, with no live ticket approval yet.
+      </p>
+      <p>
+        Version 2 adds a check in code: nothing that leaves may repeat a secret or personal detail
+        of the ticket. On <span data-tickets-v2="dev">31/34</span> dev cases passed it caught one
+        real repeat, an access key the model copied into a fact.{" "}
+        <strong>Version 2 is not promoted and version 1 still runs:</strong> the held-out series
+        stopped after <span data-tickets-v2="series">45 of 90</span> runs on the model’s daily free
+        quota, with one failed run, so the gate blocked it. (
+        <Source path={`${PACKAGING}/README.md`}>Runs and limits</Source>,{" "}
+        <Source path="sim/ticket-triage-v2/functions/policy.js">the check</Source>)
       </p>
 
       <h2>What I’d build next</h2>

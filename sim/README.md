@@ -4,14 +4,15 @@ Each folder here is a `sim` CLI source directory: one Sim workflow written as Ty
 statically on the server; nothing in it runs on your machine. Why the agent runs on Sim, and why only the local
 worker calls it: [ADR 0003](../docs/adr/0003-agent-on-sim.md).
 
-| Folder            | What it is                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `hello/`          | Spike B. Start (API) → Function (echo + timestamp) → Response. No LLM                |
-| `hello-approval/` | Spike B. Start (API) → Human `Approval` → Condition on `approved` → Response. No LLM |
-| `hubspot-smoke/`  | Start (API) → HubSpot Get Contacts → Function → Response. Reads one contact. No LLM  |
-| `lead-triage/`    | The triage workflow: read → agent → checks → Human `Approval` → HubSpot write        |
-| `ticket-triage/`  | The same pattern for IT tickets, against a fake helpdesk (section 8)                 |
-| `tests/`          | Sim workflow test for `lead-triage` (preview, section 7)                             |
+| Folder              | What it is                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `hello/`            | Spike B. Start (API) → Function (echo + timestamp) → Response. No LLM                |
+| `hello-approval/`   | Spike B. Start (API) → Human `Approval` → Condition on `approved` → Response. No LLM |
+| `hubspot-smoke/`    | Start (API) → HubSpot Get Contacts → Function → Response. Reads one contact. No LLM  |
+| `lead-triage/`      | The triage workflow: read → agent → checks → Human `Approval` → HubSpot write        |
+| `ticket-triage/`    | The same pattern for IT tickets, against a fake helpdesk (section 8)                 |
+| `ticket-triage-v2/` | Version 2 of `ticket-triage` (a check on what leaves): deployed, not promoted        |
+| `tests/`            | Sim workflow test for `lead-triage` (preview, section 7)                             |
 
 Pinned versions: Sim server **v0.9.66** (`infra/sim/.env`), `sim` CLI **2.3.0** (root `package.json`). Change them
 together, in one PR.
@@ -194,6 +195,12 @@ secrets `GEMINI_API_KEY`, `SIM_APPROVAL_SECRET`, `HELPDESK_TOKEN` and `HELPDESK_
 put its ID and version in `.env` (`SIM_TICKET_WORKFLOW_ID`, `SIM_TICKET_WORKFLOW_VERSION`), then run the helpdesk:
 `pnpm --filter @repo/worker helpdesk`. It needs the app database (`pnpm setup:local`) for its runs and approvals,
 which also show in the web console (`/console/approvals`). Its evals: `pnpm eval <command> --suite tickets`.
+
+`ticket-triage-v2/` is the candidate source that adds the output check: the same workflow with another
+`functions/policy.js` and `outputCheck` in its responses. It has no `.sim/` and is not applied from there: to
+deploy it again, copy its `workflow.ts` and `functions/` over `ticket-triage/`, apply, reactivate the running
+version, and restore the files. Its evals take `--source sim/ticket-triage-v2`
+([evidence](../docs/evidence/agent-packaging/README.md)).
 
 ## What is committed
 
