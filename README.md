@@ -16,13 +16,13 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 
 ## In 60 seconds
 
-| Question                                  | Answer                                                                                                             | Proof                                                                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Does every record get accounted for?      | 153 simulated leads, 274 conversions × Google and Meta, one month: unexplained gap 0, against fakes                | [report](docs/evidence/phase-13/01-seeded-month.md)                                                                       |
-| What happens when tracking breaks?        | Seven broken installs, each shown losing data and then fixed, in a browser                                         | [Phase 9](docs/evidence/phase-9/README.md)                                                                                |
-| Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it   | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show) |
-| Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion) and one approved triage write on version 1, approved by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [end to end](docs/evidence/phase-5/README.md)                      |
-| Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                 | [QA verdict](docs/qa/launch-readiness.md)                                                                                 |
+| Question                                  | Answer                                                                                                             | Proof                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Does every record get accounted for?      | 153 simulated leads, 274 conversions × Google and Meta, one month: unexplained gap 0, against fakes                | [report](docs/evidence/phase-13/01-seeded-month.md)                                                                                     |
+| What happens when tracking breaks?        | Seven broken installs, each shown losing data and then fixed, in a browser                                         | [Phase 9](docs/evidence/phase-9/README.md)                                                                                              |
+| Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it   | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show)               |
+| Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1 and 2, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md) |
+| Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                 | [QA verdict](docs/qa/launch-readiness.md)                                                                                               |
 
 Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
 submissions only when real bot-check (Turnstile) keys are configured on it. Run it locally to try the whole demo.
@@ -55,7 +55,8 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   Corrections are never uploaded or sent.
 > - **The agent is local.** It runs on self-hosted Sim on one machine.
 > - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
->   the project's author. Each version ran once per case, and version 2 has not made a live approved write.
+>   the project's author. Each version ran once per case. Version 2's live check is one approved write and one
+>   rejection, both decided by a script with no person reviewing, from trigger events a script built.
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
 >   Salesforce is built offline with no live client.
 > - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.

@@ -1,0 +1,48 @@
+== sim logs get <proposalRunId> --trace, summarised by trace.py: approved run
+run triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077  status=completed  trigger=api  deploymentVersionId=03779afe-070f-48e2-90ef-601230417a53  cost=0.0059366  ms=19742
+  Workflow Execution  [workflow]  success  19710ms
+    Start  [start_trigger]  success  5ms
+    Source  [condition]  success  486ms
+    Get Contact  [hubspot]  success  926ms
+    Company ID  [function]  success  21ms
+    Has Company  [condition]  success  12ms
+    Context  [function]  success  19ms
+    Triage Agent  [agent]  success  1521ms tokens={"total": 1032, "input": 747, "output": 285}
+      gemini-3.5-flash-lite  [model]  success  1511ms tokens={"total": 1032, "input": 747, "output": 285}
+    Valid Answer  [guardrails]  success  28ms
+    Policy  [function]  success  29ms
+    Checks Passed  [condition]  success  11ms
+    Shadow  [condition]  success  10ms
+    Approval  [human_in_the_loop_v2]  success  13817ms notification=[{"toolId": "webhook_request", "title": "Record the pending proposal", "success": true, "durationMs": 280}]
+    Approved  [condition]  success  22ms
+    Reread Contact  [hubspot]  success  1517ms
+    Recheck  [function]  success  23ms out={"safe": true, "detail": "", "properties": {"triage_disposition": "qualified", "triage_confidence": "1", "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead"}, "propertiesJson": "{\"triage_disposition\":\"qualified\",\"triage_confidence\":\"1\",\"hs_lead_status\":\"OPEN\",\"lifecyclestage\":\"marketingqualifiedlead\"}"}
+    Still Safe  [condition]  success  11ms
+    Update Contact  [hubspot]  success  853ms out={"success": true, "contactId": "610192163567"}
+    Respond Written  [response]  success  2ms
+finalOutput: {"outcome": "written", "mode": "propose", "contactId": "610192163567", "written": {"triage_disposition": "qualified", "triage_confidence": "1", "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead"}}
+
+== rejected run
+run triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2  status=completed  trigger=api  deploymentVersionId=03779afe-070f-48e2-90ef-601230417a53  cost=0.0055814  ms=14765
+  Workflow Execution  [workflow]  success  14752ms
+    Start  [start_trigger]  success  1ms
+    Source  [condition]  success  20ms
+    Get Contact  [hubspot]  success  813ms
+    Company ID  [function]  success  18ms
+    Has Company  [condition]  success  13ms
+    Context  [function]  success  15ms
+    Triage Agent  [agent]  success  1018ms tokens={"total": 882, "input": 738, "output": 144}
+      gemini-3.5-flash-lite  [model]  success  1014ms tokens={"total": 882, "input": 738, "output": 144}
+    Valid Answer  [guardrails]  success  8ms
+    Policy  [function]  success  30ms
+    Checks Passed  [condition]  success  12ms
+    Shadow  [condition]  success  11ms
+    Approval  [human_in_the_loop_v2]  success  12681ms notification=[{"toolId": "webhook_request", "title": "Record the pending proposal", "success": true, "durationMs": 32}]
+    Approved  [condition]  success  14ms
+    Respond Rejected  [response]  success  1ms
+finalOutput: {"outcome": "rejected", "mode": "propose", "contactId": "610364270296", "written": null}
+
+== sim logs list --workflow <workflowId> --start-date 2026-12-01T00:00:00Z (fields selected)
+{"runId": "triage_b997b07b395db97659ba486e08c73522c6e759917b993efff44c26be424111a2", "deploymentVersionId": "03779afe-070f-48e2-90ef-601230417a53", "status": "completed", "trigger": "api", "startedAt": "2026-12-01T09:17:39.408Z"}
+{"runId": "triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077", "deploymentVersionId": "03779afe-070f-48e2-90ef-601230417a53", "status": "completed", "trigger": "api", "startedAt": "2026-12-01T09:16:46.555Z"}
+nextCursor: None

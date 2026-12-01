@@ -67,6 +67,12 @@ The approval was posted to the console's own endpoint by a script. **A person no
 as the contact creation made with the `demo` service key, which is also the key behind Sim's `HubSpot demo`
 credential. So `sourceId` identifies the key, not Sim.
 
+## v2 live run (2026-12-01)
+
+Version 2 has since made one approved write and one rejected proposal against `demo`, both decided by a script (no
+person clicked), without a tunnel: [`../sim-v2-live/`](../sim-v2-live/README.md). The rest of this file is about
+version 1.
+
 ## Retry safety (step 6)
 
 | Case                             | Offline test (CI)                                     | Live                                                            |

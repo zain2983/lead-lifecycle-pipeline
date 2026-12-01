@@ -1,0 +1,46 @@
+== worker ready
+{"at":"2026-12-01T09:16:38.525Z","msg":"worker ready","consuming":["triage","conversion-record","conversion-google","conversion-meta","conversion-microsoft","conversion-tiktok","hubspot-upsert"],"noHandlerYet":[],"created":["triage-dlq","conversion-record-dlq","conversion-google-dlq","conversion-meta-dlq","conversion-microsoft-dlq","conversion-tiktok-dlq","hubspot-upsert-dlq","triage","conversion-record","conversion-google","conversion-meta","conversion-microsoft","conversion-tiktok","hubspot-upsert"],"updated":[],"listening":true}
+
+== tsx lead.ts 1
+{"at":"2026-12-01T09:16:44.697Z","msg":"contact created","status":201,"contactId":"610192163567","createdAt":"2026-12-01T09:16:44.187Z"}
+{"msg":"hubspot event routed","crmEventId":"1","portalId":"248175909","objectId":"610192163567","subscriptionType":"object.creation","attemptNumber":0,"decision":"enqueue","reason":"contact created","queue":"triage","jobId":"7c3e5d67-325c-51e9-be31-5cee73715279","jobCreated":true}
+{"at":"2026-12-01T09:16:44.829Z","msg":"intake","received":1,"stored":1,"duplicates":0,"enqueued":1,"purged":0}
+
+== web log
+{"msg":"approval notification","runId":"triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077","outcome":"created","approvalId":"1b02294b-4a18-4021-a792-acda644d4821"}
+{"msg":"approval decision","approvalId":"1b02294b-4a18-4021-a792-acda644d4821","result":"wrong_passcode"}
+{"msg":"approval decision","approvalId":"1b02294b-4a18-4021-a792-acda644d4821","result":"decided"}
+{"msg":"approval decision","approvalId":"1b02294b-4a18-4021-a792-acda644d4821","result":"already_decided"}
+{"msg":"approval decision","approvalId":"1b02294b-4a18-4021-a792-acda644d4821","result":"already_decided"}
+
+== worker log
+{"msg":"hubspot token refreshed","portalId":"248175909","expiresInSeconds":1800,"refreshTokenRotated":false}
+{"at":"2026-12-01T09:16:46.520Z","msg":"triage lead upsert","jobId":"7c3e5d67-325c-51e9-be31-5cee73715279","crmEventId":"1","portalId":"248175909","contactId":"610192163567","outcome":"created","leadId":"32c399dd-eee7-45b6-a9d2-9fa54245d485","propose":"started","agentRunId":"2931a341-0e98-4aaf-9257-9d03315ff0b4","runId":"triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077","ms":1690}
+{"at":"2026-12-01T09:17:03.833Z","msg":"approval resumed","approvalId":"1b02294b-4a18-4021-a792-acda644d4821","runId":"triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077","resumeRunId":"2ff0d56d-bda2-47f2-a4cc-1dcd95472246","decision":"approved"}
+{"at":"2026-12-01T09:17:08.955Z","msg":"agent run finished","runId":"triage_c9bfec37dab3fe775a5d065595c918ab753dfdaaba7061f604f5e9a499af6077","resumeRunId":"2ff0d56d-bda2-47f2-a4cc-1dcd95472246","status":"completed","outcome":"written"}
+
+== the approval's stored diff: what the console shows (read from the database after both runs)
+                                                                                                                                                      changes                                                                                                                                                      |                                                                                                                                                                                              checks                                                                                                                                                                                               |                                                                                                                                                                                                                                                                                                                                                                                                                                   proposal                                                                                                                                                                                                                                                                                                                                                                                                                                    
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ [{"current": null, "property": "triage_disposition", "proposed": "qualified"}, {"current": null, "property": "triage_confidence", "proposed": "1"}, {"current": null, "property": "hs_lead_status", "proposed": "OPEN"}, {"current": "lead", "property": "lifecyclestage", "proposed": "marketingqualifiedlead"}] | [{"name": "schema_valid", "detail": "ok", "passed": true}, {"name": "confidence_above_threshold", "detail": "ok", "passed": true}, {"name": "no_protected_overwrite", "detail": "ok", "passed": true}, {"name": "not_opted_out", "detail": "ok", "passed": true}, {"name": "no_backward_lifecycle", "detail": "ok", "passed": true}, {"name": "no_health_words", "detail": "ok", "passed": true}] | {"owner": "sales_queue", "route": "sales", "extracted": [{"field": "job_title", "value": "Controller", "evidence": "Controller"}, {"field": "company_name", "value": "Indus Ledger Works", "evidence": "Indus Ledger Works"}, {"field": "intent", "value": "demo and quote for 25 seats", "evidence": "We would like a demo this week and a quote for 25 seats."}, {"field": "budget", "value": "approved", "evidence": "Budget is approved"}, {"field": "timeline", "value": "start this month", "evidence": "we plan to start this month."}, {"field": "location", "value": "Karachi", "evidence": "Karachi"}], "rationale": "The lead explicitly asks for a demo and a quote with an approved budget and a clear timeline to start this month.", "confidence": 1, "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead", "triage_disposition": "qualified"}
+(1 row)
+
+== contact history before the decision (copied from the terminal output)
+200 read at 2026-12-01T09:16:51.083Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-01T09:16:44.187Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+
+== node decide.mjs 1b02294b-4a18-4021-a792-acda644d4821 approve
+2026-12-01T09:17:02.529Z wrong passcode, approve -> 401 {"result":"wrong_passcode"}
+2026-12-01T09:17:02.544Z approve -> 200 {"result":"decided"}
+2026-12-01T09:17:02.555Z approve again -> 409 {"result":"already_decided"}
+2026-12-01T09:17:02.563Z reject afterwards -> 409 {"result":"already_decided"}
+
+== contact history after the write (this read: 09:17:32, after the first second-resume attempt in 04)
+200 read at 2026-12-01T09:17:32.621Z
+triage_disposition = "qualified" history: [{"value":"qualified","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+triage_confidence = "1" history: [{"value":"1","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+hs_lead_status = "OPEN" history: [{"value":"OPEN","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+lifecyclestage = "marketingqualifiedlead" history: [{"value":"marketingqualifiedlead","at":"2026-12-01T09:17:06.029Z","sourceType":"INTEGRATION","sourceId":"64126410"},{"value":"lead","at":"2026-12-01T09:16:44.187Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
