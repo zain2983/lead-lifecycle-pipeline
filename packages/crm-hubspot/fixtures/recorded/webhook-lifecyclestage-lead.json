@@ -1,0 +1,16 @@
+[
+  {
+    "appId": 7100101,
+    "eventId": 4200000002,
+    "objectId": 620000000001,
+    "portalId": 900000101,
+    "sourceId": "7100201",
+    "occurredAt": 1795892397992,
+    "changeSource": "INTEGRATION",
+    "propertyName": "lifecyclestage",
+    "attemptNumber": 0,
+    "propertyValue": "lead",
+    "subscriptionId": 5200002,
+    "subscriptionType": "contact.propertyChange"
+  }
+]

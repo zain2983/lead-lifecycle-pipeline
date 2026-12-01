@@ -1,6 +1,6 @@
 # Synthetic HubSpot webhook fixtures
 
-Hand-written, synthetic payloads shaped like HubSpot's documented webhook batches (a JSON array of events). No
+Hand-written, synthetic payloads (a contract test compares them with the recordings in `recorded/`) shaped like HubSpot's documented webhook batches (a JSON array of events). No
 event here came from a real HubSpot account: portal, app, subscription, object and user IDs are made up.
 
 | File                                 | What it is                                                                                                                                                      |
@@ -18,7 +18,7 @@ Field names follow the docs:
 - the guide's JSON example uses `eventType` while its field table and the signature example use `subscriptionType`;
 - the generic-webhooks field table calls the timestamp `label`; every example uses `occurredAt`.
 
-The `contact.privacyDeletion` `changeSource` value is a guess; the docs show no example of that event.
+Recorded twins live in `recorded/` (see its README); `changeFlag` and the `privacyDeletion` shape come from there.
 
 Replay one with `pnpm hs:replay packages/crm-hubspot/fixtures/contact-creation.json`.
 
