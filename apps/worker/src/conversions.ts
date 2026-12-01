@@ -9,6 +9,7 @@ import {
   metaFromEnv,
   microsoftFromEnv,
   portalMappingFromEnv,
+  relativeStartAfter,
   salesforceFromEnv,
   tiktokFromEnv,
 } from "@repo/delivery";
@@ -88,8 +89,12 @@ export function conversionHandlersFromEnv(wiring: ConversionWiring): QueueHandle
       log,
     }),
     schedule: async ({ queue, data, id, singletonKey, startAfter }) => {
-      // The same ID twice makes one job.
-      await boss().send(queue, data, { id, singletonKey, startAfter });
+      // The same ID twice makes one job. Seconds from now, counted by the database, not a date on this clock.
+      await boss().send(queue, data, {
+        id,
+        singletonKey,
+        startAfter: relativeStartAfter(startAfter, new Date()),
+      });
     },
     log,
   });

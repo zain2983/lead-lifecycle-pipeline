@@ -182,6 +182,11 @@ describe("a worker killed mid-job", () => {
       await pool.end();
     }
   }
+  /** The dead process's `sending` claim is older than the limit, by the database's clock. */
+  const ageClaim = () =>
+    world.prisma.$executeRaw`
+      UPDATE delivery_status SET updated_at = updated_at - make_interval(secs => ${CLAIM_EXPIRES_MS / 1000 + 1})
+       WHERE reason = 'sending'`;
   const sweep = () =>
     sweepOnce(
       boss,
@@ -204,8 +209,7 @@ describe("a worker killed mid-job", () => {
     expect(event.deliveryAttempts).toEqual([]);
 
     await expireDeadClaim(); // past the time limit (really 120 s)
-    // The clock moves past the dead claim (150 s) before the sweep.
-    world.clock.now = new Date(world.clock.now.getTime() + CLAIM_EXPIRES_MS + 1_000);
+    await ageClaim(); // past the dead claim (150 s) before the sweep
     const summary = await sweep();
     expect(summary).toMatchObject({ processed: 1, failed: 0 });
     event = await only();
@@ -225,6 +229,7 @@ describe("a worker killed mid-job", () => {
     await killMidSend();
     await expireDeadClaim();
     // Weeks later: too old for Meta to be sent again.
+    await ageClaim();
     world.clock.now = new Date("2026-12-20T00:00:00Z");
     await sweep();
     const event = await only();
@@ -243,7 +248,7 @@ describe("a worker killed mid-job", () => {
     await sweep(); // the clock has not moved: every retry finds the row busy
     expect(await deadLetters()).toBe(1);
     expect(world.meta.requests).toHaveLength(1);
-    world.clock.now = new Date(world.clock.now.getTime() + CLAIM_EXPIRES_MS + 1_000);
+    await ageClaim();
     await replayDeadLettered(boss, META, { since, queues, schema: isolated.schema });
     await drain();
     expect((await only()).deliveryStatuses[0]?.state).toBe("accepted");
