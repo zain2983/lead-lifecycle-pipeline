@@ -52,7 +52,10 @@ export function googleActionNames(): string[] {
 
 const SAAS_VALUES = [104, 260, 520, 650] as const;
 const REHAB_VALUES = [32, 80, 160, 200, 400] as const;
-/** Clinic and local services: the SaaS rates times their average won value (400). */
+/**
+ * Clinic and local services: the SaaS rates times their average won value (400). **Estimates borrowed from SaaS
+ * funnel rates**, kept by decision (2026-12-01): nothing about either business was measured.
+ */
 const SERVICE_VALUES = [16, 40, 80, 100] as const;
 
 /**

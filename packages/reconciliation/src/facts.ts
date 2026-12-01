@@ -68,6 +68,26 @@ export interface CrmChangeFact {
   leadId: string | null;
 }
 
+/** A Salesforce change that set a stage field, or a gap that may hide one. No field values but the stage. */
+export interface SalesforceChangeFact {
+  id: bigint;
+  orgId: string;
+  entityName: string;
+  changeType: string;
+  changedFields: string[];
+  /** `Status` and `StageName` only. */
+  fields: { Status?: string; StageName?: string };
+  commitUser: string | null;
+  changeOrigin: string | null;
+  occurredAt: Date;
+  leadId: string | null;
+  /** What the recording worker made of it. */
+  outcome: string | null;
+  conversionEventId: string | null;
+  /** Set on gap, overflow and wildcard rows. */
+  rereadStatus: string | null;
+}
+
 export type EventFact = Prisma.ConversionEventGetPayload<{
   include: { deliveryStatuses: true; deliveryAttempts: true; deliveryChecks: true };
 }>;
@@ -85,9 +105,16 @@ export interface Facts {
   leads: LeadFactRow[];
   changes: CrmChangeFact[];
   events: EventFact[];
+  salesforce: SalesforceChangeFact[];
   jobs: JobFact[];
   /** Counted by the database separately from the records above: the check that nothing was dropped. */
-  counts: { sessions: number; leads: number; changes: number; events: number };
+  counts: {
+    sessions: number;
+    leads: number;
+    changes: number;
+    salesforce: number;
+    events: number;
+  };
   /** False when the database has no pg-boss tables: then no queued job can explain anything. */
   jobsAvailable: boolean;
 }
@@ -222,7 +249,48 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     orderBy: { id: "asc" },
   });
 
+  // As for HubSpot, only changes that set a stage; a gap says something changed, perhaps a stage. A change
+  // of a lead outside the loaded ones is another day's record. An unlinked one has no scope to belong to.
+  const salesforceWhere: Prisma.SalesforceChangeEventWhereInput = {
+    commitTimestamp: { gte: start },
+    AND: [
+      {
+        OR: [
+          { rereadStatus: { not: null } },
+          { entityName: "Lead", changeType: "CREATE" },
+          { entityName: "Lead", changeType: "UPDATE", changedFields: { has: "Status" } },
+          { entityName: "Opportunity", changeType: "CREATE" },
+          { entityName: "Opportunity", changeType: "UPDATE", changedFields: { has: "StageName" } },
+        ],
+      },
+      { OR: [{ lead: { is: leadWhere } }, ...(scoped ? [] : [{ leadId: null }])] },
+    ],
+  };
+  const salesforceRows = await prisma.salesforceChangeEvent.findMany({
+    where: salesforceWhere,
+    orderBy: [{ commitTimestamp: "asc" }, { id: "asc" }],
+  });
+  const salesforce: SalesforceChangeFact[] = salesforceRows.map((row) => {
+    const { Status, StageName } = row.fields as SalesforceChangeFact["fields"];
+    return {
+      id: row.id,
+      orgId: row.orgId,
+      entityName: row.entityName,
+      changeType: row.changeType,
+      changedFields: row.changedFields,
+      fields: { Status, StageName },
+      commitUser: row.commitUser,
+      changeOrigin: row.changeOrigin,
+      occurredAt: row.commitTimestamp,
+      leadId: row.leadId,
+      outcome: row.outcome,
+      conversionEventId: row.conversionEventId,
+      rereadStatus: row.rereadStatus,
+    };
+  });
+
   const { jobs, available } = await loadJobs(prisma, {
+    changeIds: salesforce.map((row) => row.id.toString()),
     schema: options.pgBossSchema ?? "pgboss",
     portalIds: [...new Set(changeRows.map((c) => c.portalId.toString()))].concat(
       (portalIds ?? []).map(String),
@@ -280,6 +348,7 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     sessions: await prisma.attributionSession.count({ where: sessionWhere }),
     leads: await prisma.lead.count({ where: leadWhere }),
     changes: (await prisma.crmEvent.count({ where: changeWhere })) - elsewhere.size,
+    salesforce: await prisma.salesforceChangeEvent.count({ where: salesforceWhere }),
     events: await prisma.conversionEvent.count({ where: { lead: leadWhere } }),
   };
 
@@ -296,6 +365,7 @@ export async function loadFacts(prisma: PrismaClient, options: LoadOptions): Pro
     leads,
     changes,
     events,
+    salesforce,
     jobs,
     counts,
     jobsAvailable: available,
@@ -356,7 +426,14 @@ async function changesOfOtherLeads(
 
 async function loadJobs(
   prisma: PrismaClient,
-  input: { schema: string; portalIds: string[]; eventIds: string[]; leadIds: string[] },
+  input: {
+    schema: string;
+    portalIds: string[];
+    eventIds: string[];
+    leadIds: string[];
+    /** Salesforce change rows. */
+    changeIds: string[];
+  },
 ): Promise<{ jobs: JobFact[]; available: boolean }> {
   const { schema } = input;
   // It goes into SQL text.
@@ -377,12 +454,14 @@ async function loadJobs(
       WHERE name = ANY($1::text[])
         AND (data->>'portalId' = ANY($2::text[])
           OR data->>'conversionEventId' = ANY($3::text[])
-          OR data->>'leadId' = ANY($4::text[]))
+          OR data->>'leadId' = ANY($4::text[])
+          OR data->>'changeId' = ANY($5::text[]))
       ORDER BY created_on, id`,
     queues,
     input.portalIds,
     input.eventIds,
     input.leadIds,
+    input.changeIds,
   );
   return {
     available: true,

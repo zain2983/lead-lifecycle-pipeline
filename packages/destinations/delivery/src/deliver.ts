@@ -37,6 +37,7 @@ import {
   TOO_RECENT,
   WAITING_FOR_CREDENTIALS,
 } from "./ledger.ts";
+import { isRepeatSubmission } from "./repeat.ts";
 
 /** Thrown so pg-boss retries the job: the outcome was unknown, or the platform said to try again. */
 export class RetryableDeliveryError extends Error {
@@ -226,6 +227,7 @@ export async function deliver(
     site,
     destinationConfigured: siteSendsTo(site, destination) && !actionMissing,
     websiteEvent,
+    repeatSubmission: websiteEvent && (await isRepeatSubmission(prisma, lead, destination)),
     eventTime: event.eventTime,
     now: now(),
     clickIds: facts.clickIds,

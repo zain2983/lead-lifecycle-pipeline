@@ -193,7 +193,7 @@ export function formatReport(report: Report, options: { byDate?: boolean } = {})
     "## Match quality, as sent",
     "",
     "Share of sent requests that carried each identifier. Email and phone are sent hashed, only with consent,",
-    "and never to Google (routing-1).",
+    "and never to Google (ADR 0004).",
     "",
     table(
       [

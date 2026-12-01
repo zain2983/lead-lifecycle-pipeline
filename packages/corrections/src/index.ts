@@ -39,3 +39,12 @@ export {
   recordUpload,
   submitRestatements,
 } from "./submit.ts";
+export {
+  parseUploadResults,
+  type ResultRow,
+  recordUploadResults,
+  recordUploadStatus,
+  UPLOAD_RESULTS_VERSION,
+  type UploadOutcome,
+  type UploadResults,
+} from "./upload-results.ts";

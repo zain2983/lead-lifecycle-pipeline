@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security-headers.ts";
 
 // Next reads .env files only from apps/web, so load the repo-root .env here (the same pattern as
 // packages/db/prisma.config.ts). Variables already set in the environment win. Don't import
@@ -31,6 +32,15 @@ const config: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   typedRoutes: true,
   poweredByHeader: false,
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: securityHeaders({
+        development: process.env.NODE_ENV === "development",
+        production: process.env.VERCEL_ENV === "production",
+      }),
+    },
+  ],
 };
 
 export default config;

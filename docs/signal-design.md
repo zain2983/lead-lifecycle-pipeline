@@ -115,6 +115,10 @@ The rates below are **assumptions chosen for the demo**, not measurements. The a
 the synthetic generator's amounts (SaaS 1,800 / 2,400 / 3,600; others 320 / 480). Once the sales simulator runs
 (Phase 10), recompute both from at least 90 days of matured leads and bump the rule version.
 
+**Clinic and local services:** their values (16, 40, 80, 100) are estimates that reuse the **SaaS** rates with
+their own average won value (400). They are kept as they are (decided 2026-12-01); a real business of either kind
+would need its own rates before bidding on them.
+
 | B2B SaaS stage | Rate to next stage | P(won) | Value (USD)     |
 | -------------- | ------------------ | ------ | --------------- |
 | `lead`         | 40%                | 0.04   | 104             |

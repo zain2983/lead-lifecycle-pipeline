@@ -190,10 +190,16 @@ describe("logs", () => {
     const secret = "test-approval-secret-pii-000000";
     const notify = (body: unknown, record = async () => ({ outcome: "unknown_run" as const })) =>
       guarded("sim approvals", () =>
-        handleApprovalNotification(post(body, { "x-sim-approval-secret": secret }), {
-          secret,
-          record,
-        }),
+        handleApprovalNotification(
+          post(body, {
+            "x-sim-approval-secret": secret,
+            "x-webhook-timestamp": String(Date.now()),
+          }),
+          {
+            secret,
+            record,
+          },
+        ),
       );
     const proposal = {
       resumeEndpoint: "http://localhost:3000/api/resume/wf/run-1/ctx",

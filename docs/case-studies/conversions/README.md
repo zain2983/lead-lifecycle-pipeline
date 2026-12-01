@@ -48,6 +48,8 @@ Sources: [capture](../../../docs/adr/0010-browser-capture-and-the-lead-form.md),
   until a live consent test is run.
 - **Global Privacy Control.** Meta's limited-data mode needs a location. None is stored, so the event is withheld
   instead of sent with an invented one.
+- **One website lead per person per site.** A repeat form submission is stored, and its conversion is withheld. This
+  is our rule, counted per person and not per ad click.
 - **One reason per withheld event**, with the rule version.
 
 [The rules, with the platform pages they rest on](../../../docs/adr/0005-routing-policy.md)
@@ -98,7 +100,8 @@ downloads only inside an ad account.
 One demo site is a rehab clinic, so its rules are tighter.
 
 - The only identifier Meta gets is its own click value: no email, phone, browser ID, IP or user agent.
-- The only identifier Google gets is the click ID.
+- The only identifier Google gets is the click ID, and only because this demo site switches that on. A new sensitive
+  site sends Google nothing.
 - Outgoing names are neutral ("stage_3") and values come from a fixed table.
 - No website event goes to Meta, from the server or the pixel.
 
@@ -107,7 +110,7 @@ click-ID-only import for health is unverified. A real health advertiser would ne
 
 ## The reconciliation
 
-A simulated month, click dates 2026-10-31 to 2026-11-29, on local Postgres with fake destinations.
+A simulated month, click dates 2026-11-01 to 2026-11-30, on local Postgres with fake destinations.
 **Unexplained gap: 0.** ([The full report](../../../docs/evidence/phase-13/01-seeded-month.md))
 
 | Hop                            | Total | Passed | Excluded | Lost or pending | Unexplained |
@@ -116,12 +119,12 @@ A simulated month, click dates 2026-10-31 to 2026-11-29, on local Postgres with 
 | Lead has a CRM contact         | 153   | 136    | 16       | 1               | 0           |
 | Contact has a sales stage      | 136   | 82     | 30       | 24              | 0           |
 | CRM change became a conversion | 158   | 121    | 37       | 0               | 0           |
-| Google: released               | 274   | 123    | 150      | 1               | 0           |
-| Meta: released                 | 274   | 73     | 200      | 1               | 0           |
-| Google: request taken          | 123   | 123    | 0        | 0               | 0           |
-| Meta: request taken            | 73    | 68     | 0        | 5               | 0           |
-| Google: processed              | 123   | 118    | 0        | 5               | 0           |
-| Meta: processed                | 68    | 68     | 0        | 0               | 0           |
+| Google: released               | 274   | 119    | 154      | 1               | 0           |
+| Meta: released                 | 274   | 67     | 206      | 1               | 0           |
+| Google: request taken          | 119   | 119    | 0        | 0               | 0           |
+| Meta: request taken            | 67    | 62     | 0        | 5               | 0           |
+| Google: processed              | 119   | 114    | 0        | 5               | 0           |
+| Meta: processed                | 62    | 62     | 0        | 0               | 0           |
 
 "Processed" is the fake's answer. Synthetic clicks can't be checked in an ad account.
 
@@ -136,6 +139,8 @@ The largest and most telling policy exclusions:
 | google   | `consent_unspecified`     | 7     | No answer.                                    |
 | meta     | `consent_denied`          | 10    | Sharing refused.                              |
 | meta     | `sensitive_website_event` | 11    | A sensitive site sends Meta no website event. |
+| google   | `repeat_submission`       | 4     | The same person sent the form again.          |
+| meta     | `repeat_submission`       | 6     | The same person sent the form again.          |
 
 The gap can be other than 0. In the tests, a stage change with no queued job, or deleting the jobs, is reported as
 unexplained.
@@ -209,4 +214,5 @@ Seven browser tests. Each shows the loss, then the fix, and reads both from the 
 - The simulator writes the rows the web app and webhook intake write. It is not the web app.
 - The Salesforce adapter is offline only, with no live subscription.
   ([What is unproven](../../../docs/salesforce-cdc.md))
-- These runs used rule versions `routing-1` and `recon-1`.
+- The seeded month and its trace used rule versions `routing-2` and `recon-2`. The incident drill's files are from
+  an earlier run under `routing-1` and `recon-1`.

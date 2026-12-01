@@ -9,7 +9,7 @@
     },
     "build": {
       "dependsOn": ["^generate", "^build"],
-      "env": ["NEXT_PUBLIC_*"],
+      "env": ["NEXT_PUBLIC_*", "VERCEL_ENV"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "typecheck": {

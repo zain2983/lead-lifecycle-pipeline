@@ -8,6 +8,8 @@ import { createPrismaClient, type PrismaClient } from "@repo/db";
  */
 const ALLOWED = new Set(["localhost", "127.0.0.1", "challenges.cloudflare.com"]);
 
+const CSP_VIOLATION = "CSP-VIOLATION";
+
 export const BOOKING_ORIGIN = "http://127.0.0.1:3100";
 
 export const test = base.extend<{ db: PrismaClient }, { prisma: PrismaClient }>({
@@ -15,7 +17,19 @@ export const test = base.extend<{ db: PrismaClient }, { prisma: PrismaClient }>(
     await context.route("**/*", (route) =>
       ALLOWED.has(new URL(route.request().url()).hostname) ? route.fallback() : route.abort(),
     );
+    // Every test also checks the Content-Security-Policy: nothing on this app's pages may be blocked by it.
+    const blocked: string[] = [];
+    await context.addInitScript((prefix) => {
+      if (!["localhost", "127.0.0.1"].includes(location.hostname)) return;
+      document.addEventListener("securitypolicyviolation", (event) =>
+        console.error(`${prefix} ${event.violatedDirective} ${event.blockedURI}`),
+      );
+    }, CSP_VIOLATION);
+    context.on("console", (message) => {
+      if (message.text().startsWith(CSP_VIOLATION)) blocked.push(message.text());
+    });
     await use(context);
+    expect(blocked).toEqual([]);
   },
   prisma: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires the destructuring.

@@ -21,12 +21,13 @@ Vercel runs many instances, so a counter in memory counts only its own.
 Option 3: table `rate_limit_window (route, client_hash, window_start, count)`, row-level security on,
 `apps/web/lib/rate-limit.ts`. Over the limit: `429` with `Retry-After`.
 
-| Bucket    | Routes                                           | Limit per client address |
-| --------- | ------------------------------------------------ | ------------------------ |
-| `collect` | `POST /api/collect`                              | 120 a minute             |
-| `lead`    | `POST /api/lead`                                 | 10 per 10 minutes        |
-| `console` | `POST /api/console/approvals/*`, `corrections/*` | 10 a minute              |
-| `oauth`   | `GET /api/hubspot/oauth/start`, `callback`       | 10 a minute              |
+| Bucket         | Routes                                           | Limit per client address |
+| -------------- | ------------------------------------------------ | ------------------------ |
+| `collect`      | `POST /api/collect`                              | 120 a minute             |
+| `lead`         | `POST /api/lead`                                 | 10 per 10 minutes        |
+| `console`      | `POST /api/console/approvals/*`, `corrections/*` | 10 a minute              |
+| `oauth`        | `GET /api/hubspot/oauth/start`, `callback`       | 10 a minute              |
+| `console_auth` | wrong Basic auth on `/console/*` (`proxy.ts`)    | 20 per 5 minutes         |
 
 - **No limit** on the signed routes (a refused signature costs one hash and no database; limiting HubSpot would
   drop deliveries), or on `/api/health`, `/go/*` and the pixel stub, which touch no database.
@@ -37,6 +38,10 @@ Option 3: table `rate_limit_window (route, client_hash, window_start, count)`, r
 - **The address** is `x-real-ip` on Vercel, which Vercel sets. Elsewhere it is `x-forwarded-for`, which a caller
   can forge: another host would need its own trusted header before relying on these limits.
 - `RATE_LIMIT_SCALE` multiplies the limits off Vercel, for the browser tests.
+
+`console_auth` (added 2026-12-01) counts an attempt before the passcode is compared and takes it back when it was
+right, so concurrent guesses are bounded too; once spent, the right passcode waits as well. A request with no
+credentials isn't counted. If the count can't be kept, the console answers 503.
 
 ## Consequences
 

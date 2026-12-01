@@ -67,6 +67,14 @@ export const SITES: readonly SyntheticSite[] = [
   },
 ];
 
+/**
+ * `site.routing_config` of a catalogue site's row. A setting of the pipeline, not part of the dataset. The
+ * rehab entry is a choice for this synthetic site only: a new sensitive site starts `off` (ADR 0005, R6).
+ */
+export function siteRoutingConfig(key: string): Record<string, string> {
+  return key === "rehab" ? { sensitiveGoogleOffline: "click_id_only" } : {};
+}
+
 export function siteByKey(key: string): SyntheticSite {
   const site = SITES.find((s) => s.key === key);
   if (!site) throw new Error(`unknown site ${key}`);

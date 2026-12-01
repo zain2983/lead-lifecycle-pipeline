@@ -89,12 +89,12 @@ const HOPS: { label: string; row: Hop }[] = [
   { label: "Lead has a CRM contact", row: ["leads", "all", 153, 136, 16, 1, 0] },
   { label: "Contact has a sales stage", row: ["hubspot_contacts", "all", 136, 82, 30, 24, 0] },
   { label: "CRM change became a conversion", row: ["stage_events", "all", 158, 121, 37, 0, 0] },
-  { label: "Google: released", row: ["conversion_events", "google", 274, 123, 150, 1, 0] },
-  { label: "Meta: released", row: ["conversion_events", "meta", 274, 73, 200, 1, 0] },
-  { label: "Google: request taken", row: ["sent", "google", 123, 123, 0, 0, 0] },
-  { label: "Meta: request taken", row: ["sent", "meta", 73, 68, 0, 5, 0] },
-  { label: "Google: processed", row: ["platform_status", "google", 123, 118, 0, 5, 0] },
-  { label: "Meta: processed", row: ["platform_status", "meta", 68, 68, 0, 0, 0] },
+  { label: "Google: released", row: ["conversion_events", "google", 274, 119, 154, 1, 0] },
+  { label: "Meta: released", row: ["conversion_events", "meta", 274, 67, 206, 1, 0] },
+  { label: "Google: request taken", row: ["sent", "google", 119, 119, 0, 0, 0] },
+  { label: "Meta: request taken", row: ["sent", "meta", 67, 62, 0, 5, 0] },
+  { label: "Google: processed", row: ["platform_status", "google", 119, 114, 0, 5, 0] },
+  { label: "Meta: processed", row: ["platform_status", "meta", 62, 62, 0, 0, 0] },
 ];
 
 const WITHHELD: { destination: string; reason: string; count: number; meaning: string }[] = [
@@ -119,6 +119,18 @@ const WITHHELD: { destination: string; reason: string; count: number; meaning: s
     reason: "sensitive_website_event",
     count: 11,
     meaning: "A sensitive site sends Meta no website event.",
+  },
+  {
+    destination: "google",
+    reason: "repeat_submission",
+    count: 4,
+    meaning: "The same person sent the form again.",
+  },
+  {
+    destination: "meta",
+    reason: "repeat_submission",
+    count: 6,
+    meaning: "The same person sent the form again.",
   },
 ];
 
@@ -230,6 +242,10 @@ export default function ConversionsCaseStudy() {
           is stored, so the event is withheld instead of sent with an invented one.
         </li>
         <li>
+          <strong>One website lead per person per site.</strong> A repeat form submission is stored,
+          and its conversion is withheld. This is our rule, counted per person and not per ad click.
+        </li>
+        <li>
           <strong>One reason per withheld event</strong>, with the rule version.
         </li>
       </ul>
@@ -317,7 +333,10 @@ export default function ConversionsCaseStudy() {
           The only identifier Meta gets is its own click value: no email, phone, browser ID, IP or
           user agent.
         </li>
-        <li>The only identifier Google gets is the click ID.</li>
+        <li>
+          The only identifier Google gets is the click ID, and only because this demo site switches
+          that on. A new sensitive site sends Google nothing.
+        </li>
         <li>Outgoing names are neutral (“stage_3”) and values come from a fixed table.</li>
         <li>No website event goes to Meta, from the server or the pixel.</li>
       </ul>
@@ -329,7 +348,7 @@ export default function ConversionsCaseStudy() {
 
       <h2>The reconciliation</h2>
       <p>
-        A simulated month, click dates 2026-10-31 to 2026-11-29, on local Postgres with fake
+        A simulated month, click dates 2026-11-01 to 2026-11-30, on local Postgres with fake
         destinations. <strong>Unexplained gap: 0.</strong> (
         <Source path={MONTH}>The full report</Source>)
       </p>
@@ -522,7 +541,9 @@ export default function ConversionsCaseStudy() {
           <Source path="docs/salesforce-cdc.md">What is unproven</Source>)
         </li>
         <li>
-          These runs used rule versions <code>routing-1</code> and <code>recon-1</code>.
+          The seeded month and its trace used rule versions <code>routing-2</code> and{" "}
+          <code>recon-2</code>. The incident drill’s files are from an earlier run under{" "}
+          <code>routing-1</code> and <code>recon-1</code>.
         </li>
       </ul>
     </main>
