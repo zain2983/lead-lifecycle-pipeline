@@ -44,13 +44,19 @@ const metaEvent = (over: Partial<MetaConversion> = {}) => {
   if (!built.ok) throw new Error(built.problems.join("; "));
   return built.event;
 };
-const meta = () =>
+/**
+ * The clients' time limit where an answer is expected: far above what a loaded CI runner takes. Only the
+ * no-answer case uses a short one (below the mock's `hangMs`).
+ */
+const ANSWERS_MS = 10_000;
+const GIVES_UP_MS = 200;
+const meta = (timeoutMs = ANSWERS_MS) =>
   createMetaClient({
     datasetId: MOCK_META_DATASET,
     accessToken: MOCK_META_TOKEN,
     testEventCode: "MOCK1",
     baseUrl: mock.urls.meta,
-    timeoutMs: 200,
+    timeoutMs,
   });
 
 const conversion: GoogleConversion = {
@@ -68,7 +74,7 @@ const destination = {
 const google = () =>
   createDataManagerClient({
     baseUrl: mock.urls.google,
-    timeoutMs: 200,
+    timeoutMs: ANSWERS_MS,
     tokens: refreshTokenSource({
       clientId: "id",
       clientSecret: "secret",
@@ -177,7 +183,7 @@ describe("mock servers", () => {
       errorClass: "transient",
     });
     mock.setFaults({ ...NO_FAULTS, timeout: 1 });
-    expect(await meta().send([metaEvent()])).toMatchObject({
+    expect(await meta(GIVES_UP_MS).send([metaEvent()])).toMatchObject({
       status: "unknown",
       httpStatus: null,
     });
