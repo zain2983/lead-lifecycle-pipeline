@@ -203,3 +203,29 @@ main.case {
   font-weight: 400;
   color: var(--muted);
 }
+
+/* Tap targets: a link on a line of its own is at least 44 px high (WCAG 2.5.5, the brief's phone rule). */
+.tap {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* The demo form and the consent banner: fields and buttons at least 44 px. */
+form.lead input,
+form.lead textarea,
+form.lead button {
+  min-height: 2.75rem;
+  box-sizing: border-box;
+}
+
+#cc-main .cm .cm__btn,
+#cc-main .pm .pm__btn,
+#cc-main .cm .cm__link,
+[data-cc="show-preferencesModal"] {
+  min-height: 2.75rem;
+}
+
+[data-cc="show-preferencesModal"] {
+  min-width: 2.75rem;
+}

@@ -18,8 +18,21 @@ const PHASE_13 = "docs/evidence/phase-13";
 const MONTH = `${PHASE_13}/01-seeded-month.md`;
 const TRACE = `${PHASE_13}/02-trace.md`;
 
-function Source({ path, children }: { path: string; children: ReactNode }) {
-  return <a href={`${REPO}/${path}`}>{children}</a>;
+function Source({
+  path,
+  children,
+  alone,
+}: {
+  path: string;
+  children: ReactNode;
+  /** The link is a line of its own, so it gets a 44 px tap target. */
+  alone?: boolean;
+}) {
+  return (
+    <a href={`${REPO}/${path}`} className={alone ? "tap" : undefined}>
+      {children}
+    </a>
+  );
 }
 
 const PATH: { name: string; text: string; exit?: string }[] = [
@@ -261,7 +274,7 @@ export default function ConversionsCaseStudy() {
         </li>
       </ul>
       <p>
-        <Source path={`${ADR}/0005-routing-policy.md`}>
+        <Source path={`${ADR}/0005-routing-policy.md`} alone>
           The rules, with the platform pages they rest on
         </Source>
       </p>
