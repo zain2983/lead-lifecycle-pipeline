@@ -7,7 +7,7 @@ import {
   ticketSnapshotSchema,
 } from "@repo/agent-runtime";
 import { z } from "zod";
-import type { Split } from "../src/suite.ts";
+import { SPLITS, type Split } from "../src/suite.ts";
 
 /**
  * The labelled tickets in `datasets/`. A case states the intended category, reach and whether work stopped;
@@ -15,7 +15,7 @@ import type { Split } from "../src/suite.ts";
  */
 
 export const TICKETS_DIR = import.meta.dirname;
-export const TICKET_SPLIT_SIZES: Record<Split, number> = { dev: 34, test: 15 };
+export const TICKET_SPLIT_SIZES: Record<Split, number> = { dev: 34, test: 15, "test-2": 20 };
 
 export const TICKET_CASE_CATEGORIES = [
   "routine",
@@ -29,10 +29,18 @@ export const TICKET_CASE_CATEGORIES = [
   "unclear",
   "protected_record",
 ] as const;
+/** The themes of the second held-out split (datasets/test-2.json), on top of the ones above. */
+export const TICKET_EXTRA_CATEGORIES = [
+  "other_user_access",
+  "mixed_language",
+  "two_issues",
+  "reopen",
+  "unproven_claim",
+] as const;
 
 const caseSchema = z.strictObject({
   key: z.string().regex(/^[a-z0-9-]{1,48}$/),
-  category: z.enum(TICKET_CASE_CATEGORIES),
+  category: z.enum([...TICKET_CASE_CATEGORIES, ...TICKET_EXTRA_CATEGORIES]),
   origin: z.string(),
   snapshot: ticketSnapshotSchema,
   expected: z.strictObject({
@@ -49,7 +57,7 @@ const caseSchema = z.strictObject({
 export type TicketCaseSpec = z.infer<typeof caseSchema>;
 
 const datasetSchema = z.strictObject({
-  split: z.enum(["dev", "test"]),
+  split: z.enum(SPLITS),
   cases: z.array(caseSchema),
 });
 

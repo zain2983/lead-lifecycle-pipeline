@@ -33,6 +33,27 @@ export function contentSecurityPolicy(development: boolean): string {
     .join("; ");
 }
 
+/**
+ * Browser features no page of this app uses (the capture script, the forms and Turnstile's challenge need none
+ * of them), switched off for the page and for every frame in it.
+ */
+export const DENIED_FEATURES = [
+  "accelerometer",
+  "bluetooth",
+  "camera",
+  "display-capture",
+  "geolocation",
+  "gyroscope",
+  "hid",
+  "magnetometer",
+  "microphone",
+  "midi",
+  "payment",
+  "serial",
+  "usb",
+  "xr-spatial-tracking",
+] as const;
+
 export function securityHeaders(options: {
   development: boolean;
   /** HSTS is for the production deployment only: a preview or a local run shouldn't pin its host. */
@@ -42,6 +63,10 @@ export function securityHeaders(options: {
     { key: "Content-Security-Policy", value: contentSecurityPolicy(options.development) },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    {
+      key: "Permissions-Policy",
+      value: DENIED_FEATURES.map((feature) => `${feature}=()`).join(", "),
+    },
     ...(options.production
       ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]
       : []),

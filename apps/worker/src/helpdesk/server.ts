@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { createSimClient } from "@repo/agent-runtime";
-import { loadEnv, logLine } from "@repo/core";
+import { errorText, loadEnv, logLine } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient } from "@repo/db";
 import { startAgentRunSync } from "../approvals.ts";
-import { createHelpdesk } from "./helpdesk.ts";
+import { createHelpdesk, logPath } from "./helpdesk.ts";
 
 /**
  * `pnpm --filter @repo/worker helpdesk`: the fake helpdesk on 127.0.0.1. Sim, in Docker, reaches it as
@@ -56,11 +56,11 @@ const server = createServer(async (incoming, outgoing) => {
         ...(method === "GET" || method === "HEAD" ? {} : { body: Buffer.concat(chunks) }),
       }),
     );
-    log({ msg: "request", method, path: incoming.url, status: response.status });
+    log({ msg: "request", method, path: logPath(incoming.url), status: response.status });
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(await response.text());
   } catch (error) {
-    log({ msg: "request failed", error: error instanceof Error ? error.message : "unknown" });
+    log({ msg: "request failed", error: errorText(error) });
     outgoing.writeHead(500).end();
   }
 });

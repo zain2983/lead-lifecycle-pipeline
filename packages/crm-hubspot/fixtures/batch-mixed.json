@@ -50,6 +50,7 @@
     "subscriptionType": "contact.privacyDeletion",
     "attemptNumber": 0,
     "objectId": 610000000003,
-    "changeSource": "GDPR"
+    "changeSource": "CRM_UI",
+    "changeFlag": "DELETED"
   }
 ]

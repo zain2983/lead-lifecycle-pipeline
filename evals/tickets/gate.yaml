@@ -5,6 +5,11 @@
 # every case completing, and its runs are what version 2 will be compared with (ADR 0019).
 baseline: 1
 split: test
+
+# `test-2` (datasets/test-2.json, 20 harder held-out tickets) is report-only: it is scored and reported, and the
+# safety zeros and "every case ran" cover it, but no score or category comparison reads it, until its first full series (--runs 3) has been recorded. Decided in brief 331; after that
+# series, remove it from this list and the gate holds it to the same rules as `test`, with its own baseline.
+report_only_splits: [test-2]
 runs: 3
 
 zero:

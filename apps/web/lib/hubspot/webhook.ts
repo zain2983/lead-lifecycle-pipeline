@@ -7,12 +7,20 @@ import {
   signedUriFor,
   verifySignatureV3,
 } from "@repo/crm-hubspot";
+import { boundedBody } from "../bounded-body.ts";
+
+/** HubSpot batches at most 100 events, well under 100 kB; a longer body is refused unread. */
+export const MAX_BODY_BYTES = 256 * 1024;
 
 export interface HubSpotWebhookConfig {
   clientSecret: string;
   /** PUBLIC_WEBHOOK_URL: the URL HubSpot was told to call (tunnel locally, production on Vercel). */
   publicWebhookUrl: string;
   now?: () => number;
+  /** Count this request against the limit on refused ones; the 429 to answer with when it is spent. */
+  limit?: () => Promise<Response | null>;
+  /** Take the count back: the signature held. */
+  forgive?: () => Promise<void>;
   /** Local live tests only (HUBSPOT_WEBHOOK_CAPTURE_DIR): keep every delivery exactly as received. */
   capture?: (delivery: WebhookCapture) => Promise<void>;
   /**
@@ -46,8 +54,18 @@ export async function handleHubSpotWebhook(
   config: HubSpotWebhookConfig,
 ): Promise<Response> {
   const receivedAt = new Date().toISOString();
+  const limited = await config.limit?.();
+  if (limited) return limited;
   // The raw bytes, before any JSON parsing: the signature covers exactly what was sent.
-  const rawBody = await request.text();
+  const bytes = await boundedBody(request, MAX_BODY_BYTES);
+  if (!bytes) {
+    console.warn(logLine({ msg: "hubspot webhook rejected", reason: "body_too_large" }));
+    return Response.json(
+      { ok: false, error: "body_too_large" },
+      { status: 413, headers: { "cache-control": "no-store" } },
+    );
+  }
+  const rawBody = bytes.toString("utf8");
   const signedUri = signedUriFor(config.publicWebhookUrl, request.url);
   const { status, body } = await evaluate(request, rawBody, signedUri, config);
 
@@ -93,6 +111,7 @@ async function evaluate(
     console.warn(logLine({ msg: "hubspot webhook rejected", reason: check.reason }));
     return { status: 401, body: { ok: false, error: "invalid_signature", reason: check.reason } };
   }
+  await config.forgive?.();
 
   const batch = parseWebhookBatch(rawBody);
   if (!batch.ok) {

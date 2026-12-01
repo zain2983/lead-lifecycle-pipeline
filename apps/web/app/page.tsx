@@ -100,6 +100,11 @@ export default function Overview() {
           ads yet?
         </li>
         <li>
+          <Source path="docs/measurement-plan.md">Measurement plan</Source>,{" "}
+          <Source path="docs/evidence/otel/README.md">one sale as one local trace</Source> and{" "}
+          <Source path="docs/evidence/phase-14/security.md">the local security pass</Source>
+        </li>
+        <li>
           <Source path="docs/how-ai-was-used.md">How AI was used in this build</Source>
         </li>
         <li>
@@ -115,7 +120,8 @@ export default function Overview() {
         </li>
         <li>
           The triage agent runs on a local machine. This site can’t call it, and shows no live
-          triage.
+          triage. A second agent, for IT tickets, has a version 2 that is not promoted, and its
+          harder held-out split has not been run.
         </li>
         <li>
           <Source path="README.md">The full list is in the README.</Source>

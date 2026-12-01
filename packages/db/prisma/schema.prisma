@@ -136,10 +136,12 @@ enum AgentSubject {
   @@map("agent_subject")
 }
 
-/// `dev` is iterated on; `test` is held out and only scored by the gate.
+/// `dev` is iterated on; `test` is held out and only scored by the gate; `test-2` is a second held-out split
+/// (ticket triage), report-only until its first full series has run.
 enum EvalSplit {
   dev
   test
+  test_2 @map("test-2")
 
   @@map("eval_split")
 }

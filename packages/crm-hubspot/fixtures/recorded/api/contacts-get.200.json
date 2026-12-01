@@ -1,0 +1,30 @@
+{
+  "source": "recording",
+  "recordedAt": "2026-12-01",
+  "note": "Real 200 from the demo account, sanitized (see ../README.md). Includes a top-level `url` key the docs example lacks.",
+  "request": {
+    "method": "GET",
+    "path": "/crm/objects/2026-09/contacts/620000000001"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "620000000001",
+      "properties": {
+        "company": null,
+        "createdate": "2026-11-28T16:19:23.841Z",
+        "email": "recorded.fixture@example.com",
+        "firstname": "Recorded",
+        "hs_object_id": "620000000001",
+        "jobtitle": null,
+        "lastmodifieddate": "2026-11-29T00:55:49.192Z",
+        "lastname": "Fixture",
+        "lifecyclestage": "lead"
+      },
+      "createdAt": "2026-11-28T16:19:23.841Z",
+      "updatedAt": "2026-11-29T00:55:49.192Z",
+      "archived": false,
+      "url": "https://app-na2.hubspot.com/contacts/900000101/record/0-1/620000000001"
+    }
+  }
+}

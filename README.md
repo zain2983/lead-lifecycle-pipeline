@@ -41,6 +41,9 @@ submissions only when real bot-check (Turnstile) keys are configured on it. Run 
 4. [The QA write-up](docs/qa/launch-readiness.md): should anyone spend on ads yet?
 5. [The measurement plan](docs/measurement-plan.md): which action each platform should bid on, with the
    [check against the ledger](docs/evidence/measurement/)
+6. [One sale as one trace](docs/evidence/otel/README.md): 35 spans in a local Jaeger, nothing exported
+7. [Recorded HubSpot payloads](packages/crm-hubspot/fixtures/recorded/README.md): real webhook and API answers from the
+   demo test account, and a test that fails when the hand-written fixtures drift from them
 
 **Reviewing the agent:**
 
@@ -48,7 +51,10 @@ submissions only when real bot-check (Turnstile) keys are configured on it. Run 
 2. [The eval report for the running version, 6](evals/reports/2026-12-01-v6.md),
    [version 2 against 6](evals/reports/compare-v2-v6.md) and
    [version 2 against 3](evals/reports/compare-v2-v3.md)
-3. upstream PR: link added when opened
+3. [Ticket triage, version 2 and the harder split](docs/evidence/agent-packaging/README.md): version 2 is not
+   promoted. A second held-out ticket split, `test-2` (20 harder cases, [`evals/README.md`](evals/README.md)), is
+   committed and has not been run
+4. upstream PR: link added when opened
 
 Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 [the conversions](docs/case-studies/conversions/README.md), also pages in the app (`/case-studies/agent`,
@@ -70,6 +76,9 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
 >   Salesforce is built offline with no live client, and GoHighLevel and [Typeform](docs/typeform.md) offline with
 >   no account.
+> - **A change HubSpot never delivers is invisible to the reconciliation.** A stage change that never arrives as a
+>   webhook leaves no row, so "unexplained gap = 0" cannot see it; `ops backfill` finds such changes when it is run.
+> - **Local only:** traces go to a Jaeger on this machine and nowhere else, and the load run above used mock servers.
 > - **Not done:** the timed QA drills, and a read of the QA write-up by someone who isn't an engineer.
 
 ## Screenshots
@@ -135,7 +144,11 @@ with an unexplained gap of 0. A real HubSpot limit would make the same backfill 
 AI coding agents wrote the code, directed by the author.
 [How AI was used](docs/how-ai-was-used.md) says who did what, how work was checked, and where generated code was
 wrong. Decisions are recorded in [`docs/adr/`](docs/adr/); the security model is in
-[`docs/security/threat-model.md`](docs/security/threat-model.md).
+[`docs/security/threat-model.md`](docs/security/threat-model.md) and the local security pass in
+[`docs/evidence/phase-14/security.md`](docs/evidence/phase-14/security.md) (not checked on the deployed site). A second
+review after PR #44 ([QA pass 2](docs/security/threat-model.md#qa-pass-2-2026-12-01), PR #47) fixed a disposition written
+without a matching approval, two dependency advisories and unbounded request bodies; CI now fails on new high or
+critical advisories.
 
 ## Layout
 
@@ -627,7 +640,7 @@ Enums:
 - `AgentRunMode`: `shadow` · `propose`
 - `ApprovalDecision`: `approved` · `rejected`
 - `AgentSubject`: `lead` · `ticket`
-- `EvalSplit`: `dev` · `test`
+- `EvalSplit`: `dev` · `test` · `test_2`
 - `AdDestination`: `google` · `meta` · `microsoft` · `tiktok`
 - `ConsentState`: `granted` · `denied` · `unspecified`
 - `IdentifierType`: `email` · `phone`

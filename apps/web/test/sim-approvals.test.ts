@@ -106,7 +106,43 @@ function notify(
   });
 }
 
+/** A body that never ends, as a caller holding the secret could send. Counts the chunks pulled. */
+async function endlessNotification() {
+  let pulled = 0;
+  const chunk = new Uint8Array(4096).fill(32);
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      pulled += 1;
+      if (pulled > 5_000) controller.close();
+      else controller.enqueue(chunk);
+    },
+  });
+  const request = new Request("http://localhost:3100/api/sim/approvals", {
+    method: "POST",
+    headers: {
+      [APPROVAL_SECRET_HEADER]: secret,
+      [APPROVAL_TIMESTAMP_HEADER]: String(Date.now()),
+    },
+    body,
+    duplex: "half",
+  } as RequestInit);
+  const response = await handleApprovalNotification(request, {
+    secret,
+    record: (pending) => recordPendingApproval(prisma, pending),
+    log: (line) => void logged.push(line),
+  });
+  return { response, pulled };
+}
+
 const approvals = () => prisma.approval.findMany({ where: { agentRun: { proposalRunId: runId } } });
+
+describe("the notification body cap", () => {
+  it("stops reading once the body is over the cap", async () => {
+    const { response, pulled } = await endlessNotification();
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(100);
+  });
+});
 
 describe("POST /api/sim/approvals", () => {
   it.each([null, "wrong", `${secret}x`])("refuses the secret %s and stores nothing", async (h) => {
