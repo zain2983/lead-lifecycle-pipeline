@@ -3,6 +3,9 @@
 // Writes docs/images/ from the app running on http://localhost:3100 (pnpm build && pnpm start, or pnpm dev) on a
 // LOCAL database filled by `pnpm demo:seed`, with Cloudflare's Turnstile dummy keys. Needs ffmpeg for the GIF.
 // The browser may reach this app and Turnstile; every other request is aborted.
+//
+// `demo:seed` writes today's leads and uses up the form's cap of 20 a day, so start the web app with a higher one:
+// LEAD_DAILY_CAP=1000 pnpm start
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,7 +67,11 @@ await generate.click();
 const answer = page.getByRole("status");
 await answer.waitFor();
 if ((await answer.getAttribute("data-status")) !== "recorded") {
-  throw new Error("the form did not record the test lead");
+  const status = await answer.getAttribute("data-status");
+  throw new Error(
+    `the form did not record the test lead (${status}). daily_cap: demo:seed used up today's cap; ` +
+      "restart the web app with LEAD_DAILY_CAP=1000",
+  );
 }
 // A new Turnstile token, so the buttons are enabled again.
 await page.locator("button:enabled", { hasText: "Generate a test lead" }).waitFor();
