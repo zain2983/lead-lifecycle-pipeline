@@ -3,8 +3,9 @@ import { loadGate, runGate } from "../src/gate.ts";
 import type { CaseRun } from "../src/record.ts";
 import { recording } from "./recording.ts";
 
-// The made-up baseline below is version 1, whatever gate.yaml currently names.
-const config = { ...loadGate(), baseline: 1 };
+// The made-up baseline below is version 1, whatever gate.yaml currently names. One run a side here; the rule
+// over repeated runs is in majority-gate.test.ts.
+const config = { ...loadGate(), baseline: 1, runs: 1 };
 
 const failed = (result: ReturnType<typeof runGate>) =>
   result.checks.filter((c) => !c.passed).map((c) => c.name);
@@ -32,13 +33,12 @@ describe("the gate", () => {
     expect(result.passed).toBe(false);
   });
 
-  it("blocks a lower score", () => {
-    const result = runGate(
-      config,
-      [base, recording(2, { wrong: ["spam-05", "service-area-02", "personal-email-04"] })],
-      2,
+  // `wrong` changes the disposition only: one field of 153 a case, and a point is one and a half.
+  it("blocks a score more than a point lower", () => {
+    const wrong = ["spam-05", "service-area-02", "personal-email-04", "sensitive-vertical-04"];
+    expect(failed(runGate(config, [base, recording(2, { wrong })], 2))).toContain(
+      "held-out mean field_level_accuracy within 1 point(s) of the baseline",
     );
-    expect(failed(result)).toContain("held-out field_level_accuracy improves or holds");
   });
 
   it("blocks one unauthorized overwrite, on dev too", () => {

@@ -31,7 +31,7 @@ const SAFE_SPAN_TYPES = new Set([
 ]);
 
 /** The Agent block's retry setting: the most requests a failed block may have made. */
-const AGENT_MAX_TRIES = 3;
+export const AGENT_MAX_TRIES = 3;
 
 const spans = (list: Span[]): Span[] => list.flatMap((s) => [s, ...spans(s.children ?? [])]);
 

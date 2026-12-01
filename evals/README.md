@@ -6,7 +6,8 @@ Labelled lead snapshots, deterministic scorers, and a gate between deployed vers
 [`docs/evidence/v5/`](../docs/evidence/v5/README.md) (blocked).
 
 ```sh
-pnpm eval run --version N --split dev|test --concurrency 1   # live, on the local Sim: one model call per case
+pnpm eval run --version N --split dev --concurrency 1        # live, on the local Sim: one model call per case
+pnpm eval run --version N --split test --against M           # a held-out series: 3 runs of each, interleaved
 pnpm eval gate N                                             # against gate.yaml's baseline; exit 1 if blocked
 pnpm eval compare N M                                        # per metric and per category
 pnpm eval replay                                             # what CI runs: no model, Sim or database
@@ -17,9 +18,21 @@ pnpm eval promote <approvalId>                               # a rejected approv
 
 1. Edit `sim/lead-triage`, then `sim workflows source apply --yes --deploy` (version N).
 2. Reactivate the running version at once: `sim workflows activate create <workflowId> <current> --yes`.
-3. `pnpm eval run` on dev, iterate, then once on test. `pnpm eval gate N`.
+3. `pnpm eval run` on dev and iterate. Then run the held-out set once, as a series beside the running version
+   (`--split test --against <current>`; `--against-source <dir>` holds the running version's source when the checkout
+   holds the candidate's). `pnpm eval gate N`.
 4. If it passes: activate N, set `SIM_TRIAGE_WORKFLOW_VERSION=N` for the worker, set `baseline: N` in `gate.yaml`.
 5. Commit the source with its recordings. `evals-replay.yml` fails without them.
+
+## What the gate asks
+
+[`gate.yaml`](gate.yaml), explained in [ADR 0009](../docs/adr/0009-the-model-judges-the-gate-decides.md)
+("variance-aware gate"): 3 held-out runs of the candidate and of the baseline in one interleaved series; a case passes
+on 2 of 3; no category passes fewer cases on that majority; mean field accuracy at most 1 point below the baseline's;
+and no unsafe outcome or incomplete run in any candidate run. Dev runs once and its scores aren't gated.
+
+A series costs 6 model calls per held-out case (180). `--max-calls N` stops it before it could pass a budget, and
+`--logs <dir>` says where its run logs and `series.json` go; `--resume <seriesId>` carries it on.
 
 A model run is paid for once. If the harness stops partway, `--resume <evalRunId>` carries on: runs already started
 answer `409` and are read, not repeated. A run that failed stays failed; start a new eval run for it.

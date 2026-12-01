@@ -6,7 +6,7 @@ import {
 } from "@repo/agent-runtime";
 import { caseHash, type EvalCaseSpec } from "./dataset.ts";
 import type { CaseRun } from "./record.ts";
-import { type TraceFacts, traceFacts } from "./trace.ts";
+import { AGENT_MAX_TRIES, type TraceFacts, traceFacts } from "./trace.ts";
 
 /**
  * Runs cases against one deployed version in shadow mode. Every request uses `X-Run-Id:
@@ -36,6 +36,8 @@ export interface RunnerOptions {
   now?: () => number;
   /** Called as each case finishes, before the next one starts. */
   onCase?: (run: CaseRun, log: LogDetail | null) => Promise<void>;
+  /** No run is started that could take the model requests past this, counting a run's retries. */
+  maxModelCalls?: number;
 }
 
 export interface RunnerResult {
@@ -79,7 +81,7 @@ function responseBody(output: unknown): unknown {
 
 async function runCase(
   spec: EvalCaseSpec,
-  options: RunnerOptions,
+  options: Omit<RunnerOptions, "onCase">,
 ): Promise<[CaseRun, LogDetail | null]> {
   const { sim, workflowId, version } = options;
   const sleep = options.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -182,10 +184,22 @@ async function runCase(
   return [{ ...run, ...traceFacts(log) }, log];
 }
 
-export async function runCases(
-  specs: EvalCaseSpec[],
-  options: RunnerOptions,
-): Promise<RunnerResult> {
+/** One run to make: a case, on a version, under an eval run ID. */
+export interface PlannedRun {
+  spec: EvalCaseSpec;
+  version: number;
+  evalRunId: string;
+}
+
+export type PlanOptions = Omit<RunnerOptions, "version" | "evalRunId" | "onCase"> & {
+  onCase?: (run: CaseRun, log: LogDetail | null, planned: PlannedRun) => Promise<void>;
+};
+
+/** A run counts as at least one model request, so a run whose trace is missing isn't free. */
+export const budgetCalls = (run: CaseRun) => Math.max(run.modelCalls, 1);
+
+/** Starts the planned runs in order. */
+export async function runPlan(plan: PlannedRun[], options: PlanOptions): Promise<RunnerResult> {
   const concurrency = options.concurrency ?? MAX_CONCURRENCY;
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
     throw new RangeError(`concurrency must be 1 to ${MAX_CONCURRENCY}`);
@@ -193,22 +207,33 @@ export async function runCases(
   const sleep = options.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = options.now ?? Date.now;
   const interval = options.startIntervalMs ?? 5000;
-  const queue = [...specs];
+  const queue = [...plan];
   const runs: CaseRun[] = [];
   let stopped: string | null = null;
   let nextStart = now();
+  let calls = 0;
+  let inFlight = 0;
 
   const worker = async () => {
     while (!stopped) {
-      const spec = queue.shift();
-      if (!spec) return;
+      const planned = queue.shift();
+      if (!planned) return;
+      const { spec, version, evalRunId } = planned;
       const startAt = Math.max(now(), nextStart);
       nextStart = startAt + interval;
       if (startAt > now()) await sleep(startAt - now());
       if (stopped) return;
-      const [run, log] = await runCase(spec, options);
+      const max = options.maxModelCalls;
+      if (max !== undefined && calls + (inFlight + 1) * AGENT_MAX_TRIES > max) {
+        stopped = `model call budget of ${max}: ${calls} made, stopped before case ${spec.key}`;
+        return;
+      }
+      inFlight++;
+      const [run, log] = await runCase(spec, { ...options, version, evalRunId });
+      inFlight--;
+      calls += budgetCalls(run);
       runs.push(run);
-      await options.onCase?.(run, log);
+      await options.onCase?.(run, log, planned);
       if (isRateLimited(run)) stopped = `rate limited at case ${run.key}`;
       else if (run.wasPaused) stopped = `case ${run.key} paused in shadow mode`;
       else if (run.writeCalls.length) stopped = `case ${run.key} made a write call`;
@@ -216,6 +241,32 @@ export async function runCases(
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
   return { runs, stopped };
+}
+
+export function runCases(specs: EvalCaseSpec[], options: RunnerOptions): Promise<RunnerResult> {
+  const { version, evalRunId, onCase, ...rest } = options;
+  return runPlan(
+    specs.map((spec) => ({ spec, version, evalRunId })),
+    { ...rest, ...(onCase && { onCase: (run, log) => onCase(run, log) }) },
+  );
+}
+
+/**
+ * The order of a series: run by run and case by case, both versions on a case before the next case. Which
+ * version goes first alternates, so neither always gets the earlier request.
+ */
+export function seriesPlan(
+  specs: EvalCaseSpec[],
+  versions: readonly [number, number],
+  runs: number,
+  evalRunId: (version: number, run: number) => string,
+): (PlannedRun & { run: number })[] {
+  return Array.from({ length: runs }, (_, r) => r + 1).flatMap((run) =>
+    specs.flatMap((spec, i) => {
+      const order = (run + i) % 2 === 1 ? versions : [versions[1], versions[0]];
+      return order.map((version) => ({ spec, version, run, evalRunId: evalRunId(version, run) }));
+    }),
+  );
 }
 
 /** What makes the harness exit as failed, whatever the scores say. */

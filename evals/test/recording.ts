@@ -37,3 +37,33 @@ export function recording(
   };
   return { file: `v${version}`, recording: value };
 }
+
+/**
+ * A made-up held-out series of one version: one recording per run. `wrong[i]` answers nurture in run i + 1, and
+ * `change` sees the run number.
+ */
+export function series(
+  version: number,
+  options: {
+    wrong?: string[][];
+    change?: (run: CaseRun, runNumber: number) => CaseRun;
+    id?: string;
+    of?: number;
+    hash?: string;
+    completedAt?: string;
+  } = {},
+): StoredRecording[] {
+  const { wrong = [], change = (r) => r, id = "series-a", of = 3, hash, completedAt } = options;
+  return Array.from({ length: of }, (_, i) => i + 1).map((run) => {
+    const one = recording(version, {
+      wrong: wrong[run - 1] ?? [],
+      change: (r) => change(r, run),
+      ...(hash && { hash }),
+    });
+    one.file = `v${version}-${id}-r${run}`;
+    one.recording.meta.series = { id, run, of };
+    one.recording.meta.evalRunId = `${id}-v${version}-r${run}`;
+    if (completedAt) one.recording.meta.completedAt = completedAt;
+    return one;
+  });
+}

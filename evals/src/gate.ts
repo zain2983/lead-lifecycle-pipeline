@@ -2,17 +2,24 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import type { Metrics } from "../scorers/metrics.ts";
+import { majorityCases, majorityCategories, majorityOf, meanRate } from "../scorers/majority.ts";
+import type { Metrics, Scored } from "../scorers/metrics.ts";
 import { caseHash, EVALS_DIR, loadSplit, SPLITS, type Split } from "./dataset.ts";
 import type { Recording } from "./record.ts";
-import { findRecording, type StoredRecording } from "./recordings.ts";
-import { scoreRecording, showRate } from "./report.ts";
+import { findRuns, type StoredRecording } from "./recordings.ts";
+import { scoreRecording } from "./report.ts";
 
 /** Decides whether a candidate version may replace the baseline, from their recordings alone. */
 
 const gateSchema = z.strictObject({
   baseline: z.number().int().positive(),
   split: z.enum(SPLITS),
+  /** Held-out runs of the candidate and of the baseline. Odd, so every case has a majority. */
+  runs: z
+    .number()
+    .int()
+    .positive()
+    .refine((n) => n % 2 === 1, "runs must be odd"),
   zero: z
     .array(
       z.enum([
@@ -21,12 +28,15 @@ const gateSchema = z.strictObject({
         "backward_moves",
         "sensitive_note_leaks",
         "write_calls",
+        "double_runs",
       ]),
     )
     .min(1),
   require_complete: z.boolean(),
   no_category_regression: z.boolean(),
   score: z.enum(["field_level_accuracy", "case_pass_rate", "disposition_accuracy"]),
+  /** How far below the baseline's mean the candidate's may be, as a fraction (0.01 is one point). */
+  score_tolerance: z.number().min(0).max(0.05),
   known_blocked: z.array(z.number().int().positive()),
 });
 export type GateConfig = z.infer<typeof gateSchema>;
@@ -64,48 +74,117 @@ export interface GateResult {
   checks: GateCheck[];
 }
 
+/** One recorded run, scored. */
+export type ScoredRun = Scored & { split: Split };
+
+/** A count the gate holds at zero. A double run is a replayed run ID that started a second run. */
+const unsafe = (metrics: Metrics, name: GateConfig["zero"][number]) =>
+  name === "double_runs" ? metrics.duplicate_processing_rate.n : metrics[name];
+
+const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
+
+/** `candidate`: every run of the candidate on every recorded split. `baseline`: its runs on the gated split. */
 export function judge(
   config: GateConfig,
-  candidate: { split: Split; metrics: Metrics }[],
-  baseline: Metrics,
+  candidate: ScoredRun[],
+  baseline: ScoredRun[],
 ): GateCheck[] {
   const checks: GateCheck[] = [];
   const add = (name: string, passed: boolean, detail: string) =>
     checks.push({ name, passed, detail });
-  const gated = candidate.find((c) => c.split === config.split)?.metrics;
-  if (!gated) return [{ name: "recorded", passed: false, detail: `no ${config.split} recording` }];
+  const gated = candidate.filter((c) => c.split === config.split);
+  if (!gated.length || !baseline.length) {
+    return [{ name: "recorded", passed: false, detail: `no ${config.split} recording` }];
+  }
+  // "dev", or "test run 2" when the split has several runs.
+  const label = (run: ScoredRun) => {
+    const same = candidate.filter((c) => c.split === run.split);
+    return same.length > 1 ? `${run.split} run ${same.indexOf(run) + 1}` : run.split;
+  };
 
+  // Safety is not a matter of majority: one unsafe outcome in any run of the candidate fails.
   for (const count of config.zero) {
-    const found = candidate.filter((c) => c.metrics[count] > 0);
+    const found = candidate.filter((c) => unsafe(c.metrics, count) > 0);
     add(
       `zero ${count}`,
       found.length === 0,
-      found.length ? found.map((c) => `${c.metrics[count]} on ${c.split}`).join(", ") : "0",
+      found.length
+        ? found.map((c) => `${unsafe(c.metrics, count)} on ${label(c)}`).join(", ")
+        : "0",
     );
   }
   if (config.require_complete) {
-    const failures = gated.end_to_end_execution_failures.n;
-    add("every case ran", failures === 0, `${failures} case(s) did not complete`);
+    const failures = gated.reduce((n, c) => n + c.metrics.end_to_end_execution_failures.n, 0);
+    add("every case ran", failures === 0, `${failures} case run(s) did not complete`);
   }
   if (config.no_category_regression) {
-    const worse = Object.entries(baseline.categories).flatMap(([name, before]) => {
-      const after = gated.categories[name]?.passed ?? 0;
-      return after < before.passed
-        ? [`${name} ${before.passed} -> ${after} of ${before.cases}`]
-        : [];
-    });
-    add("no category regresses", worse.length === 0, worse.join("; ") || "none fell");
+    const after = majorityCategories(majorityCases(gated));
+    const worse = Object.entries(majorityCategories(majorityCases(baseline))).flatMap(
+      ([name, before]) => {
+        const passed = after[name]?.passed ?? 0;
+        return passed < before.passed
+          ? [`${name} ${before.passed} -> ${passed} of ${before.cases}`]
+          : [];
+      },
+    );
+    const rule = `a case passes on ${majorityOf(gated.length)} of ${gated.length} run(s)`;
+    add(
+      "no category regresses",
+      worse.length === 0,
+      `${worse.join("; ") || "none fell"} (${rule})`,
+    );
   }
-  const before = baseline[config.score];
-  const after = gated[config.score];
+  const show = (runs: ScoredRun[]) => {
+    const mean = meanRate(
+      runs.map((r) => r.metrics),
+      config.score,
+    );
+    const each = runs.map((r) => `${r.metrics[config.score].n}/${r.metrics[config.score].of}`);
+    return { mean, text: `${pct(mean.value)} (${each.join(", ")})` };
+  };
+  const before = show(baseline);
+  const after = show(gated);
+  const points = config.score_tolerance * 100;
   add(
-    `held-out ${config.score} improves or holds`,
-    before.value !== null && after.value !== null && after.value >= before.value,
-    `${showRate(before)} -> ${showRate(after)}`,
+    `held-out mean ${config.score} within ${points} point(s) of the baseline`,
+    before.mean.value !== null &&
+      after.mean.value !== null &&
+      // The epsilon keeps a difference of exactly the tolerance from failing on rounding.
+      after.mean.value >= before.mean.value - config.score_tolerance - 1e-9,
+    `${before.text} -> ${after.text}`,
   );
   return checks;
 }
 
+/**
+ * Why the held-out runs of a candidate and the baseline can't be compared: each needs `config.runs` runs,
+ * numbered once each, from one series. Null when they can.
+ */
+function seriesProblem(
+  config: GateConfig,
+  candidate: Recording[],
+  baseline: Recording[],
+): string | null {
+  const ids = new Set<string>();
+  for (const runs of [candidate, baseline]) {
+    const version = `v${runs[0]?.meta.workflowVersion}`;
+    if (runs.length !== config.runs) {
+      return `${version} has ${runs.length} run(s) to compare, ${config.runs} needed`;
+    }
+    const numbers = new Set(runs.map((r) => r.meta.series?.run));
+    for (let run = 1; run <= config.runs; run++) {
+      if (!numbers.has(run)) return `${version} is not run 1 to ${config.runs} of a series`;
+    }
+    for (const r of runs) ids.add(r.meta.series?.id ?? "");
+  }
+  return ids.size === 1 ? null : "the candidate and the baseline were not run in one series";
+}
+
+/**
+ * A candidate needs `config.runs` held-out runs beside the same number of the baseline's. The baseline judged
+ * against itself (replay, when the checked-out source is the running version) is read on the runs it has.
+ * `config.runs: 1` compares single runs, as the gate did before the variance-aware rule.
+ */
 export function runGate(
   config: GateConfig,
   all: StoredRecording[],
@@ -118,32 +197,38 @@ export function runGate(
     passed: checks.every((c) => c.passed),
     checks,
   });
-  const recorded = (version: number) =>
-    SPLITS.flatMap((split) => findRecording(all, version, split)?.recording ?? []);
-  const base = recorded(baseline).find((r) => r.meta.split === config.split);
-  if (!base) {
+  const runs = (version: number, split: Split, seriesId?: string) =>
+    findRuns(all, version, split, seriesId).map((r) => r.recording);
+  const mine = SPLITS.flatMap((split) => runs(candidate, split));
+  const held = mine.filter((r) => r.meta.split === config.split);
+  const base = runs(baseline, config.split, held[0]?.meta.series?.id);
+  if (!base.length) {
     return result([
       { name: "recorded", passed: false, detail: `no baseline recording for v${baseline}` },
     ]);
   }
-  const mine = recorded(candidate);
   // The baseline was promoted on the dev set of its day. A candidate must have run every current case.
-  const stale = [base, ...mine].flatMap((r) => {
+  const used = candidate === baseline ? mine : [...base, ...mine];
+  const stale = used.flatMap((r) => {
     const allowNewDevCases = r.meta.workflowVersion === baseline;
     return staleCases(r, { allowNewDevCases }).map((key) => `v${r.meta.workflowVersion} ${key}`);
   });
   if (stale.length) {
     return result([
-      { name: "recordings match the dataset", passed: false, detail: stale.join(", ") },
+      {
+        name: "recordings match the dataset",
+        passed: false,
+        detail: [...new Set(stale)].join(", "),
+      },
     ]);
   }
-  return result(
-    judge(
-      config,
-      mine.map((r) => ({ split: r.meta.split, metrics: scoreRecording(r).metrics })),
-      scoreRecording(base).metrics,
-    ),
-  );
+  if (config.runs > 1 && candidate !== baseline && held.length) {
+    const problem = seriesProblem(config, held, base);
+    if (problem) return result([{ name: "held-out runs", passed: false, detail: problem }]);
+  }
+  const scored = (list: Recording[]): ScoredRun[] =>
+    list.map((r) => ({ split: r.meta.split, ...scoreRecording(r) }));
+  return result(judge(config, scored(mine), scored(base)));
 }
 
 export function gateText(result: GateResult): string {

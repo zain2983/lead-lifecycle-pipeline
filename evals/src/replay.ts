@@ -29,7 +29,8 @@ export function replay(
 
   for (const { recording } of all) {
     const { meta } = recording;
-    const name = `v${meta.workflowVersion} ${meta.split} (${hashFolder(meta.sourceHash)})`;
+    const run = meta.series ? ` run ${meta.series.run} of ${meta.series.of}` : "";
+    const name = `v${meta.workflowVersion} ${meta.split}${run} (${hashFolder(meta.sourceHash)})`;
     // The gate below demands every current case of the version being judged.
     const stale = staleCases(recording, { allowNewDevCases: true });
     if (stale.length) {
@@ -76,8 +77,9 @@ export function replay(
     else fail(gateText(result));
   }
 
+  // Judged on the runs they have: asking for more would block them for lack of runs, whatever they answered.
   for (const version of config.known_blocked) {
-    const result = runGate(config, all, version);
+    const result = runGate({ ...config, runs: 1 }, all, version);
     const recorded = result.checks.every((c) => c.name !== "recorded");
     if (!recorded) fail(`v${version} should be blocked, but has no recording`);
     else if (result.passed) fail(`v${version} is known to be bad and the gate passes it`);
