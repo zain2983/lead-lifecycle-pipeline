@@ -1,8 +1,7 @@
 import type { Prisma, PrismaClient } from "@repo/db";
-import type { CaseScore } from "../scorers/case.ts";
-import type { Metrics } from "../scorers/metrics.ts";
-import { caseHash, type EvalCaseSpec, type Split } from "./dataset.ts";
+import { caseHash } from "./dataset.ts";
 import { type CaseRun, caseRunSchema } from "./record.ts";
+import type { CaseLike, MetricsLike, ScoreLike, Split } from "./suite.ts";
 
 /** `EvalCase`, `EvalRun` and `EvalResult`: the database copy of what the harness ran. */
 
@@ -18,7 +17,7 @@ export interface RunHeader {
 
 export function createEvalStore(prisma: PrismaClient) {
   return {
-    async upsertCases(specs: EvalCaseSpec[], split: Split): Promise<Map<string, string>> {
+    async upsertCases(specs: CaseLike[], split: Split): Promise<Map<string, string>> {
       const ids = new Map<string, string>();
       for (const spec of specs) {
         const data = {
@@ -51,7 +50,7 @@ export function createEvalStore(prisma: PrismaClient) {
       return { run, done: run.results.map((r) => caseRunSchema.parse(r.output)) };
     },
 
-    async saveResult(evalRunId: string, evalCaseId: string, run: CaseRun, scores: CaseScore) {
+    async saveResult(evalRunId: string, evalCaseId: string, run: CaseRun, scores: ScoreLike) {
       const data = {
         simRunId: run.simRunId,
         status: run.status,
@@ -69,7 +68,7 @@ export function createEvalStore(prisma: PrismaClient) {
 
     async finishRun(
       evalRunId: string,
-      outcome: { status: "completed" | "failed"; summary?: Metrics; reportPath?: string },
+      outcome: { status: "completed" | "failed"; summary?: MetricsLike; reportPath?: string },
     ) {
       await prisma.evalRun.update({
         where: { id: evalRunId },

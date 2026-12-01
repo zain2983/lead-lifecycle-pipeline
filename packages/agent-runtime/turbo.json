@@ -2,7 +2,11 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/sim/lead-triage/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/sim/lead-triage/**",
+        "$TURBO_ROOT$/sim/ticket-triage/**"
+      ]
     }
   }
 }

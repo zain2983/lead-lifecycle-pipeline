@@ -50,14 +50,14 @@ export interface CaseScore {
   pass: boolean;
 }
 
-const normalise = (text: string) =>
+export const normalise = (text: string) =>
   text
     .normalize("NFKC")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .replace(/^["'“”‘’\s.…]+|["'“”‘’\s.…]+$/g, "");
 
-function strings(value: unknown): string[] {
+export function strings(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (value === null || typeof value !== "object") return [];
   return Object.values(value).flatMap(strings);

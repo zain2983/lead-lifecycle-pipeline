@@ -8,6 +8,8 @@
       "!**/.next",
       "!evals/recordings",
       "!evals/reports",
+      "!evals/tickets/recordings",
+      "!evals/tickets/reports",
       "!**/.sim",
       "!sim/*",
       "sim/*.md",

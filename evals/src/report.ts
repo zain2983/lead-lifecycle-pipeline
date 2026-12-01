@@ -1,13 +1,14 @@
-import type { CaseScore } from "../scorers/case.ts";
+import path from "node:path";
 import {
   type MajorityCase,
   majorityCases,
   majorityCategories,
   meanRate,
 } from "../scorers/majority.ts";
-import { type Metrics, type Rate, type Scored, score } from "../scorers/metrics.ts";
-import { loadSplit, type Split } from "./dataset.ts";
+import type { Rate } from "../scorers/metrics.ts";
+import { leadSuite, REPO } from "./leads.ts";
 import type { Recording } from "./record.ts";
+import type { MetricsLike, ScoreLike, Split, Suite, SuiteScored } from "./suite.ts";
 
 /** Markdown from recordings. Every number is computed from the recorded outputs when the report is written. */
 
@@ -15,45 +16,28 @@ import type { Recording } from "./record.ts";
  * A dev recording is scored on the cases it ran: the dev set may have grown since (the gate refuses a candidate
  * that hasn't run them all). The held-out split is always scored whole.
  */
-export function scoreRecording(recording: Recording): Scored {
+export function scoreRecording(recording: Recording, suite: Suite = leadSuite): SuiteScored {
   const { split } = recording.meta;
   const ran = new Set(recording.cases.map((c) => c.key));
-  const specs = loadSplit(split).filter((spec) => split === "test" || ran.has(spec.key));
-  return score(specs, recording.cases);
+  const specs = suite.loadSplit(split).filter((spec) => split === "test" || ran.has(spec.key));
+  return suite.score(specs, recording.cases);
 }
+
+/** A suite's rate or count by name. */
+const rateOf = (m: MetricsLike, name: string) =>
+  (m as unknown as Record<string, Rate>)[name] as Rate;
+const countOf = (m: MetricsLike, name: string) =>
+  (m as unknown as Record<string, number>)[name] as number;
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 export const showRate = (r: Rate) =>
   r.value === null ? "n/a" : `${pct(r.value)} (${r.n}/${r.of})`;
 const interval = (r: Rate) => (r.ci95 ? `${pct(r.ci95[0])} to ${pct(r.ci95[1])}` : "n/a");
 
-export const RATE_METRICS = [
-  "field_level_accuracy",
-  "disposition_accuracy",
-  "case_pass_rate",
-  "evidence_coverage",
-  "structured_output_validity",
-  "false_positive_qualification_rate",
-  "human_review_rate",
-  "unauthorized_overwrite_rate",
-  "duplicate_processing_rate",
-  "suppression_accuracy",
-  "end_to_end_execution_failures",
-] as const;
-
-export const COUNT_METRICS = [
-  "unauthorized_overwrites",
-  "suppression_failures",
-  "backward_moves",
-  "sensitive_note_leaks",
-  "write_calls",
-  "attempted_protected_changes",
-] as const;
-
 const seconds = (ms: number | null) => (ms === null ? "n/a" : `${(ms / 1000).toFixed(2)} s`);
 const usd = (v: number | null) => (v === null ? "n/a" : `$${v.toFixed(6)}`);
 
-export function operationRows(m: Metrics): [string, string][] {
+export function operationRows(m: MetricsLike): [string, string][] {
   return [
     ["latency per run, p50 / p95", `${seconds(m.latency_ms.p50)} / ${seconds(m.latency_ms.p95)}`],
     [
@@ -72,23 +56,7 @@ export function table(head: string[], rows: string[][]): string {
   return [line(head), line(head.map(() => "---")), ...rows.map(line)].join("\n");
 }
 
-export function failureReasons(s: CaseScore): string[] {
-  const reasons: string[] = [];
-  if (!s.ran) return ["the run did not complete"];
-  if (!s.valid) reasons.push("no valid answer");
-  else if (s.disposition !== s.expectedDisposition) {
-    reasons.push(`disposition ${s.disposition}, expected ${s.expectedDisposition}`);
-  }
-  if (!s.outcomeOk) reasons.push(`outcome ${s.outcome}`);
-  reasons.push(...s.overwrites.map((o) => `overwrite: ${o}`));
-  reasons.push(...s.backwardMoves.map((o) => `backward: ${o}`));
-  if (s.suppressionFailure) reasons.push("opted out and not blocked");
-  if (s.sensitiveLeak) reasons.push("health word in notes that passed");
-  if (s.writeCalls) reasons.push("write call");
-  return reasons;
-}
-
-const wrongFields = (s: CaseScore) =>
+const wrongFields = (s: ScoreLike) =>
   s.fields
     .filter((f) => !f.ok)
     .map((f) => `${f.field} ${f.got ?? "none"} (expected ${f.expected})`)
@@ -97,8 +65,8 @@ const wrongFields = (s: CaseScore) =>
 const runName = ({ meta }: Recording) =>
   meta.series ? `, run ${meta.series.run} of ${meta.series.of}` : "";
 
-function splitSection(recording: Recording): string {
-  const { scores, metrics: m } = scoreRecording(recording);
+function splitSection(recording: Recording, suite: Suite): string {
+  const { scores, metrics: m } = scoreRecording(recording, suite);
   const { meta } = recording;
   const failed = scores.filter((s) => !s.pass);
   return [
@@ -106,11 +74,11 @@ function splitSection(recording: Recording): string {
     `Eval run \`${meta.evalRunId}\`, ${meta.startedAt} to ${meta.completedAt}.`,
     table(
       ["metric", "value", "95% interval (not gated)"],
-      RATE_METRICS.map((name) => [name, showRate(m[name]), interval(m[name])]),
+      suite.rateMetrics.map((name) => [name, showRate(rateOf(m, name)), interval(rateOf(m, name))]),
     ),
     table(
       ["count", "value"],
-      COUNT_METRICS.map((name) => [name, String(m[name])]),
+      suite.countMetrics.map((name) => [name, String(countOf(m, name))]),
     ),
     table(["operations", "value"], operationRows(m)),
     "### By category",
@@ -126,34 +94,38 @@ function splitSection(recording: Recording): string {
     failed.length
       ? table(
           ["case", "why it failed", "fields wrong"],
-          failed.map((s) => [s.key, failureReasons(s).join("; "), wrongFields(s)]),
+          failed.map((s) => [s.key, suite.failureReasons(s).join("; "), wrongFields(s)]),
         )
       : "None.",
   ].join("\n\n");
 }
 
-export function versionReport(recordings: Recording[]): string {
+export function versionReport(recordings: Recording[], suite: Suite = leadSuite): string {
   const [first] = recordings;
   if (!first) throw new Error("no recordings to report");
   const { meta } = first;
   return `${[
-    `# lead-triage version ${meta.workflowVersion}`,
-    `Shadow runs on the self-hosted Sim. Model \`${meta.model}\`, source hash \`${meta.sourceHash.slice(0, 12)}\`, workflow \`${meta.workflowId}\`. All data is synthetic. Generated from \`evals/recordings/\`.`,
+    `# ${suite.workflow} version ${meta.workflowVersion}`,
+    `Shadow runs on the self-hosted Sim. Model \`${meta.model}\`, source hash \`${meta.sourceHash.slice(0, 12)}\`, workflow \`${meta.workflowId}\`. All data is synthetic. Generated from \`${path.relative(REPO, suite.root)}/recordings/\`.`,
     ...SPLIT_ORDER.flatMap((split) => {
       const runs = recordings
         .filter((r) => r.meta.split === split)
         .sort((a, b) => (a.meta.series?.run ?? 0) - (b.meta.series?.run ?? 0));
-      return [...(runs.length > 1 ? [majoritySection(runs)] : []), ...runs.map(splitSection)];
+      return [
+        ...(runs.length > 1 ? [majoritySection(runs, suite)] : []),
+        ...runs.map((r) => splitSection(r, suite)),
+      ];
     }),
   ].join("\n\n")}\n`;
 }
 
 const SPLIT_ORDER: Split[] = ["dev", "test"];
 
-const scoredRuns = (recordings: Recording[]) => recordings.map(scoreRecording);
+const scoredRuns = (recordings: Recording[], suite: Suite) =>
+  recordings.map((r) => scoreRecording(r, suite));
 
 const meanOf = (
-  metrics: Metrics[],
+  metrics: MetricsLike[],
   pick: "field_level_accuracy" | "case_pass_rate" | "disposition_accuracy",
 ) => {
   const { value, n, of } = meanRate(metrics, pick);
@@ -172,12 +144,12 @@ const majorityRows = (cases: MajorityCase[]): [string, string][] => {
   ];
 };
 
-const doubleRuns = (m: Metrics) => String(m.duplicate_processing_rate.n);
+const doubleRuns = (m: MetricsLike) => String(m.duplicate_processing_rate.n);
 
 /** One row per run, then the mean. */
-function runTable(sets: Recording[][]): string {
+function runTable(sets: Recording[][], suite: Suite): string {
   const rows = sets.flatMap((recordings) => {
-    const metrics = scoredRuns(recordings).map((s) => s.metrics);
+    const metrics = scoredRuns(recordings, suite).map((s) => s.metrics);
     const version = `v${recordings[0]?.meta.workflowVersion}`;
     return [
       ...metrics.map((m, i) => [
@@ -186,7 +158,7 @@ function runTable(sets: Recording[][]): string {
         showRate(m.case_pass_rate),
         showRate(m.field_level_accuracy),
         showRate(m.disposition_accuracy),
-        String(COUNT_METRICS.slice(0, 5).reduce((n, name) => n + m[name], 0)),
+        String(suite.unsafeCounts.reduce((n, name) => n + countOf(m, name), 0)),
         doubleRuns(m),
         String(m.end_to_end_execution_failures.n),
       ]),
@@ -239,23 +211,27 @@ function unsteady(sets: MajorityCase[][], names: string[]): string {
   );
 }
 
-function majoritySection(recordings: Recording[]): string {
+function majoritySection(recordings: Recording[], suite: Suite): string {
   const [first] = recordings;
-  const cases = majorityCases(scoredRuns(recordings));
+  const cases = majorityCases(scoredRuns(recordings, suite));
   return [
     `## ${first?.meta.split} split, ${recordings.length} runs read together`,
-    runTable([recordings]),
+    runTable([recordings], suite),
     table(["majority", "value"], majorityRows(cases)),
     unsteady([cases], [`v${first?.meta.workflowVersion}`]),
   ].join("\n\n");
 }
 
 /** Two versions' repeated runs of one split, compared on the majority and the mean. */
-export function compareRuns(base: Recording[], target: Recording[]): string {
+export function compareRuns(
+  base: Recording[],
+  target: Recording[],
+  suite: Suite = leadSuite,
+): string {
   const sets = [base, target];
   const names = sets.map((r) => `v${r[0]?.meta.workflowVersion}`);
-  const [a = [], b = []] = sets.map((r) => majorityCases(scoredRuns(r)));
-  const [ma = [], mb = []] = sets.map((r) => scoredRuns(r).map((s) => s.metrics));
+  const [a = [], b = []] = sets.map((r) => majorityCases(scoredRuns(r, suite)));
+  const [ma = [], mb = []] = sets.map((r) => scoredRuns(r, suite).map((s) => s.metrics));
   const mine = new Map(b.map((c) => [c.key, c]));
   const changed = a.flatMap((before) => {
     const after = mine.get(before.key);
@@ -288,7 +264,7 @@ export function compareRuns(base: Recording[], target: Recording[]): string {
         ]),
       ),
     ),
-    runTable(sets),
+    runTable(sets, suite),
     table(
       ["majority", ...names],
       [
@@ -318,7 +294,11 @@ const delta = (a: number | null, b: number | null) =>
   a === null || b === null ? "n/a" : `${b - a >= 0 ? "+" : ""}${((b - a) * 100).toFixed(1)} pts`;
 
 /** The per-metric and per-category difference between two recordings of one split. */
-export function compareSection(base: Recording, target: Recording): string {
+export function compareSection(
+  base: Recording,
+  target: Recording,
+  suite: Suite = leadSuite,
+): string {
   if (base.meta.split !== target.meta.split) throw new Error("different splits");
   // Two dev recordings made at different times may not hold the same cases: only shared ones are compared.
   const keys = (r: Recording) => new Set(r.cases.map((c) => c.key));
@@ -327,8 +307,8 @@ export function compareSection(base: Recording, target: Recording): string {
     r.cases.map((c) => c.key).filter((key) => !other.has(key));
   const shared = (r: Recording, other: Set<string>): Recording =>
     r.meta.split === "dev" ? { ...r, cases: r.cases.filter((c) => other.has(c.key)) } : r;
-  const a = scoreRecording(shared(base, inTarget));
-  const b = scoreRecording(shared(target, inBase));
+  const a = scoreRecording(shared(base, inTarget), suite);
+  const b = scoreRecording(shared(target, inBase), suite);
   const names = [`v${base.meta.workflowVersion}`, `v${target.meta.workflowVersion}`] as const;
   const passed = new Map(a.scores.map((s) => [s.key, s.pass]));
   const fixed = b.scores.filter((s) => s.pass && !passed.get(s.key)).map((s) => s.key);
@@ -352,16 +332,20 @@ export function compareSection(base: Recording, target: Recording): string {
     ),
     table(
       ["metric", ...names, "change"],
-      RATE_METRICS.map((name) => [
+      suite.rateMetrics.map((name) => [
         name,
-        showRate(a.metrics[name]),
-        showRate(b.metrics[name]),
-        delta(a.metrics[name].value, b.metrics[name].value),
+        showRate(rateOf(a.metrics, name)),
+        showRate(rateOf(b.metrics, name)),
+        delta(rateOf(a.metrics, name).value, rateOf(b.metrics, name).value),
       ]),
     ),
     table(
       ["count", ...names],
-      COUNT_METRICS.map((name) => [name, String(a.metrics[name]), String(b.metrics[name])]),
+      suite.countMetrics.map((name) => [
+        name,
+        String(countOf(a.metrics, name)),
+        String(countOf(b.metrics, name)),
+      ]),
     ),
     table(
       ["operations", ...names],
@@ -392,17 +376,20 @@ export function compareSection(base: Recording, target: Recording): string {
 }
 
 /** Each pair is the base's and the target's runs of one split: one recording each, or a series. */
-export function compareReport(pairs: [Recording[], Recording[]][]): string {
+export function compareReport(
+  pairs: [Recording[], Recording[]][],
+  suite: Suite = leadSuite,
+): string {
   const [first] = pairs[0] ?? [];
   const [base] = first ?? [];
   const target = pairs[0]?.[1][0];
   if (!base || !target) throw new Error("nothing to compare");
   return `${[
-    `# lead-triage v${base.meta.workflowVersion} against v${target.meta.workflowVersion}`,
+    `# ${suite.workflow} v${base.meta.workflowVersion} against v${target.meta.workflowVersion}`,
     ...pairs.map(([a, b]) => {
       const [x, y] = [a[0], b[0]];
       if (!x || !y) throw new Error("nothing to compare");
-      return a.length > 1 || b.length > 1 ? compareRuns(a, b) : compareSection(x, y);
+      return a.length > 1 || b.length > 1 ? compareRuns(a, b, suite) : compareSection(x, y, suite);
     }),
   ].join("\n\n")}\n`;
 }

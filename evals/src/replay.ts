@@ -1,8 +1,10 @@
 import { canonicalJson } from "./dataset.ts";
 import { type GateConfig, gateText, runGate, staleCases } from "./gate.ts";
+import { leadSuite } from "./leads.ts";
 import { hashFolder, type StoredRecording } from "./recordings.ts";
 import { scoreRecording } from "./report.ts";
 import { harnessFailures } from "./runner.ts";
+import type { Suite } from "./suite.ts";
 
 /**
  * The CI gate: re-scores every recording with today's scorers and applies `gate.yaml`, with no model, no Sim
@@ -18,6 +20,7 @@ export function replay(
   config: GateConfig,
   all: StoredRecording[],
   currentHash: string,
+  suite: Suite = leadSuite,
 ): ReplayResult {
   const lines: string[] = [];
   let passed = true;
@@ -32,14 +35,14 @@ export function replay(
     const run = meta.series ? ` run ${meta.series.run} of ${meta.series.of}` : "";
     const name = `v${meta.workflowVersion} ${meta.split}${run} (${hashFolder(meta.sourceHash)})`;
     // The gate below demands every current case of the version being judged.
-    const stale = staleCases(recording, { allowNewDevCases: true });
+    const stale = staleCases(recording, { allowNewDevCases: true }, suite);
     if (stale.length) {
       fail(`${name}: cases changed since it was recorded: ${stale.join(", ")}`);
       continue;
     }
     const harness = harnessFailures(recording.cases);
     if (harness.length) fail(`${name}: ${harness.join("; ")}`);
-    const now = scoreRecording(recording).metrics;
+    const now = scoreRecording(recording, suite).metrics;
     if (canonicalJson(now) !== canonicalJson(recording.summary)) {
       fail(`${name}: today's scorers give other numbers than the recorded summary`);
     } else {
@@ -69,17 +72,17 @@ export function replay(
     .at(-1);
   if (!current) {
     fail(
-      `sim/lead-triage (${hashFolder(currentHash)}) has no ${config.split} recording: it changed since the last eval. Deploy it, then pnpm eval run`,
+      `sim/${suite.workflow} (${hashFolder(currentHash)}) has no ${config.split} recording: it changed since the last eval. Deploy it, then pnpm eval run`,
     );
   } else {
-    const result = runGate(config, all, current.workflowVersion);
+    const result = runGate(config, all, current.workflowVersion, config.baseline, suite);
     if (result.passed) ok(gateText(result));
     else fail(gateText(result));
   }
 
   // Judged on the runs they have: asking for more would block them for lack of runs, whatever they answered.
   for (const version of config.known_blocked) {
-    const result = runGate({ ...config, runs: 1 }, all, version);
+    const result = runGate({ ...config, runs: 1 }, all, version, config.baseline, suite);
     const recorded = result.checks.every((c) => c.name !== "recorded");
     if (!recorded) fail(`v${version} should be blocked, but has no recording`);
     else if (result.passed) fail(`v${version} is known to be bad and the gate passes it`);

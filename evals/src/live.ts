@@ -6,9 +6,7 @@ import { loadEnv } from "@repo/core";
 import { loadRootEnvFile } from "@repo/core/dotenv";
 import { createPrismaClient } from "@repo/db";
 import { z } from "zod";
-import { type CaseScore, scoreCase } from "../scorers/case.ts";
-import { score } from "../scorers/metrics.ts";
-import { EVALS_DIR, loadSplit, type Split } from "./dataset.ts";
+import { leadSuite, REPO } from "./leads.ts";
 import { promote } from "./promote.ts";
 import type { CaseRun, Recording } from "./record.ts";
 import { findRuns, readRecordings, writeRecording } from "./recordings.ts";
@@ -21,16 +19,17 @@ import {
   runPlan,
   seriesPlan,
 } from "./runner.ts";
-import { agentSource, deployedModel, sourceDrift, sourceHash, WORKFLOW_DIR } from "./source.ts";
+import { agentSource, deployedModel, sourceDrift, sourceHash } from "./source.ts";
 import { createEvalStore, type RunHeader } from "./store.ts";
+import type { ScoreLike, Split, Suite } from "./suite.ts";
 import { evidenceLog } from "./trace.ts";
 
 /** `pnpm eval run`: the only part of the evals that talks to Sim, so the only part that costs model calls. */
 
-const REPO = path.resolve(EVALS_DIR, "..");
-export const LOGS_DIR = path.join(REPO, "docs/evidence/phase-6/logs");
+const recordingsDir = (suite: Suite) => path.join(suite.root, "recordings");
 
 export interface LiveOptions {
+  suite?: Suite;
   version: number;
   split: Split;
   /** Carry on an earlier run: cases it has are not run again. */
@@ -46,9 +45,9 @@ export interface LiveOptions {
   maxCalls?: number;
 }
 
-/** `evals/reports/<date>-vN.md`, from every split recorded for the version. */
-export function writeVersionReport(version: number): string {
-  const all = readRecordings();
+/** `<suite>/reports/<date>-vN.md`, from every split recorded for the version. */
+export function writeVersionReport(version: number, suite: Suite = leadSuite): string {
+  const all = readRecordings(recordingsDir(suite));
   const mine = (["dev", "test"] as const).flatMap((split) =>
     findRuns(all, version, split).map((r) => r.recording),
   );
@@ -56,18 +55,18 @@ export function writeVersionReport(version: number): string {
     .map((r) => r.meta.completedAt.slice(0, 10))
     .sort()
     .at(-1);
-  const file = path.join(EVALS_DIR, "reports", `${date}-v${version}.md`);
+  const file = path.join(suite.root, "reports", `${date}-v${version}.md`);
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, versionReport(mine));
+  writeFileSync(file, versionReport(mine, suite));
   return file;
 }
 
 /** The environment, Sim and the workflow the live commands need. */
-function connect() {
+function connect(suite: Suite) {
   loadRootEnvFile();
   const env = loadEnv(["database", "sim"]);
-  const workflowId = process.env.SIM_TRIAGE_WORKFLOW_ID;
-  if (!workflowId) throw new Error("SIM_TRIAGE_WORKFLOW_ID is not set");
+  const workflowId = process.env[suite.workflowIdEnv];
+  if (!workflowId) throw new Error(`${suite.workflowIdEnv} is not set`);
   // Longer than the client default: a self-hosted Sim on a busy laptop can stall for tens of seconds.
   const sim = createSimClient({
     baseUrl: env.SIM_BASE_URL,
@@ -86,15 +85,16 @@ async function checkVersion(
   workflowId: string,
   version: number,
   source: string | undefined,
+  suite: Suite,
 ) {
-  const dir = source ? path.resolve(REPO, source) : WORKFLOW_DIR;
+  const dir = source ? path.resolve(REPO, source) : suite.workflowDir;
   const deployed = await sim.getVersion(workflowId, version);
   const drift = sourceDrift(deployed, agentSource(dir));
   if (drift.length) {
     return `version ${version} is not the source in ${dir}: ${drift.join(", ")} differ`;
   }
   const hash = sourceHash(dir);
-  const other = readRecordings().find(
+  const other = readRecordings(recordingsDir(suite)).find(
     (r) => r.recording.meta.workflowVersion === version && r.recording.meta.sourceHash !== hash,
   );
   if (other) return `version ${version} is already recorded for another source: ${other.file}`;
@@ -104,12 +104,13 @@ async function checkVersion(
 const writeLog = (folder: string, key: string, log: LogDetail) =>
   writeFileSync(path.join(folder, `${key}.json`), `${JSON.stringify(evidenceLog(log), null, 1)}\n`);
 
-const caseLine = (run: CaseRun, scored: CaseScore) =>
+const caseLine = (run: CaseRun, scored: ScoreLike) =>
   `${scored.pass ? "pass" : "FAIL"} ${run.key} ${run.status} ${scored.outcome ?? "-"} ${scored.disposition ?? "-"} ${run.durationMs ?? "?"} ms, ${run.modelCalls} call(s)`;
 
 export async function runLive(options: LiveOptions): Promise<number> {
-  const { env, workflowId, sim } = connect();
-  const checked = await checkVersion(sim, workflowId, options.version, options.source);
+  const suite = options.suite ?? leadSuite;
+  const { env, workflowId, sim } = connect(suite);
+  const checked = await checkVersion(sim, workflowId, options.version, options.source, suite);
   if (typeof checked === "string") {
     console.error(checked);
     return 1;
@@ -124,7 +125,7 @@ export async function runLive(options: LiveOptions): Promise<number> {
   const prisma = createPrismaClient(env.DATABASE_URL);
   try {
     const store = createEvalStore(prisma);
-    const specs = loadSplit(options.split);
+    const specs = suite.loadSplit(options.split);
     const caseIds = await store.upsertCases(specs, options.split);
     let done: CaseRun[] = [];
     let evalRun: { id: string; startedAt: Date };
@@ -146,7 +147,7 @@ export async function runLive(options: LiveOptions): Promise<number> {
       `eval run ${evalRun.id}: v${options.version} ${options.split}, ${header.model}, ${todo.length} to run, ${done.length} recorded`,
     );
     const logs = path.join(
-      options.logs ? path.resolve(REPO, options.logs) : LOGS_DIR,
+      options.logs ? path.resolve(REPO, options.logs) : suite.logsDir,
       `v${options.version}-${options.split}`,
     );
     mkdirSync(logs, { recursive: true });
@@ -163,7 +164,7 @@ export async function runLive(options: LiveOptions): Promise<number> {
         const spec = specs.find((s) => s.key === run.key);
         const id = caseIds.get(run.key);
         if (!spec || !id) throw new Error(`unknown case ${run.key}`);
-        const scored = scoreCase(spec, run);
+        const scored = suite.scoreCase(spec, run);
         await store.saveResult(evalRun.id, id, run, scored);
         if (log) writeLog(logs, run.key, log);
         console.info(caseLine(run, scored));
@@ -185,7 +186,7 @@ export async function runLive(options: LiveOptions): Promise<number> {
       return 2;
     }
     const ordered = specs.map((s) => all.find((r) => r.key === s.key) as CaseRun);
-    const { metrics } = score(specs, ordered);
+    const { metrics } = suite.score(specs, ordered);
     const recording: Recording = {
       meta: {
         evalRunId: evalRun.id,
@@ -196,8 +197,8 @@ export async function runLive(options: LiveOptions): Promise<number> {
       cases: ordered,
       summary: metrics,
     };
-    const file = writeRecording(recording);
-    const report = writeVersionReport(options.version);
+    const file = writeRecording(recording, recordingsDir(suite));
+    const report = writeVersionReport(options.version, suite);
     await store.finishRun(evalRun.id, {
       status: "completed",
       summary: metrics,
@@ -213,8 +214,9 @@ export async function runLive(options: LiveOptions): Promise<number> {
 export interface SeriesOptions {
   /** The candidate. */
   version: number;
-  /** The baseline it is run beside. */
-  against: number;
+  suite?: Suite;
+  /** The baseline it is run beside. Absent: a first version has none, and its runs become the baseline. */
+  against?: number;
   runs: number;
   source?: string;
   againstSource?: string;
@@ -236,34 +238,34 @@ const manifestSchema = z.strictObject({
 });
 
 /**
- * Every held-out case `runs` times on the candidate and on the baseline, interleaved, one run at a time. One
- * eval run per version and run number. The recordings are written only when all of them are complete.
+ * Every held-out case `runs` times on the candidate and on the baseline (when there is one), interleaved, one
+ * run at a time. One eval run per version and run number. The recordings are written only when all of them are complete.
  */
 export async function runSeries(options: SeriesOptions): Promise<number> {
   const { version, against, runs } = options;
   if (version === against) throw new Error("a series compares two different versions");
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs must be a positive number");
-  const { env, workflowId, sim } = connect();
-  const versions = [version, against] as const;
+  const suite = options.suite ?? leadSuite;
+  const { env, workflowId, sim } = connect(suite);
+  const versions = against === undefined ? [version] : [version, against];
+  const baseline = against ?? version;
   const headers = new Map<number, RunHeader>();
-  for (const [v, source] of [
-    [version, options.source],
-    [against, options.againstSource],
-  ] as const) {
-    const checked = await checkVersion(sim, workflowId, v, source);
+  for (const v of versions) {
+    const source = v === version ? options.source : options.againstSource;
+    const checked = await checkVersion(sim, workflowId, v, source, suite);
     if (typeof checked === "string") {
       console.error(checked);
       return 1;
     }
     headers.set(v, { workflowId, workflowVersion: v, split: "test", ...checked });
   }
-  const logs = options.logs ? path.resolve(REPO, options.logs) : LOGS_DIR;
+  const logs = options.logs ? path.resolve(REPO, options.logs) : suite.logsDir;
   const manifestFile = path.join(logs, "series.json");
 
   const prisma = createPrismaClient(env.DATABASE_URL);
   try {
     const store = createEvalStore(prisma);
-    const specs = loadSplit("test");
+    const specs = suite.loadSplit("test");
     const caseIds = await store.upsertCases(specs, "test");
     const numbers = Array.from({ length: runs }, (_, i) => i + 1);
     const slot = (v: number, run: number) => `v${v}-r${run}`;
@@ -274,7 +276,7 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
       if (
         manifest.id !== options.resume ||
         manifest.candidate !== version ||
-        manifest.baseline !== against ||
+        manifest.baseline !== baseline ||
         manifest.runs !== runs
       ) {
         throw new Error(`${manifestFile} is another series`);
@@ -304,7 +306,7 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
       }
       mkdirSync(logs, { recursive: true });
       const evalRunIds = Object.fromEntries([...evalRuns].map(([k, r]) => [k, r.id]));
-      const manifest = { id, candidate: version, baseline: against, runs, evalRunIds };
+      const manifest = { id, candidate: version, baseline, runs, evalRunIds };
       writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
     }
 
@@ -319,7 +321,7 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
       .flatMap((r) => r.done)
       .reduce((n, r) => n + budgetCalls(r), 0);
     console.info(
-      `series ${id}: v${version} against v${against}, ${runs} held-out run(s) each, ${todo.length} to run, ${plan.length - todo.length} recorded`,
+      `series ${id}: v${version}${against === undefined ? "" : ` against v${against}`}, ${runs} held-out run(s) each, ${todo.length} to run, ${plan.length - todo.length} recorded`,
     );
     const { runs: made, stopped } = await runPlan(todo, {
       sim,
@@ -331,7 +333,7 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
         const target = todo.find((p) => p.evalRunId === planned.evalRunId);
         const caseId = caseIds.get(run.key);
         if (!target || !caseId) throw new Error(`unknown case ${run.key}`);
-        const scored = scoreCase(planned.spec, run);
+        const scored = suite.scoreCase(planned.spec, run);
         await store.saveResult(planned.evalRunId, caseId, run, scored);
         of(target.version, target.run).done.push(run);
         if (log) {
@@ -362,8 +364,8 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
       for (const run of numbers) {
         const evalRun = of(v, run);
         const ordered = specs.map((s) => evalRun.done.find((r) => r.key === s.key) as CaseRun);
-        const { metrics } = score(specs, ordered);
-        const file = writeRecording({
+        const { metrics } = suite.score(specs, ordered);
+        const recording: Recording = {
           meta: {
             evalRunId: evalRun.id,
             ...(headers.get(v) as RunHeader),
@@ -373,13 +375,14 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
           },
           cases: ordered,
           summary: metrics,
-        });
+        };
+        const file = writeRecording(recording, recordingsDir(suite));
         console.info(`recording ${path.relative(REPO, file)}`);
         await store.finishRun(evalRun.id, { status: "completed", summary: metrics });
       }
     }
     for (const v of versions) {
-      console.info(`report ${path.relative(REPO, writeVersionReport(v))}`);
+      console.info(`report ${path.relative(REPO, writeVersionReport(v, suite))}`);
     }
     return 0;
   } finally {

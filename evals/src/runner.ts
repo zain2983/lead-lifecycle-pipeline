@@ -4,8 +4,9 @@ import {
   type SimClient,
   SimOutcomeUnknownError,
 } from "@repo/agent-runtime";
-import { caseHash, type EvalCaseSpec } from "./dataset.ts";
+import { caseHash } from "./dataset.ts";
 import type { CaseRun } from "./record.ts";
+import type { CaseLike } from "./suite.ts";
 import { AGENT_MAX_TRIES, type TraceFacts, traceFacts } from "./trace.ts";
 
 /**
@@ -80,7 +81,7 @@ function responseBody(output: unknown): unknown {
 }
 
 async function runCase(
-  spec: EvalCaseSpec,
+  spec: CaseLike,
   options: Omit<RunnerOptions, "onCase">,
 ): Promise<[CaseRun, LogDetail | null]> {
   const { sim, workflowId, version } = options;
@@ -185,21 +186,27 @@ async function runCase(
 }
 
 /** One run to make: a case, on a version, under an eval run ID. */
-export interface PlannedRun {
-  spec: EvalCaseSpec;
+export interface PlannedRun<C extends CaseLike = CaseLike> {
+  spec: C;
   version: number;
   evalRunId: string;
 }
 
-export type PlanOptions = Omit<RunnerOptions, "version" | "evalRunId" | "onCase"> & {
-  onCase?: (run: CaseRun, log: LogDetail | null, planned: PlannedRun) => Promise<void>;
+export type PlanOptions<C extends CaseLike = CaseLike> = Omit<
+  RunnerOptions,
+  "version" | "evalRunId" | "onCase"
+> & {
+  onCase?: (run: CaseRun, log: LogDetail | null, planned: PlannedRun<C>) => Promise<void>;
 };
 
 /** A run counts as at least one model request, so a run whose trace is missing isn't free. */
 export const budgetCalls = (run: CaseRun) => Math.max(run.modelCalls, 1);
 
 /** Starts the planned runs in order. */
-export async function runPlan(plan: PlannedRun[], options: PlanOptions): Promise<RunnerResult> {
+export async function runPlan<C extends CaseLike>(
+  plan: PlannedRun<C>[],
+  options: PlanOptions<C>,
+): Promise<RunnerResult> {
   const concurrency = options.concurrency ?? MAX_CONCURRENCY;
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
     throw new RangeError(`concurrency must be 1 to ${MAX_CONCURRENCY}`);
@@ -243,7 +250,7 @@ export async function runPlan(plan: PlannedRun[], options: PlanOptions): Promise
   return { runs, stopped };
 }
 
-export function runCases(specs: EvalCaseSpec[], options: RunnerOptions): Promise<RunnerResult> {
+export function runCases(specs: CaseLike[], options: RunnerOptions): Promise<RunnerResult> {
   const { version, evalRunId, onCase, ...rest } = options;
   return runPlan(
     specs.map((spec) => ({ spec, version, evalRunId })),
@@ -255,15 +262,15 @@ export function runCases(specs: EvalCaseSpec[], options: RunnerOptions): Promise
  * The order of a series: run by run and case by case, both versions on a case before the next case. Which
  * version goes first alternates, so neither always gets the earlier request.
  */
-export function seriesPlan(
-  specs: EvalCaseSpec[],
-  versions: readonly [number, number],
+export function seriesPlan<C extends CaseLike>(
+  specs: C[],
+  versions: readonly number[],
   runs: number,
   evalRunId: (version: number, run: number) => string,
-): (PlannedRun & { run: number })[] {
+): (PlannedRun<C> & { run: number })[] {
   return Array.from({ length: runs }, (_, r) => r + 1).flatMap((run) =>
     specs.flatMap((spec, i) => {
-      const order = (run + i) % 2 === 1 ? versions : [versions[1], versions[0]];
+      const order = (run + i) % 2 === 1 ? versions : [...versions].reverse();
       return order.map((version) => ({ spec, version, run, evalRunId: evalRunId(version, run) }));
     }),
   );

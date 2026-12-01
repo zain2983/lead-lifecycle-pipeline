@@ -12,14 +12,14 @@ import {
   triageSnapshotSchema,
 } from "@repo/agent-runtime";
 import { z } from "zod";
+import { SPLITS, type Split } from "./suite.ts";
 
 /**
  * The labelled cases in `datasets/dev.json` and `datasets/test.json`. A case states the intended disposition;
  * the other decision fields follow from it and the record by the rules below (LABELLING.md says why).
  */
 
-export const SPLITS = ["dev", "test"] as const;
-export type Split = (typeof SPLITS)[number];
+export { SPLITS, type Split };
 export const SPLIT_SIZES: Record<Split, number> = { dev: 56, test: 30 };
 
 export const CATEGORIES = [
@@ -156,7 +156,7 @@ export function canonicalJson(value: unknown): string {
 export const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** Changes when the snapshot or any label changes, so a recording made against another version is noticed. */
-export function caseHash(spec: EvalCaseSpec): string {
+export function caseHash(spec: { category: string; snapshot: unknown; expected: unknown }): string {
   return sha256(
     canonicalJson({ category: spec.category, snapshot: spec.snapshot, expected: spec.expected }),
   );

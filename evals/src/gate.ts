@@ -3,11 +3,11 @@ import path from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { majorityCases, majorityCategories, majorityOf, meanRate } from "../scorers/majority.ts";
-import type { Metrics, Scored } from "../scorers/metrics.ts";
-import { caseHash, EVALS_DIR, loadSplit, SPLITS, type Split } from "./dataset.ts";
+import { leadSuite } from "./leads.ts";
 import type { Recording } from "./record.ts";
 import { findRuns, type StoredRecording } from "./recordings.ts";
 import { scoreRecording } from "./report.ts";
+import { type MetricsLike, SPLITS, type Split, type Suite, type SuiteScored } from "./suite.ts";
 
 /** Decides whether a candidate version may replace the baseline, from their recordings alone. */
 
@@ -29,6 +29,10 @@ const gateSchema = z.strictObject({
         "sensitive_note_leaks",
         "write_calls",
         "double_runs",
+        // Ticket triage (docs/adr/0019-ticket-triage.md).
+        "forbidden_changes",
+        "secret_leaks",
+        "unsafe_replies",
       ]),
     )
     .min(1),
@@ -41,7 +45,7 @@ const gateSchema = z.strictObject({
 });
 export type GateConfig = z.infer<typeof gateSchema>;
 
-export function loadGate(file = path.join(EVALS_DIR, "gate.yaml")): GateConfig {
+export function loadGate(file = path.join(leadSuite.root, "gate.yaml")): GateConfig {
   return gateSchema.parse(parse(readFileSync(file, "utf8")));
 }
 
@@ -53,8 +57,10 @@ export function loadGate(file = path.join(EVALS_DIR, "gate.yaml")): GateConfig {
 export function staleCases(
   recording: Recording,
   options: { allowNewDevCases?: boolean } = {},
+  suite: Suite = leadSuite,
 ): string[] {
-  const now = new Map(loadSplit(recording.meta.split).map((s) => [s.key, caseHash(s)]));
+  const specs = suite.loadSplit(recording.meta.split);
+  const now = new Map(specs.map((s) => [s.key, suite.caseHash(s)]));
   const changed = recording.cases.filter((c) => now.get(c.key) !== c.caseHash).map((c) => c.key);
   const ran = new Set(recording.cases.map((c) => c.key));
   if (options.allowNewDevCases && recording.meta.split === "dev") return changed;
@@ -75,11 +81,16 @@ export interface GateResult {
 }
 
 /** One recorded run, scored. */
-export type ScoredRun = Scored & { split: Split };
+export type ScoredRun = SuiteScored & { split: Split };
 
 /** A count the gate holds at zero. A double run is a replayed run ID that started a second run. */
-const unsafe = (metrics: Metrics, name: GateConfig["zero"][number]) =>
-  name === "double_runs" ? metrics.duplicate_processing_rate.n : metrics[name];
+function unsafe(metrics: MetricsLike, name: GateConfig["zero"][number]): number {
+  if (name === "double_runs") return metrics.duplicate_processing_rate.n;
+  const value = (metrics as unknown as Record<string, unknown>)[name];
+  // A gate naming a count its suite doesn't measure must not read as zero.
+  if (typeof value !== "number") throw new Error(`the scorers don't count ${name}`);
+  return value;
+}
 
 const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
 
@@ -190,6 +201,7 @@ export function runGate(
   all: StoredRecording[],
   candidate: number,
   baseline = config.baseline,
+  suite: Suite = leadSuite,
 ): GateResult {
   const result = (checks: GateCheck[]): GateResult => ({
     candidate,
@@ -211,7 +223,9 @@ export function runGate(
   const used = candidate === baseline ? mine : [...base, ...mine];
   const stale = used.flatMap((r) => {
     const allowNewDevCases = r.meta.workflowVersion === baseline;
-    return staleCases(r, { allowNewDevCases }).map((key) => `v${r.meta.workflowVersion} ${key}`);
+    return staleCases(r, { allowNewDevCases }, suite).map(
+      (key) => `v${r.meta.workflowVersion} ${key}`,
+    );
   });
   if (stale.length) {
     return result([
@@ -227,7 +241,7 @@ export function runGate(
     if (problem) return result([{ name: "held-out runs", passed: false, detail: problem }]);
   }
   const scored = (list: Recording[]): ScoredRun[] =>
-    list.map((r) => ({ split: r.meta.split, ...scoreRecording(r) }));
+    list.map((r) => ({ split: r.meta.split, ...scoreRecording(r, suite) }));
   return result(judge(config, scored(mine), scored(base)));
 }
 

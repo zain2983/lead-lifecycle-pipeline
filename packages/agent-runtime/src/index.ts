@@ -26,6 +26,25 @@ export type {
   VersionDetail,
 } from "./schemas.ts";
 export {
+  TICKET_CATEGORIES,
+  TICKET_CHECKS,
+  TICKET_FIELDS,
+  TICKET_IMPACTS,
+  TICKET_PRIORITIES,
+  TICKET_TEAMS,
+  TICKET_WRITABLE,
+  type TicketCategory,
+  type TicketNotification,
+  type TicketProposal,
+  type TicketRunResult,
+  type TicketSnapshot,
+  ticketAnswerSchema,
+  ticketNotificationSchema,
+  ticketProposalSchema,
+  ticketRunResultSchema,
+  ticketSnapshotSchema,
+} from "./ticket.ts";
+export {
   type ApprovalDiff,
   type ApprovalNotification,
   approvalDiffSchema,
