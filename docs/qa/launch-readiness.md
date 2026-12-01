@@ -23,15 +23,16 @@ otherwise.
 | 4   | The tracking has not been checked on a live site with Google Tag Manager.                                                                      | Confirmed  | Follow [verify an install](verify-install.md) on the real pages before the first paid click. |
 | 5   | The alerts have never reached a real Slack, Sentry or Better Stack: there are no accounts.                                                     | Confirmed  | Create them, add the three addresses, and trigger one test alert each.                       |
 
+| 13 | The made-up addiction-treatment site sends Google an offline conversion carrying only the ad click ID. We have not confirmed that Google's customer data policy allows even that for a health advertiser. New sensitive sites send Google nothing. | Confirmed (the setting); the policy question is a hypothesis | A real health advertiser confirms Google's customer-data policy covers click-ID-only offline imports before turning this on (`sensitiveGoogleOffline`). |
+
 ## Fix soon, or accept in writing
 
 | #   | Finding                                                                                                                                                         | Status                                                           | What to do                                                                                 |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 6   | A person who sends the form twice counts as two lead conversions. The record check shows both reaching the platform.                                            | Confirmed in our data; the platform's counting is a hypothesis   | Decide: count every submission, or one per person. Set the platform's counting to match.   |
 | 7   | A broken redirect removes every ad click. We notice at the next daily check, up to a day late.                                                                  | Confirmed in a rehearsal ([incident](incident/README.md))        | Test redirects after every web change. Ask for an hourly click check if a day is too slow. |
 | 8   | We store no visitor IP address. Meta will match fewer people, and visitors with Global Privacy Control (a browser "don't share" signal) are never sent to Meta. | Confirmed (the rule); the size of the match loss is a hypothesis | Accept it, or have privacy counsel review storing an IP for a short time.                  |
 | 9   | Google clicks that carry only `gbraid` or `wbraid` (common on Apple devices) cannot be sent under our current safety rule.                                      | Confirmed (the rule); the share of traffic is a hypothesis       | Revisit the rule before real campaigns, and measure the share in week one.                 |
-| 10  | Lead values for the clinic and local-services sites are estimates.                                                                                              | Confirmed                                                        | The business owner confirms the values before bidding uses them.                           |
+| 10  | Lead values for the clinic and local-services sites are estimates from SaaS funnel rates (kept by decision).                                                    | Confirmed                                                        | The business owner confirms the values before bidding uses them.                           |
 | 11  | If a person is deleted in HubSpot just as a slow form write is retried, the retry could create them again.                                                      | Hypothesis (found by reading the code)                           | Fix before handling real people's data.                                                    |
 | 12  | The alert limits (for example "40% of conversions have no click ID") are guesses.                                                                               | Confirmed                                                        | Reset them from two normal weeks of real traffic.                                          |
 
@@ -42,10 +43,11 @@ otherwise.
 | Every record in a simulated month is counted and explained (unexplained gap 0).     | Confirmed                                                             |
 | A timeout is shown as "unknown", never as success, and a retry reuses the same ID.  | Confirmed against fakes                                               |
 | Nothing is sent without consent, and no health wording leaves for a sensitive site. | Confirmed in tests                                                    |
+| A person who sends the form twice counts as one lead conversion per platform.       | Confirmed in tests; set each platform's counting to match             |
 | A person's data can be erased, and the counts still add up.                         | Confirmed in tests; HubSpot and the platforms need their own deletion |
 
 ## Before changing this to GO
 
-1. Findings 1 to 5 closed, each with proof saved under `docs/evidence/`.
+1. Findings 1 to 5 closed (and 13 before any health advertiser), each with proof saved under `docs/evidence/`.
 2. Seven days of real test traffic where `pnpm ops reconcile` shows an unexplained gap of 0.
 3. One person who is not an engineer has read this page and can say what to do next.

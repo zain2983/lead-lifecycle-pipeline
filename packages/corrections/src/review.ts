@@ -19,6 +19,8 @@ export interface ItemRecord {
   deadline: string;
   /** What a restatement was answered, as received (redacted). */
   platform?: unknown;
+  /** What a person brought back about an uploaded row (`upload-results.ts`). */
+  upload?: unknown;
 }
 
 export const itemRecord = (result: unknown) => (result ?? {}) as ItemRecord;

@@ -18,8 +18,9 @@ const EMPTY: Facts = {
   leads: [],
   changes: [],
   events: [],
+  salesforce: [],
   jobs: [],
-  counts: { sessions: 0, leads: 0, changes: 0, events: 0 },
+  counts: { sessions: 0, leads: 0, changes: 0, salesforce: 0, events: 0 },
   jobsAvailable: true,
 };
 

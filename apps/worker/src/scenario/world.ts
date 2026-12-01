@@ -133,6 +133,8 @@ export async function startWorld(options: WorldOptions) {
         vertical,
         timeZone: "Asia/Karachi",
         sensitive,
+        // As the demo rehab site: its click-ID-only imports are on (ADR 0005, R6).
+        routingConfig: sensitive ? { sensitiveGoogleOffline: "click_id_only" } : {},
       },
     });
   const saas = await makeSite("saas", "b2b_saas", false);

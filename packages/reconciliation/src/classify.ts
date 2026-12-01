@@ -1,5 +1,17 @@
-import { AD_DESTINATIONS, type AdDestinationName, ERROR_CLASSES, SIGNAL_VERSION } from "@repo/core";
+import {
+  AD_DESTINATIONS,
+  type AdDestinationName,
+  ERROR_CLASSES,
+  SIGNAL_VERSION,
+  type SiteVertical,
+  stageConversion,
+} from "@repo/core";
 import { CLOSED_WON_STAGE } from "@repo/crm-hubspot";
+import {
+  SALESFORCE_MAPPING_VERSION,
+  type SalesforceConfig,
+  salesforceStage,
+} from "@repo/crm-salesforce";
 import { CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE } from "@repo/queue";
 import { dateInZone } from "./dates.ts";
 import type { CrmChangeFact, EventFact, Facts, JobFact, LeadFactRow } from "./facts.ts";
@@ -34,6 +46,11 @@ export interface ClassifyOptions {
   now: Date;
   /** `portalId` → that account's "Meeting showed" deal stage ID. */
   showedStageIds?: ReadonlyMap<string, string>;
+  /**
+   * The org's stage mapping settings. Without them, a Salesforce change no worker has an answer for can't be
+   * told apart from one that converts nothing, and is reported as unexplained.
+   */
+  salesforce?: SalesforceConfig;
 }
 
 export interface Classified {
@@ -168,6 +185,8 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
   const jobsByEvent = group(facts.jobs, (j) => text(j.data.conversionEventId));
   const jobsMaking = group(facts.jobs, (j) => text(j.output?.conversionEventId));
   const jobsByLead = group(facts.jobs, (j) => text(j.data.leadId));
+  const jobsBySalesforce = group(facts.jobs, (j) => text(j.data.changeId));
+  const salesforceByEvent = group(facts.salesforce, (c) => c.conversionEventId);
 
   // Visits.
   for (const session of facts.sessions) {
@@ -198,7 +217,9 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       const contact: Base = { ...base, hop: "hubspot_contacts" };
       const staged =
         (changesByLead.get(lead.id) ?? []).some((c) => stageOfChange(c, showedStageIds)) ||
-        (eventsByLead.get(lead.id) ?? []).some((e) => e.crmEventId !== null);
+        (eventsByLead.get(lead.id) ?? []).some(
+          (e) => e.crmEventId !== null || salesforceByEvent.has(e.id),
+        );
       if (staged) passed(contact);
       else if (lead.purged) excluded(contact, "privacy_deleted");
       else if (lead.disposition && lead.disposition !== "qualified")
@@ -266,6 +287,67 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       );
   }
 
+  // Salesforce changes, at the same hop. One conversion per record and stage: the first change that points
+  // at it passed, unless a HubSpot change made it; the others repeat it.
+  const counted = new Set<string>();
+  for (const change of facts.salesforce) {
+    const lead = change.leadId ? leadById.get(change.leadId) : undefined;
+    const made = change.conversionEventId ? eventById.get(change.conversionEventId) : undefined;
+    const stage = options.salesforce ? salesforceStage(change, options.salesforce) : null;
+    const vertical = (lead?.site?.vertical ?? "b2b_saas") as SiteVertical;
+    const recordId = `sf:${change.id}`;
+    const base: Base = {
+      hop: "stage_events",
+      clickDate: made?.clickAt
+        ? date(made.clickAt)
+        : lead
+          ? leadDate(lead)
+          : date(change.occurredAt),
+      action: made?.action ?? (stage ? stageConversion(vertical, stage).action : "all"),
+      destination: "all",
+      recordId,
+    };
+    if (made) {
+      if (made.crmEventId !== null || counted.has(made.id)) excluded(base, "already_counted");
+      else passed(base);
+      counted.add(made.id);
+      continue;
+    }
+    if (lead?.purged) {
+      excluded(base, "privacy_deleted");
+      continue;
+    }
+    // A gap converts nothing and carries no stage: what it hid is for a person to check.
+    if (change.rereadStatus) {
+      lost(base, "salesforce_gap");
+      continue;
+    }
+    const jobs = jobsBySalesforce.get(change.id.toString()) ?? [];
+    const outcome =
+      change.outcome ??
+      text(jobs.map((j) => j.output).find((o) => o?.outcome === "skipped")?.reason);
+    if (jobs.some(isLive)) lost(base, "recording_pending");
+    else if (outcome === "own_change") excluded(base, outcome, SALESFORCE_MAPPING_VERSION);
+    else if (outcome === "not_a_sales_user") excluded(base, outcome, SALESFORCE_MAPPING_VERSION);
+    else if (outcome === "no_stage_change")
+      excluded(base, "no_rule_for_change", SALESFORCE_MAPPING_VERSION);
+    else if (outcome === "privacy_deleted") excluded(base, outcome);
+    else if (outcome === "not_linked") lost(base, "salesforce_record_not_linked");
+    else if (outcome === "no_site") lost(base, outcome);
+    else if (outcome) lost(base, `recording_failed:${code(outcome)}`);
+    else if (jobs.some(isDead)) lost(base, withClass("recording_dead_lettered", jobs));
+    else if (options.salesforce && !stage)
+      excluded(base, "no_rule_for_change", SALESFORCE_MAPPING_VERSION);
+    else if (recent(change.occurredAt)) lost(base, "too_recent");
+    else
+      noCause(
+        base,
+        options.salesforce
+          ? "a Salesforce stage change with no conversion, no queued job and no recorded reason"
+          : "a Salesforce change with no recorded reason (no Salesforce settings were given)",
+      );
+  }
+
   // A web form's own `lead` conversion is written in the lead's transaction: it can't be missing.
   for (const lead of facts.leads) {
     if (lead.source !== "web_form" || lead.purged) continue;
@@ -326,6 +408,9 @@ export function classify(facts: Facts, options: ClassifyOptions): Classified {
       ...(jobsByEvent.get(event.id) ?? []),
       ...(jobsMaking.get(event.id) ?? []),
       ...(event.crmEventId === null ? [] : (jobsByChange.get(event.crmEventId.toString()) ?? [])),
+      ...(salesforceByEvent.get(event.id) ?? []).flatMap(
+        (c) => jobsBySalesforce.get(c.id.toString()) ?? [],
+      ),
     ].filter((j) => j.queue === QUEUE[destination]);
     const live = jobs.some(isLive);
     const dead = !live && jobs.some(isDead);

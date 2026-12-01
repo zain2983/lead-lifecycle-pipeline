@@ -1,9 +1,17 @@
-import { CURRENCY, conversionEventId, conversionValue, ROUTING_RULE_VERSION } from "@repo/core";
+import {
+  AD_DESTINATIONS,
+  type AdDestinationName,
+  CURRENCY,
+  conversionEventId,
+  conversionValue,
+  ROUTING_RULE_VERSION,
+} from "@repo/core";
 import type { ConversionEvent, Lead, Prisma, Site } from "@repo/db";
 import { CONVERSION_QUEUES, type PgBoss, prismaTxDb } from "@repo/queue";
 import { decisionsAtRecording } from "./events.ts";
 import { leadFacts } from "./facts.ts";
 import { sendJob } from "./jobs.ts";
+import { isRepeatSubmission } from "./repeat.ts";
 
 export interface WebsiteLeadInput {
   /** The transaction that made the lead, its consent record and its session: all commit together. */
@@ -31,7 +39,11 @@ export async function recordWebsiteLead(input: WebsiteLeadInput): Promise<Websit
   if (!lead.browserEventId)
     throw new TypeError("recordWebsiteLead: the lead has no browser event ID");
   const facts = await leadFacts(tx, lead, null, now);
-  const decisions = decisionsAtRecording(site, "lead", lead.submittedAt, facts, now);
+  const repeats: Partial<Record<AdDestinationName, boolean>> = {};
+  for (const destination of AD_DESTINATIONS) {
+    repeats[destination] = await isRepeatSubmission(tx, lead, destination);
+  }
+  const decisions = decisionsAtRecording(site, "lead", lead.submittedAt, facts, now, repeats);
   const amount = conversionValue({
     vertical: site.vertical,
     sensitive: site.sensitive,

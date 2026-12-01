@@ -140,7 +140,7 @@ describe("a seeded month", () => {
       where: { id: report.runId as string },
       include: { rows: true },
     });
-    expect(run).toMatchObject({ status: "completed", unexplainedGap: 0, ruleVersion: "recon-1" });
+    expect(run).toMatchObject({ status: "completed", unexplainedGap: 0, ruleVersion: "recon-2" });
     expect(run.rows.length).toBe(report.rows.length);
     expect(run.rows.reduce((n, r) => n + r.count, 0)).toBe(
       report.rows.reduce((n, r) => n + r.count, 0),
@@ -188,6 +188,20 @@ describe("a seeded month", () => {
       writeFileSync(process.env.TEST_TRACE_FILE, text);
     }
   });
+
+  it("shows every record once per person, repeat submissions included (R10)", async () => {
+    const all = await trace(prisma, {
+      ...options,
+      sample: 100_000,
+      simulatorSourceIds: new Map([[world.portalId.toString(), [SIMULATOR_SOURCE_ID]]]),
+    });
+    const repeats = report.rows.filter(
+      (r) => r.hop === "conversion_events" && r.reason === "repeat_submission",
+    );
+    expect(repeats.length).toBeGreaterThan(0);
+    expect(all.records.length).toBeGreaterThan(200);
+    expect(all.records.filter((r) => r.checks.appears_once.verdict === "fail")).toEqual([]);
+  }, 120_000);
 
   it("reports a record nothing explains, instead of putting it in a bucket", async () => {
     // A sales stage change that arrives with no queued job: the intake lost it.

@@ -8,6 +8,7 @@ import { fileSha256, formatAdjustmentTime, renderRetractionFile } from "../src/a
 import { type PrepareOptions, prepareCorrections } from "../src/prepare.ts";
 import { batchFingerprint, decideBatch, itemRecord, loadBatch } from "../src/review.ts";
 import { checkRestatements, exportBatch, recordUpload, submitRestatements } from "../src/submit.ts";
+import { recordUploadResults, recordUploadStatus } from "../src/upload-results.ts";
 
 // Real Postgres and the real delivery code, against fake destinations. Every click ID is synthetic.
 let world: World;
@@ -210,6 +211,93 @@ describe("a confirmed-spam lead (Phase 12's done-when)", () => {
       reason: "lead_retracted",
     });
     expect(world.google.ingests).toHaveLength(sends);
+  });
+});
+
+describe("Google's answer to an uploaded file", () => {
+  /** An approved retraction batch of two recorded conversions, with its upload recorded. */
+  async function uploadedBatch() {
+    for (const seed of [11, 12]) {
+      const { leadId } = await delivered({ seed });
+      await approvedProposal(leadId);
+    }
+    later(25);
+    const batch = (await prepare()).batches.find((b) => b.destination === "google");
+    const batchId = batch?.id as string;
+    await approve(batchId);
+    const lines = (await readFile(batch?.filePath as string, "utf8")).trimEnd().split("\n");
+    await recordUpload(world.prisma, batchId, world.clock.now);
+    /** The uploaded file with a Results column, as the help page describes the download. */
+    const resultFile = (...results: string[]) =>
+      [
+        `${lines[0]},Results`,
+        ...lines.slice(1, results.length + 1).map((line, i) => `${line},${results[i]}`),
+      ].join("\r\n");
+    const statuses = async () =>
+      (await loadBatch(world.prisma, batchId))?.items.map((item) => ({
+        status: item.status,
+        upload: itemRecord(item.result).upload as { resultText?: string; source?: string },
+      }));
+    const events = lines.slice(1).map((line) => line.split(",")[0] as string);
+    return { batchId, resultFile, statuses, events };
+  }
+  const record = (batchId: string, content: string, successText?: string) =>
+    recordUploadResults(world.prisma, batchId, {
+      content,
+      fileSha256: fileSha256(content),
+      successText,
+    });
+
+  it("records each row's words, and a status only against the success text a person gave", async () => {
+    const { batchId, resultFile, statuses } = await uploadedBatch();
+    const file = resultFile("Imported", '"Failed: ""click"" not found, see row"');
+    const blind = await record(batchId, file);
+    expect(blind.items.map((i) => i.status)).toEqual(["submitted", "submitted"]);
+    const answer = await record(batchId, file, "Imported");
+    expect(answer.unanswered).toBe(0);
+    const stored = (await statuses()) ?? [];
+    expect(stored.map((s) => [s.status, s.upload.resultText]).sort()).toEqual([
+      ["applied", "Imported"],
+      ["rejected", 'Failed: "click" not found, see row'],
+    ]);
+    expect(stored[0]?.upload.source).toBe("result_file");
+  });
+
+  it("leaves a row the file says nothing about submitted", async () => {
+    const { batchId, resultFile, statuses } = await uploadedBatch();
+    expect((await record(batchId, resultFile("Imported"), "Imported")).unanswered).toBe(1);
+    expect((await statuses())?.map((s) => s.status).sort()).toEqual(["applied", "submitted"]);
+    // An empty cell is no answer either.
+    await record(batchId, resultFile("Imported", ""), "Imported");
+    expect((await statuses())?.map((s) => s.status).sort()).toEqual(["applied", "submitted"]);
+  });
+
+  it("changes nothing for another batch's row, a duplicate, or a file without results", async () => {
+    const { batchId, resultFile, statuses } = await uploadedBatch();
+    const good = resultFile("Imported", "Imported");
+    const stranger = `${good}\r\nnot-ours,synthetic_mql,x,RETRACT,,,Imported`;
+    await expect(record(batchId, stranger, "Imported")).rejects.toThrow(/isn't in this batch/);
+    const twice = `${good}\r\n${good.split("\r\n")[1]}`;
+    await expect(record(batchId, twice, "Imported")).rejects.toThrow(/two rows/);
+    await expect(record(batchId, "General error: bad file\n", "Imported")).rejects.toThrow(
+      /first line is: General error/,
+    );
+    expect((await statuses())?.map((s) => s.status)).toEqual(["submitted", "submitted"]);
+  });
+
+  it("takes one row's outcome from a person, with what they saw", async () => {
+    const { batchId, statuses, events } = await uploadedBatch();
+    const event = await world.prisma.conversionEvent.findUniqueOrThrow({
+      where: { eventId: events[0] },
+    });
+    await recordUploadStatus(world.prisma, batchId, {
+      conversionEventId: event.id,
+      status: "rejected",
+      note: "the Uploads page showed an error for someone@example.com",
+    });
+    const stored = (await statuses()) ?? [];
+    expect(stored.map((s) => s.status).sort()).toEqual(["rejected", "submitted"]);
+    expect(JSON.stringify(stored)).not.toContain("someone@example.com");
   });
 });
 

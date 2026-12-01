@@ -8,7 +8,11 @@ import { loadEnv } from "@repo/core";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { handleDecision } from "../lib/sim/decision.ts";
-import { APPROVAL_SECRET_HEADER, handleApprovalNotification } from "../lib/sim/notification.ts";
+import {
+  APPROVAL_SECRET_HEADER,
+  APPROVAL_TIMESTAMP_HEADER,
+  handleApprovalNotification,
+} from "../lib/sim/notification.ts";
 
 // /api/sim/approvals and /api/console/approvals/{id} against a real Postgres (PLAN Phase 5, steps 5 and 6).
 const portalId = 900000553n;
@@ -81,12 +85,17 @@ const body = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function notify(payload: unknown, header: string | null = secret) {
+function notify(
+  payload: unknown,
+  header: string | null = secret,
+  timestamp: string | null = String(Date.now()),
+) {
   const request = new Request("http://localhost:3100/api/sim/approvals", {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...(header === null ? {} : { [APPROVAL_SECRET_HEADER]: header }),
+      ...(timestamp === null ? {} : { [APPROVAL_TIMESTAMP_HEADER]: timestamp }),
     },
     body: typeof payload === "string" ? payload : JSON.stringify(payload),
   });
@@ -102,6 +111,17 @@ const approvals = () => prisma.approval.findMany({ where: { agentRun: { proposal
 describe("POST /api/sim/approvals", () => {
   it.each([null, "wrong", `${secret}x`])("refuses the secret %s and stores nothing", async (h) => {
     expect((await notify(body(), h)).status).toBe(401);
+    expect(await approvals()).toHaveLength(0);
+  });
+
+  it.each([
+    ["no timestamp", () => null],
+    ["a six-minute-old one", () => String(Date.now() - 6 * 60_000)],
+    ["one from the future", () => String(Date.now() + 6 * 60_000)],
+    ["seconds instead of milliseconds", () => String(Math.floor(Date.now() / 1000))],
+    ["words", () => "now"],
+  ])("refuses %s and stores nothing", async (_name, timestamp) => {
+    expect((await notify(body(), secret, timestamp())).status).toBe(401);
     expect(await approvals()).toHaveLength(0);
   });
 

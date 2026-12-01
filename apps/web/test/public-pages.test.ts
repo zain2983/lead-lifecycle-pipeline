@@ -33,8 +33,7 @@ describe("pages that read the database", () => {
 
   it.each(behindPasscode)("$route asks for the passcode, in the proxy and on the page", (page) => {
     expect(page.source).toContain("await requireAdmin();");
-    const base = page.route.replace("/[id]", "");
-    expect(config.matcher.some((matcher) => matcher.replace("/:path*", "") === base)).toBe(true);
+    expect(config.matcher.some((m) => page.route.startsWith(m.replace(":path*", "")))).toBe(true);
   });
 });
 

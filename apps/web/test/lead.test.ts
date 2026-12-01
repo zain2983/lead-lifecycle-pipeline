@@ -151,7 +151,7 @@ describe("POST /api/lead", () => {
       action: "lead",
       tier: "secondary",
       recordedBy: "website",
-      ruleVersion: "routing-1",
+      ruleVersion: "routing-2",
       currency: "USD",
     });
     for (const queue of [CONVERSION_GOOGLE_QUEUE, CONVERSION_META_QUEUE]) {
@@ -222,6 +222,42 @@ describe("POST /api/lead", () => {
     const concurrent = form();
     const both = await Promise.all([submit(concurrent), submit(concurrent)]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 201]);
+  });
+
+  it("stores a repeat submission and withholds its conversion from both platforms (R10)", async () => {
+    const first = form();
+    await submit(first, { hubspot: undefined });
+    const again = form({ email: String(first.email).toUpperCase() });
+    const answer = await submit(again, { hubspot: undefined });
+    expect(answer).toMatchObject({
+      status: 201,
+      body: { status: "recorded", meta_pixel_allowed: false },
+    });
+    const event = (await leadOf(again.event_id))?.conversionEvents[0];
+    expect(event?.routingDecision).toMatchObject({
+      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-2" },
+      meta: { outcome: "withhold", reason: "repeat_submission" },
+    });
+    const send = async (destination: "google" | "meta", conversionEventId?: string) =>
+      createConversionHandler(destination, {
+        prisma,
+        clientFor: () => {
+          throw new Error("no contact to read");
+        },
+        mappingFor: () => ({ salesSimulatorSourceIds: [], showedStageId: null }),
+        schedule: async () => {},
+        log: () => {},
+      })({ id: "job", data: { kind: "send", conversionEventId } } as unknown as Job<unknown>);
+    // Whichever job runs first, only the first submission can be sent.
+    expect(await send("meta", event?.id)).toMatchObject({
+      state: "not_sent_policy",
+      reason: "repeat_submission",
+    });
+    const original = (await leadOf(first.event_id))?.conversionEvents[0];
+    expect(await send("meta", original?.id)).toMatchObject({
+      state: "pending",
+      reason: "waiting_for_credentials",
+    });
   });
 
   it("fills the session's gaps without overwriting it", async () => {

@@ -169,7 +169,7 @@ describe("the public status page", () => {
   });
 
   it("needs no passcode", () => {
-    expect(config.matcher.some((matcher) => matcher.startsWith("/status"))).toBe(false);
+    expect(config.matcher.some((m) => "/status".startsWith(m.replace(":path*", "")))).toBe(false);
   });
 
   it("says unknown, not zero, when something can't be read", () => {

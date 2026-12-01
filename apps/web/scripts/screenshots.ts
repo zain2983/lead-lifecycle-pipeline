@@ -28,6 +28,17 @@ await context.route("**/*", (route) =>
     ? route.fallback()
     : route.abort(),
 );
+// As in the browser tests (e2e/support.ts): a picture of a page the Content-Security-Policy broke isn't kept.
+const blocked: string[] = [];
+await context.addInitScript(() => {
+  if (location.hostname !== "localhost") return;
+  document.addEventListener("securitypolicyviolation", (event) =>
+    console.error(`CSP-VIOLATION ${event.violatedDirective} ${event.blockedURI}`),
+  );
+});
+context.on("console", (message) => {
+  if (message.text().startsWith("CSP-VIOLATION")) blocked.push(message.text());
+});
 const page = await context.newPage();
 
 let frame = 0;
@@ -103,6 +114,7 @@ await report.setContent(
 );
 await shot("reconciliation-report", report);
 await browser.close();
+if (blocked.length > 0) throw new Error(`blocked by the policy:\n${blocked.join("\n")}`);
 
 const gif = path.join(images, "end-to-end.gif");
 execFileSync("ffmpeg", [

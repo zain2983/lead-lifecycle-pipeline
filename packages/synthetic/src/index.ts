@@ -9,6 +9,7 @@ export {
   type SyntheticCompany,
   type SyntheticSite,
   siteByKey,
+  siteRoutingConfig,
   VERTICALS,
   type Vertical,
 } from "./catalog.ts";
