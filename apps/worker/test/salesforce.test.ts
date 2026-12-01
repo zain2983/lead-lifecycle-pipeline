@@ -26,6 +26,7 @@ import {
   type PgBoss,
 } from "@repo/queue";
 import { createIsolatedSchema, type IsolatedSchema } from "@repo/queue/testing";
+import { reconcile } from "@repo/reconciliation";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { consumeSalesforce, rereadSalesforceGaps } from "../src/salesforce.ts";
 
@@ -383,6 +384,70 @@ describe("an opportunity's stage change", () => {
         job as unknown as Job<unknown>,
       ),
     ).rejects.toThrow(PermanentJobError);
+  });
+});
+
+describe("the reconciliation (recon-2)", () => {
+  it("explains a Salesforce conversion, and every other stage change, at the same hop", async () => {
+    const lead = await world.converted();
+    world.bus.publish(
+      world.stage(lead.opportunity, "Closed Won", {
+        fields: { StageName: "Closed Won", Amount: 100 },
+        commitTimestamp: at("11:00:00"),
+      }),
+      // The same stage again, our own write, a stranger's, a stage that converts nothing, and a gap.
+      world.stage(lead.opportunity, "Closed Won", { commitTimestamp: at("11:05:00") }),
+      world.stage(lead.opportunity, "Meeting Showed", { commitUser: world.integration }),
+      world.stage(lead.opportunity, "Meeting Showed", { commitUser: fakeId("005") }),
+      world.stage(lead.opportunity, "Prospecting"),
+      {
+        entity: "Opportunity",
+        recordIds: [lead.opportunity],
+        changeType: "GAP_UPDATE",
+        commitUser: world.sales,
+      },
+    );
+    await world.consume();
+    await world.work();
+    const [site] = await prisma.lead.findMany({
+      where: { id: lead.id },
+      select: { siteId: true },
+    });
+    const run = (salesforce?: typeof world.config) =>
+      reconcile(prisma, {
+        from: "2026-11-29",
+        to: "2026-11-29",
+        now: new Date("2026-12-05T00:00:00Z"),
+        scope: { siteIds: [site?.siteId as string] },
+        pgBossSchema: schema.schema,
+        salesforce,
+        write: false,
+      });
+    const report = await run(world.config);
+    const hop = report.rows
+      .filter((r) => r.hop === "stage_events")
+      .map((r) => [r.action, r.bucket, r.reason, r.count])
+      .sort((a, b) => String(a).localeCompare(String(b)));
+    expect(report.unaccounted.stage_events).toBeUndefined();
+    expect(report.unexplained.filter((u) => u.hop === "stage_events")).toEqual([]);
+    expect(hop).toEqual(
+      [
+        ["closed_won", "passed", "", 1],
+        ["closed_won", "excluded_by_policy", "already_counted", 1],
+        ["showed", "excluded_by_policy", "own_change", 1],
+        ["showed", "excluded_by_policy", "not_a_sales_user", 1],
+        // The Lead's creation and the opportunity's other stage: no rule for either.
+        ["all", "excluded_by_policy", "no_rule_for_change", 2],
+        ["all", "lost_or_pending", "salesforce_gap", 1],
+      ].sort((a, b) => String(a).localeCompare(String(b))),
+    );
+    // Without the stage settings, a change nothing answered for is said to be unexplained.
+    const blind = await run();
+    expect(blind.unexplained.filter((u) => u.hop === "stage_events").map((u) => u.why)).toEqual(
+      Array(2).fill(
+        "a Salesforce change with no recorded reason (no Salesforce settings were given)",
+      ),
+    );
   });
 });
 

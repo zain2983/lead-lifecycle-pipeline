@@ -5,7 +5,7 @@ import type { ErrorClass } from "@repo/core";
  * "immature" flag, and every gap reason in plain English with what to do about it. A change to a counting
  * rule is a new version.
  */
-export const RECONCILIATION_RULE_VERSION = "recon-1";
+export const RECONCILIATION_RULE_VERSION = "recon-2";
 
 export const HOPS = [
   "sessions",
@@ -37,7 +37,7 @@ export const HOP_QUESTIONS: Record<Hop, { unit: string; passed: string }> = {
   sessions: { unit: "visit", passed: "sent the form" },
   leads: { unit: "lead", passed: "has a HubSpot contact" },
   hubspot_contacts: { unit: "lead with a contact", passed: "has a sales stage change" },
-  stage_events: { unit: "HubSpot change", passed: "recorded as a conversion" },
+  stage_events: { unit: "CRM change", passed: "recorded as a conversion" },
   conversion_events: { unit: "conversion × destination", passed: "released for sending" },
   sent: { unit: "conversion × destination", passed: "the platform took the request" },
   platform_status: {
@@ -92,7 +92,7 @@ export const REASONS: Record<string, ReasonInfo> = {
   privacy_deleted: info("The person's data was deleted on request.", NOTHING),
   not_qualified: info("The lead was triaged as not qualified, so no stage follows.", NOTHING),
   // Excluded by policy: signal design (what counts as a conversion).
-  no_rule_for_change: info("This HubSpot change isn't a conversion in the signal design.", NOTHING),
+  no_rule_for_change: info("This CRM change isn't a conversion in the signal design.", NOTHING),
   not_a_sales_outcome: info(
     "The stage was set by software, not by a person or the sales simulator.",
     "If a person's stage changes show here, check the sales simulator's sourceId list.",
@@ -100,6 +100,19 @@ export const REASONS: Record<string, ReasonInfo> = {
   unapproved_disposition: info(
     "'Qualified' was written through the API without a recorded approval.",
     "Check who writes triage_disposition.",
+  ),
+  own_change: info("This project's own write to Salesforce: it never counts.", NOTHING),
+  not_a_sales_user: info(
+    "The Salesforce stage was changed by someone who isn't a listed sales user, or by software.",
+    "If a salesperson's changes show here, check the sales user list and their change origin.",
+  ),
+  salesforce_record_not_linked: info(
+    "The Salesforce record is linked to no lead of ours, so the stage can't be attributed.",
+    "Check that the lead's email matches; the change is queued again when a link appears.",
+  ),
+  salesforce_gap: info(
+    "Salesforce said something changed without saying what: a stage change may be missing.",
+    "Compare the record in Salesforce with what was recorded.",
   ),
   disposition_not_a_conversion: info("This triage label is not a conversion.", NOTHING),
   correction_candidate: info(
@@ -183,11 +196,11 @@ export const REASONS: Record<string, ReasonInfo> = {
     "Wait, or ask sales whether the pipeline is being updated.",
   ),
   recording_pending: info(
-    "The HubSpot change is waiting in the queue.",
+    "The CRM change is waiting in the queue.",
     "Check that the sweeper or local worker is running.",
   ),
   recording_dead_lettered: info(
-    "Processing the HubSpot change failed every retry.",
+    "Processing the CRM change failed every retry.",
     "Fix the cause, then replay the dead-letter queue.",
   ),
   recording_failed: info(
