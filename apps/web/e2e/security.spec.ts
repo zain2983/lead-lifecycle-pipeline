@@ -32,7 +32,7 @@ test("the banner's choices, the public pages and the console load under the poli
   await page.goto("/sites/saas");
   await page.getByRole("button", { name: "Choose" }).click();
   await page.getByRole("button", { name: "Save choices" }).click();
-  for (const path of ["/", "/scenarios", "/case-studies/agent"]) {
+  for (const path of ["/", "/scenarios", "/case-studies/agent", "/case-studies/conversions"]) {
     expect((await page.goto(path))?.status()).toBe(200);
   }
   const admin = await browser.newContext({
