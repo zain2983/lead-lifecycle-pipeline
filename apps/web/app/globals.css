@@ -197,3 +197,9 @@ main.case {
   padding-top: 0.4rem;
   font-size: 0.9rem;
 }
+
+/* The status page's notes under a table caption. */
+.case caption small {
+  font-weight: 400;
+  color: var(--muted);
+}
