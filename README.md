@@ -67,7 +67,7 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   in-process fakes; what a fake answers is not a platform response. Microsoft and TikTok have no account.
 >   Corrections are never uploaded or sent.
 > - **The agent is local.** It runs on self-hosted Sim on one machine.
-> - **The quote check is narrow.** The running version 6 drops a fact whose quote isn't in the lead. It doesn't check
+> - **The quote check is narrow.** The running version 7 drops a fact whose quote isn't in the lead. It doesn't check
 >   that the words support the value, and no live model answer has yet given it anything to drop.
 > - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
 >   the project's author. One held-out case gets different answers from run to run; three runs a side narrow that

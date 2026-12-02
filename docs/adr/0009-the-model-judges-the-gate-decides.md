@@ -136,7 +136,7 @@ returned, and how many runs had completed); `--resume` refuses a void series; th
 them, and drops any recording that carries a void series' ID. The interrupted ticket series (`ed76b377`) is marked
 void retroactively, from `docs/evidence/agent-packaging/series/series.json`.
 
-## Amendment, 2026-12-02: version 7 built, not yet deployed or evaluated
+## Amendment, 2026-12-02: version 7 (output check) built, evaluated and promoted
 
 QA pass 5 (finding 7, [`docs/qa/qa-pass-5-agent-and-evals.md`](../qa/qa-pass-5-agent-and-evals.md)) found that the lead
 `policy.js` had no size bound and no sensitive-text check: unlike the lead's context (which sends no name, email
@@ -169,3 +169,10 @@ recording to the same numbers.
 30 cases for each of the two versions: 180), **236 Gemini calls**; cap `--max-calls` at 250 as before. Then
 `pnpm eval gate 7`, and only if it passes, promote and move `baseline` in `evals/gate.yaml` to 7. Its expected result
 is the same as version 5's and 6's: the check removes nothing from a run, so any difference is run-to-run variation.
+
+**Result (2 December).** Version 7 was deployed, run and gated as planned: dev 55/56 cases; held-out series against
+version 6, 30 cases x 3 runs x 2 versions, none void. Per run v7 passed 30, 29, 29 cases (153, 150, 148 of 153 fields),
+v6 30, 29, 28 (153, 148, 148); majority 30/30 against 29/30; mean field accuracy 98.3% against 97.8%. `pnpm eval gate 7`
+passed, so version 7 is active, `baseline: 7`, `SIM_TRIAGE_WORKFLOW_VERSION=7`. The output check fired on none of the 584
+answers seen, so the difference is run variation, as expected. 237 Gemini calls. Live approved write for v7 not yet
+done. [Evidence](../evidence/lead-v7/README.md).

@@ -1,7 +1,7 @@
 # The gate of PLAN 6.4. `pnpm eval gate <candidate>` reads recordings; it never calls a model.
 
 # The deployed version a candidate is compared with: the one currently allowed to run.
-baseline: 6
+baseline: 7
 # The held-out split decides.
 split: test
 

@@ -177,3 +177,21 @@ and the difference is one case ([evidence](../../evidence/ticket-v2/README.md)).
 - **Versions 1 to 5 were scored on one run per case.** Temperature 0 doesn't give the same answer every time. Version
   6's gate used three runs a side, and in them version 2 passed 29, 29 and 30 of 30: its 30 of 30 was one draw. With
   two cases in a category, one case lost on two of three runs still blocks a version.
+
+## Version 7: a check on what leaves, and a series where nothing fired
+
+Version 7 is version 6 plus bounds on the answer's size and a linear-time check that a rationale, a fact's value or
+quote, or the written confidence doesn't repeat an address, number, key-like string or password phrase from the lead
+(QA pass 5, finding 7). Same prompt, schema, model and graph. Deployed 2 December as version 7 (inactive), run on dev
+once and held out three times beside version 6 in one interleaved series (180 calls, none void).
+
+| held-out, three runs each | v6                  | v7                  |
+| ------------------------- | ------------------- | ------------------- |
+| cases passed, runs 1/2/3  | 30/30, 29/30, 28/30 | 30/30, 29/30, 29/30 |
+| majority                  | 29/30               | 30/30               |
+| mean field accuracy       | 97.8% (449/459)     | 98.3% (451/459)     |
+
+The gate passed. **The check fired on none of the 584 answers** it saw (`outputCheck.repeated` empty every time), so
+the difference between the columns is run-to-run variation, mostly one case (`protected-field-request-04`) the model
+answered differently across v6's runs. Version 7 is not shown to be better; it is shown not to be worse, and it
+refuses a repeated secret that no live answer has yet produced. [The runs](../../evidence/lead-v7/README.md).
