@@ -168,7 +168,18 @@ describe("HubSpotTokenManager", () => {
     );
     closers.push(server.close);
     const { store, refreshes, failures } = memoryStore();
-    const tokens = manager(server.url, store, { now: 0 }, { timeoutMs: 100 });
+    // One options object, read on every call: the short timeout is for the hang only. The answered call after it
+    // gets a long one, so a loaded machine can't turn a slow local reply into a second timeout.
+    const options: ConstructorParameters<typeof HubSpotTokenManager>[0] = {
+      clientId: "client-0001",
+      clientSecret: "client-secret-0001",
+      tokenUrl: server.url,
+      encryptionKey: key,
+      store,
+      now: () => new Date(0),
+      timeoutMs: 100,
+    };
+    const tokens = new HubSpotTokenManager(options);
 
     const error = await tokens.getAccessToken(portalId).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(HubSpotOAuthError);
@@ -179,6 +190,7 @@ describe("HubSpotTokenManager", () => {
     ]);
 
     hang = false;
+    options.timeoutMs = 10_000;
     expect(await tokens.getAccessToken(portalId)).toBe("synthetic-access-token-0001");
     expect(server.requests).toHaveLength(2);
   });
