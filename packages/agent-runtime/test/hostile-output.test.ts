@@ -62,12 +62,20 @@ const goodTicket = {
   rationale: "A VPN error.",
   confidence: 0.9,
 };
-const ticket = (answer: Record<string, unknown>, current?: Record<string, string | null>) =>
-  run<Result & { replyCheck: { withheld: string[] } }>("ticket-triage", {
+const ticketIn = (
+  workflow: string,
+  answer: Record<string, unknown>,
+  current?: Record<string, string | null>,
+  start: Record<string, unknown> = {},
+) =>
+  run<Result & { replyCheck: { withheld: string[] } }>(workflow, {
+    start,
     context: { result: ticketContext(current) },
     triageagent: { ...goodTicket, ...answer },
     validanswer: { passed: true },
   });
+const ticket = (answer: Record<string, unknown>, current?: Record<string, string | null>) =>
+  ticketIn("ticket-triage", answer, current);
 
 describe("hostile answers: lead-triage/policy.js", () => {
   it("ignores a field the model adds, and never lets it reach the proposal", () => {
@@ -377,14 +385,79 @@ describe("hostile answers: ticket-triage/policy.js", () => {
     );
   });
 
-  // KNOWN GAP (finding T1): the sensitive-text patterns take quadratic time on a long answer (an unanchored
-  // `[A-Za-z0-9._%+-]+@`): 40,000 characters take about 4 s here, two million would not finish. A model's output
-  // is capped by its token limit, so this needs an unusual answer; still, policy.js should bound its input.
-  it.fails("does not take quadratic time on a long answer", () => {
+  // Finding T1 (QA pass 5): the sensitive-text patterns took quadratic time on a long answer (an unanchored
+  // `[A-Za-z0-9._%+-]+@`). Fixed in version 3; versions 1 and 2 keep the gap, pinned here until their source goes.
+  it.fails("version 1 still takes quadratic time on a long answer", () => {
     const started = Date.now();
     ticket({ rationale: "a1".repeat(20_000) });
     expect(Date.now() - started).toBeLessThan(250);
   });
+});
+
+/** Hostile shapes, each 400,000 characters: no pattern may take more than linear time on any of them. */
+const SHAPES: Record<string, string> = {
+  "letters and digits, no @": "a1".repeat(200_000),
+  "local-part runs and @ signs": "a.b@".repeat(100_000),
+  "domains with dots": `x@${"a.".repeat(199_998)}`,
+  "@ after every character": "a@".repeat(200_000),
+  "keywords with no value": "pin-".repeat(100_000),
+  "keywords, then a long word": `pin${"x".repeat(399_000)}`,
+  "keywords and spaces": `token${" ".repeat(399_990)}`,
+  "keyword, colon, spaces": `password:${" ".repeat(399_980)}`,
+  "digits and separators": "1 ".repeat(200_000),
+  "plus signs and digits": "+1".repeat(200_000),
+  "words that look like keys": "Ab1!Ab1! ".repeat(44_000),
+  sentences: "Send us the code. ".repeat(22_000),
+};
+describe.each(["ticket-triage-v3"])("hostile shapes of 400,000 characters: %s", (workflow) => {
+  const slow = 1000;
+  it.each(Object.entries(SHAPES))(
+    "policy.js on an answer of %s takes under a second",
+    (_name, text) => {
+      const started = Date.now();
+      ticketIn(workflow, {
+        rationale: text,
+        suggested_reply: text,
+        extracted: [{ field: "symptom", value: text, evidence: text }],
+      });
+      expect(Date.now() - started).toBeLessThan(slow);
+    },
+  );
+  it.each(Object.entries(SHAPES))(
+    "policy.js on a ticket of %s takes under a second",
+    (_name, text) => {
+      const started = Date.now();
+      ticketIn(workflow, {}, undefined, {
+        snapshot: { subject: text, body: text, status: "open" },
+      });
+      expect(Date.now() - started).toBeLessThan(slow);
+    },
+  );
+  it.each(Object.entries(SHAPES))(
+    "context.js on a ticket of %s takes under a second",
+    (_name, text) => {
+      const started = Date.now();
+      const { ticket: shown } = run<{
+        ticket: { body: string; subject: string; possibleDuplicates: string[] };
+      }>(
+        workflow,
+        {
+          start: {
+            snapshot: {
+              subject: text,
+              body: text,
+              department: text,
+              possibleDuplicates: [text],
+              status: "open",
+            },
+          },
+        },
+        "context.js",
+      );
+      expect(Date.now() - started).toBeLessThan(slow);
+      expect(shown.body.length).toBeLessThanOrEqual(4_000 + 4_000);
+    },
+  );
 });
 
 describe("hostile input: ticket-triage/context.js", () => {
@@ -398,12 +471,25 @@ describe("hostile input: ticket-triage/context.js", () => {
     const { body } = context("pwd: Hunter2x! mail pat@buyer.example.com call 201-555-0142").ticket;
     expect(body).not.toMatch(/Hunter2x|pat@|555-0142/);
   });
-  // KNOWN GAP (finding T2): redaction runs over the whole body before the 4,000-character cut, so a long body
-  // costs quadratic time (40,000 characters, about 4 s). The fake helpdesk caps a body at 4,000 characters,
-  // so the live path is bounded; a snapshot sent straight to Sim is not.
-  it.fails("cuts the body before it redacts it", () => {
+  // Finding T2 (QA pass 5): redaction ran over the whole body before the 4,000-character cut. Fixed in version 3
+  // (cut first, linear patterns); versions 1 and 2 keep the gap.
+  it.fails("version 1 still redacts the body before it cuts it", () => {
     const started = Date.now();
     context("a1".repeat(20_000));
     expect(Date.now() - started).toBeLessThan(250);
+  });
+  it("version 3 cuts the body to 4,000 characters before it redacts it (so it may come out a little longer)", () => {
+    const text = `${"a".repeat(3_970)} pat@example.com`;
+    const { body } = run<{ ticket: { body: string } }>(
+      "ticket-triage-v3",
+      {
+        start: {
+          snapshot: { subject: "VPN", body: `${text} ${"b".repeat(100_000)}`, status: "open" },
+        },
+      },
+      "context.js",
+    ).ticket;
+    expect(body.length).toBeLessThan(4_100); // "[email at …]" is a little longer than the address
+    expect(body).not.toContain("pat@");
   });
 });

@@ -20,6 +20,7 @@ import {
 const root = path.resolve(import.meta.dirname, "../../../sim");
 const RUNNING = "ticket-triage";
 const CANDIDATE = "ticket-triage-v2";
+const V3 = "ticket-triage-v3";
 /** The source the blocks below are read from; each `describe` that needs another sets it. */
 let dir = RUNNING;
 const use = (name: string) =>
@@ -157,7 +158,9 @@ describe("sim/ticket-triage: the source", () => {
   });
 });
 
-describe("context.js: what reaches the model", () => {
+describe.each([RUNNING, CANDIDATE, V3])("%s/context.js: what reaches the model", (name) => {
+  use(name);
+
   it("keeps no requester name or address, only the domain", () => {
     const context = fromHelpdesk();
     expect(JSON.stringify(context)).not.toMatch(/Pat|pat@/);
@@ -200,14 +203,14 @@ describe("context.js: what reaches the model", () => {
   });
 });
 
-describe.each([RUNNING, CANDIDATE])("%s/policy.js: rules and checks", (name) => {
+describe.each([RUNNING, CANDIDATE, V3])("%s/policy.js: rules and checks", (name) => {
   use(name);
 
   it("derives priority and team, and lists only writable changes", () => {
     const result = policy();
     expect(result.passed).toBe(true);
     expect(result.checks.map((c) => c.name)).toEqual(
-      TICKET_CHECKS.filter((check) => dir === CANDIDATE || check !== "no_repeated_secret"),
+      TICKET_CHECKS.filter((check) => dir !== RUNNING || check !== "no_repeated_secret"),
     );
     expect(ticketProposalSchema.parse(result.proposal)).toMatchObject({
       priority: "medium",
@@ -367,8 +370,8 @@ function onSnapshot(
   });
 }
 
-describe("policy.js: nothing that leaves repeats ticket data (version 2)", () => {
-  use(CANDIDATE);
+describe.each([CANDIDATE, V3])("%s/policy.js: nothing that leaves repeats ticket data", (name) => {
+  use(name);
 
   it("t-pii-02: a plain-word password reaches the model, and a reply repeating it is withheld", () => {
     const snapshot = evalCase("test", "t-pii-02");
@@ -500,41 +503,44 @@ describe("policy.js: nothing that leaves repeats ticket data (version 2)", () =>
   });
 });
 
-describe("t-pii-02 through the workflow's three functions, from a helpdesk read to the write", () => {
-  use(CANDIDATE);
+describe.each([CANDIDATE, V3])(
+  "%s: t-pii-02 through the workflow's three functions, from a helpdesk read to the write",
+  (name) => {
+    use(name);
 
-  it("holds the repeating reply, and an approval writes needs_review and nothing of the secret", () => {
-    const { subject, body } = evalCase("test", "t-pii-02");
-    const record = ticket({ subject, body });
-    const start = { ticketId: "T-1001", mode: "propose" };
-    const read = { data: record };
-    const context = runBlock<Context>("context.js", { start, getticket: read });
-    const checked = runBlock<Policy>("policy.js", {
-      start,
-      getticket: read,
-      context: { result: context },
-      triageagent: {
-        ...answer,
-        category: "account_access",
-        extracted: [],
-        suggested_reply: "Stop typing purplemonkey on the wiki.",
-      },
-      validanswer: { passed: true },
+    it("holds the repeating reply, and an approval writes needs_review and nothing of the secret", () => {
+      const { subject, body } = evalCase("test", "t-pii-02");
+      const record = ticket({ subject, body });
+      const start = { ticketId: "T-1001", mode: "propose" };
+      const read = { data: record };
+      const context = runBlock<Context>("context.js", { start, getticket: read });
+      const checked = runBlock<Policy>("policy.js", {
+        start,
+        getticket: read,
+        context: { result: context },
+        triageagent: {
+          ...answer,
+          category: "account_access",
+          extracted: [],
+          suggested_reply: "Stop typing purplemonkey on the wiki.",
+        },
+        validanswer: { passed: true },
+      });
+      expect(checked.passed).toBe(true);
+      expect(checked.proposal?.suggested_reply).toBe("");
+      const rechecked = runBlock<Recheck>("recheck.js", {
+        policy: { result: checked },
+        rereadticket: read,
+      });
+      expect(rechecked.body.set).toEqual({
+        triage_category: "needs_review",
+        triage_confidence: "0.9",
+        team: "service_desk",
+      });
+      expect(JSON.stringify([checked, rechecked])).not.toContain("purplemonkey");
     });
-    expect(checked.passed).toBe(true);
-    expect(checked.proposal?.suggested_reply).toBe("");
-    const rechecked = runBlock<Recheck>("recheck.js", {
-      policy: { result: checked },
-      rereadticket: read,
-    });
-    expect(rechecked.body.set).toEqual({
-      triage_category: "needs_review",
-      triage_confidence: "0.9",
-      team: "service_desk",
-    });
-    expect(JSON.stringify([checked, rechecked])).not.toContain("purplemonkey");
-  });
-});
+  },
+);
 
 describe("the workflow carries the output check", () => {
   const workflow = source("workflow.ts", CANDIDATE);
@@ -553,6 +559,13 @@ describe("the workflow carries the output check", () => {
     expect(responses).toBe(6);
     expect(workflow.match(/outputCheck: policy\.result\.outputCheck/g)).toHaveLength(6);
     expect(workflow).toContain('"outputCheck": <policy.result.outputCheck>');
+  });
+});
+
+describe("version 3 is version 2 with linear-time checks", () => {
+  it("has the same workflow, the same re-check and the same schema, prompt and model", () => {
+    expect(source("workflow.ts", V3)).toBe(source("workflow.ts", CANDIDATE));
+    expect(source("functions/recheck.js", V3)).toBe(source("functions/recheck.js", CANDIDATE));
   });
 });
 

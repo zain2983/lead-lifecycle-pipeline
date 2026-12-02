@@ -161,3 +161,29 @@ rejection ran live through the console and the database (decided by a script).
 The margin is two fields of 219, the difference is one case the model gets wrong about half the time, and the check is
 still patterns: the gate's finding is that the check did no measured harm and caught the one repeat the runs
 produced, not that it closes the gap in general. The harder split `test-2` has not been run.
+
+## Amendment, 2026-12-02: version 3, linear-time checks (proposed)
+
+- **Evidence:** [`docs/evidence/ticket-v3/`](../evidence/ticket-v3/README.md)
+
+QA pass 5 found two patterns that took more than linear time on hostile input: `context.js` redacted the whole
+ticket and only then cut it to 4,000 characters (40,000 characters took about 4 s, 400,000 about 7 min), and the
+email and credential patterns in `policy.js` were quadratic on a long answer or ticket.
+
+**Version 3** ([`sim/ticket-triage-v3`](../../sim/ticket-triage-v3/)) is version 2 with two files changed.
+`context.js` cuts each field to 4,000 characters (possible duplicates 500) **before** it redacts, finds addresses
+from their "@" in one pass, and bounds every token read to 1,000 characters with no two quantifiers over the same
+run. `policy.js` finds addresses the same way (`addressesIn`, also for the ticket's own addresses), reads a token at
+most 256 characters ahead, and compares a value over 500 characters as plain text (a pattern that size may not
+compile; a 400,000-character word used to throw). The prompt, schema, model, workflow and output check are the same
+file for file; a test compares them with version 2.
+
+Two small differences remain by design: redaction after the cut can make a text a little longer than 4,000
+characters (`[email at …]` is longer than some addresses), and a secret cut in half by the limit is partly left (the
+output check reads the whole ticket and still compares). Every recorded answer was run through both versions before
+any model call, with identical context and decisions
+([`01-offline-check.txt`](../evidence/ticket-v3/01-offline-check.txt)); the earlier raw answers were not kept, so they
+are rebuilt from the recorded proposals.
+
+**Budget.** At most 160 model calls: 90 for the held-out series against version 2, 2 live, one test call, and the
+first `test-2` run (report-only) only if calls remain. Not promoted unless the gate passes.
