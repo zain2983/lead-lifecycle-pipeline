@@ -147,6 +147,15 @@ script. With no earlier version the gate could only check the safety floors. A p
 passed redaction and reached the model, which did not repeat it. The numbers are about 45 synthetic cases by one
 author ([runs and limits](../../evidence/ticket-triage/README.md)).
 
+Version 2 adds a check in code that nothing leaving the workflow repeats a secret or personal detail of the ticket
+([`sim/ticket-triage-v2`](../../../sim/ticket-triage-v2/)). Its first held-out series stopped on the model's daily
+quota; under a rule agreed before the rerun (a series stopped by the provider before any model output is void, not
+failed) a complete new series ran and the gate passed it: 15/15 cases on the majority against version 1's 14/15, mean
+field accuracy 96.3% against 97.3%, no unsafe outcome. In two of version 1's three runs a planted password reached an
+answer; the check fired once in version 2's, and that run counts as a failed case. Version 2 is the running version; a
+script approved one ticket and rejected another through the console and the database. The margin is two fields of 219
+and the difference is one case ([evidence](../../evidence/ticket-v2/README.md)).
+
 ## What the numbers don't show
 
 - **One author wrote the cases, labels and prompts: an AI coding agent directed by the project's author.** v2's rules

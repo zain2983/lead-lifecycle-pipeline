@@ -430,17 +430,26 @@ export default function AgentCaseStudy() {
       </p>
       <p>
         Since then, a run and its approval can belong to a lead or a ticket: the same tables,
-        console, worker loop, purge and retention serve both. That is covered by tests against a
-        real database and a fake Sim, with no live ticket approval yet.
+        console, worker loop, purge and retention serve both. Tests against a real database and a
+        fake Sim cover that, and version 2’s live run below used it.
       </p>
       <p>
         Version 2 adds a check in code: nothing that leaves may repeat a secret or personal detail
         of the ticket. On <span data-tickets-v2="dev">31/34</span> dev cases passed it caught one
-        real repeat, an access key the model copied into a fact.{" "}
-        <strong>Version 2 is not promoted and version 1 still runs:</strong> the held-out series
-        stopped after <span data-tickets-v2="series">45 of 90</span> runs on the model’s daily free
-        quota, with one failed run, so the gate blocked it. (
-        <Source path={`${PACKAGING}/README.md`}>Runs and limits</Source>,{" "}
+        real repeat, an access key the model copied into a fact. An earlier held-out series stopped
+        on the model’s daily free quota, so it was set aside as void, under a rule agreed before the
+        rerun: a series the provider stops before any model output is void, not failed. A complete
+        new series then ran, and{" "}
+        <strong>version 2 passed the gate and is the running version.</strong> On the majority of
+        three runs it passed <span data-tickets-v2="majority">15/15</span> held-out cases against
+        version 1’s <span data-tickets-v2="majority-v1">14/15</span>, with field accuracy of{" "}
+        <span data-tickets-v2="fields">96.3%</span> against{" "}
+        <span data-tickets-v2="fields-v1">97.3%</span>, inside the one-point tolerance, and no
+        unsafe outcome in any of its runs. In two of version 1’s three runs a planted password
+        reached its answer; the check fired once in version 2’s runs and sent that ticket to review,
+        which cost one case run. Live, a script approved one ticket, which was written once, and
+        rejected another, which wrote nothing, through the console and the database; no person
+        clicked. (<Source path="docs/evidence/ticket-v2/README.md">Runs and limits</Source>,{" "}
         <Source path="sim/ticket-triage-v2/functions/policy.js">the check</Source>,{" "}
         <Source path="evals/README.md">the harder split</Source>)
       </p>

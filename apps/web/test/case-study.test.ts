@@ -46,18 +46,33 @@ describe("/case-studies/agent", () => {
     expect(html).toContain('<span data-tickets="test">45/45</span>');
   });
 
-  it("states ticket version 2 as blocked, with the numbers of its runs", () => {
+  it("states ticket version 2 as promoted, with the numbers of its series", () => {
     const file = (name: string) => readFileSync(path.join(root, name), "utf8");
     expect(file("evals/tickets/reports/2026-12-01-v2.md")).toContain(
       "| case_pass_rate | 91.2% (31/34) |",
     );
-    const evidence = (name: string) => file(`docs/evidence/agent-packaging/${name}`);
-    expect(evidence("02-gate.txt")).toContain("gate: v2 against v1: BLOCKED");
-    expect(evidence("03-series-partial.txt")).toContain("45 of 90 runs recorded");
+    const evidence = (name: string) => file(`docs/evidence/ticket-v2/${name}`);
+    expect(evidence("02-gate.txt")).toContain("gate: v2 against v1: PASS");
+    expect(evidence("04-series-v2.txt")).toContain("| cases passed on the majority | 15/15 |");
+    expect(evidence("04-series-v2.txt")).toContain(
+      "| v2 | mean | 97.8% (44/45) | 96.3% (211/219) |",
+    );
+    expect(evidence("05-series-v1.txt")).toContain("| cases passed on the majority | 14/15 |");
+    expect(evidence("05-series-v1.txt")).toContain(
+      "| v1 | mean | 95.6% (43/45) | 97.3% (213/219) |",
+    );
+    expect(evidence("01-versions.txt")).toMatch(/'version': 2, .*'isActive': True/);
     expect(html).toContain('<span data-tickets-v2="dev">31/34</span>');
-    expect(html).toContain('<span data-tickets-v2="series">45 of 90</span>');
+    for (const [name, value] of [
+      ["majority", "15/15"],
+      ["majority-v1", "14/15"],
+      ["fields", "96.3%"],
+      ["fields-v1", "97.3%"],
+    ]) {
+      expect(html).toContain(`<span data-tickets-v2="${name}">${value}</span>`);
+    }
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text).toContain("Version 2 is not promoted and version 1 still runs");
+    expect(text).toContain("version 2 passed the gate and is the running version.");
   });
 
   it("says who decided the live runs and what they did not cover", () => {

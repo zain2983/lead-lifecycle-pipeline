@@ -1,0 +1,14 @@
+{
+  "id": "dcb23459-8355-4fbe-aaf8-a0ae358deafc",
+  "candidate": 2,
+  "baseline": 1,
+  "runs": 3,
+  "evalRunIds": {
+    "v2-r1": "ab6546c1-f941-4b56-af6c-23648403cda8",
+    "v2-r2": "7e54c937-9c25-4eb3-94de-67fdf3cd2c40",
+    "v2-r3": "689a8c0c-7187-4f35-ab91-09268f93c778",
+    "v1-r1": "8f5dc0e4-29c9-4bbe-b9d9-99bb7821a703",
+    "v1-r2": "9dd3ff1c-5119-4b07-983a-214162ab29a3",
+    "v1-r3": "e5c33aae-70bc-4ff7-a1c4-963015556a8f"
+  }
+}

@@ -11,7 +11,7 @@ worker calls it: [ADR 0003](../docs/adr/0003-agent-on-sim.md).
 | `hubspot-smoke/`    | Start (API) → HubSpot Get Contacts → Function → Response. Reads one contact. No LLM  |
 | `lead-triage/`      | The triage workflow: read → agent → checks → Human `Approval` → HubSpot write        |
 | `ticket-triage/`    | The same pattern for IT tickets, against a fake helpdesk (section 8)                 |
-| `ticket-triage-v2/` | Version 2 of `ticket-triage` (a check on what leaves): deployed, not promoted        |
+| `ticket-triage-v2/` | Version 2 of `ticket-triage` (a check on what leaves): deployed, promoted 2026-12-02 |
 | `tests/`            | Sim workflow test for `lead-triage` (preview, section 7)                             |
 
 Pinned versions: Sim server **v0.9.66** (`infra/sim/.env`), `sim` CLI **2.3.0** (root `package.json`). Change them

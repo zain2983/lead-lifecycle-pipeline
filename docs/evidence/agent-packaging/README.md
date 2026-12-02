@@ -5,8 +5,11 @@ Run on 2026-12-01 UTC on the author's Mac: self-hosted Sim **v0.9.66**, the `sim
 HubSpot, Supabase, Vercel or Sim Cloud. Design:
 [ADR 0019](../../adr/0019-ticket-triage.md), both amendments.
 
-**Version 2 of `ticket-triage` was not promoted. Version 1 is the running version.** The held-out series stopped
-half way on the model's daily free quota, so version 2's output check runs nowhere but in its evals and tests.
+**Superseded on 2026-12-02: the series below is void, and version 2 was promoted after a complete new series**
+([`ticket-v2`](../ticket-v2/README.md)). What follows is as it stood on 2026-12-01.
+
+Version 2 of `ticket-triage` was not promoted then. The held-out series stopped half way on the model's daily free
+quota, so version 2's output check ran nowhere but in its evals and tests.
 
 ## 1. Approvals for any subject
 

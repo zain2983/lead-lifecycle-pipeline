@@ -15,7 +15,7 @@ import {
 } from "../src/index.ts";
 
 // The workflow's own files, run here against the shared contract, as lead-triage.test.ts does. Two sources:
-// the running version (1), and version 2 with the output check, deployed but not promoted
+// version 1, and version 2 (the running version) with the output check
 // (docs/evidence/agent-packaging). Version 2 has to pass every rule version 1 does.
 const root = path.resolve(import.meta.dirname, "../../../sim");
 const RUNNING = "ticket-triage";
