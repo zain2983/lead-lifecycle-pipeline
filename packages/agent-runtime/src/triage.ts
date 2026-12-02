@@ -117,6 +117,9 @@ export const CHECK_NAMES = [
   "not_opted_out",
   "no_backward_lifecycle",
   "no_health_words",
+  /** From workflow version 7. */
+  "no_sensitive_text",
+  "no_repeated_secret",
 ] as const;
 
 export const triageCheckSchema = z.looseObject({
@@ -144,6 +147,15 @@ export const quoteCheckSchema = z.looseObject({
       evidence: z.string().nullable(),
     }),
   ),
+  downgradedFrom: z.enum(TRIAGE_DISPOSITIONS).nullable(),
+});
+
+/**
+ * Where the answer repeated a secret or personal datum from the lead (from workflow version 7; never the data
+ * itself), and the label it had if that replaced it with `needs_review`.
+ */
+export const outputCheckSchema = z.looseObject({
+  repeated: z.array(z.looseObject({ where: z.string(), kind: z.string() })),
   downgradedFrom: z.enum(TRIAGE_DISPOSITIONS).nullable(),
 });
 
@@ -178,6 +190,8 @@ export const triageRunResultSchema = z.looseObject({
   changes: z.array(triageChangeSchema),
   /** Absent in runs of versions 1 to 4. */
   quoteCheck: quoteCheckSchema.optional(),
+  /** Absent in runs of versions 1 to 6. */
+  outputCheck: outputCheckSchema.optional(),
   /** `written` only: the properties sent to HubSpot. */
   written: z.record(z.string(), z.string()).nullable().optional(),
 });
