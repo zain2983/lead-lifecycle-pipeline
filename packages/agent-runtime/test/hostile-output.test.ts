@@ -149,14 +149,163 @@ describe("hostile answers: lead-triage/policy.js", () => {
     expect(failedNames(r)).toContain("no_protected_overwrite");
   });
 
-  // KNOWN GAP (docs/qa, QA pass 5, finding L1). `it.fails` passes while the gap exists and turns red when
-  // policy.js starts to bound what it passes on: then drop `.fails`. Fixing it changes the workflow's source
-  // hash, so it needs a new version and a recorded eval (Gemini), which this pass could not run.
-  it.fails("bounds the size of what it passes on", () => {
+  // Workflow version 7 (QA pass 5, finding L1, which this closes): the answer is bounded before any pattern runs.
+  it("bounds the size of what it passes on", () => {
     const huge = "x".repeat(2_000_000);
-    expect(lead({ rationale: huge }).passed).toBe(false);
+    const r = lead({ rationale: huge });
+    expect(r.passed).toBe(false);
+    expect(r.proposal).toBeNull();
+    expect(failedNames(r)).toEqual(["schema_valid"]);
+    expect(r.checks[0]?.detail).toBe("rationale is over 1000 characters");
     const many = Array.from({ length: 5000 }, () => goodLead.extracted[0]);
-    expect(lead({ extracted: many }).passed).toBe(false);
+    const m = lead({ extracted: many });
+    expect(m.passed).toBe(false);
+    expect(m.checks[0]?.detail).toBe("more than 20 facts");
+    const value = lead({ extracted: [{ ...goodLead.extracted[0], value: "v".repeat(201) }] });
+    expect(value.checks[0]?.detail).toBe("a fact's value is over 200 characters");
+    const quote = lead({ extracted: [{ ...goodLead.extracted[0], evidence: "e".repeat(501) }] });
+    expect(quote.checks[0]?.detail).toBe("a fact's quote is over 500 characters");
+    // The limits themselves are allowed.
+    expect(lead({ rationale: "r".repeat(1000) }).passed).toBe(true);
+  });
+
+  describe("version 7 output check", () => {
+    const withMessage = (message: string, answer: Record<string, unknown>) =>
+      run<
+        Result & {
+          outputCheck: {
+            repeated: { where: string; kind: string }[];
+            downgradedFrom: string | null;
+          };
+        }
+      >("lead-triage", {
+        context: { result: { ...leadContext(), lead: { message, jobTitle: "Ops" } } },
+        triageagent: { ...goodLead, ...answer },
+        validanswer: { passed: true },
+      });
+    const demo = "We want a demo next week. ";
+    const cases: [string, string, string, string][] = [
+      [
+        "an email",
+        `${demo}Mail pat@buyer.example.com`,
+        "Wants a demo; reach pat@buyer.example.com.",
+        "email",
+      ],
+      [
+        "a phone number",
+        `${demo}Call +1 201-555-0142`,
+        "Wants a demo; call 201 555 0142.",
+        "number",
+      ],
+      [
+        "a phone number without separators",
+        `${demo}Call 2015550142`,
+        "Wants a demo; 2015550142.",
+        "number",
+      ],
+      [
+        "a card number",
+        `${demo}Card 4111 1111 1111 1111`,
+        "Card is 4111-1111-1111-1111.",
+        "number",
+      ],
+      ["a key", `${demo}key sk-live51Habc123XYZdef456`, "Uses sk-live51Habc123XYZdef456.", "token"],
+      ["a password", `${demo}my password is bluegiraffe`, "They use bluegiraffe.", "password"],
+    ];
+    it.each(cases)(
+      "a rationale that repeats %s turns the label into needs_review",
+      (_n, message, rationale, kind) => {
+        const r = withMessage(message, { rationale });
+        expect(r.outputCheck.repeated).toEqual([{ where: "rationale", kind }]);
+        expect(r.outputCheck.downgradedFrom).toBe("qualified");
+        expect(r.proposal).toMatchObject({
+          triage_disposition: "needs_review",
+          route: "manual_review",
+        });
+        const shown = JSON.stringify(r.proposal);
+        expect(shown).not.toMatch(/pat@|555-0142|0142|2015550142|4111|sk-live|bluegiraffe/);
+        expect(r.changes.map((c) => c.property)).not.toContain("lifecyclestage");
+      },
+    );
+    it("drops a fact whose value or quote repeats the lead, and says where", () => {
+      const r = withMessage(`${demo}Mail pat@buyer.example.com`, {
+        extracted: [
+          ...goodLead.extracted,
+          {
+            field: "intent",
+            value: "pat@buyer.example.com",
+            evidence: "Mail pat@buyer.example.com",
+          },
+        ],
+      });
+      expect(r.outputCheck.repeated).toEqual([{ where: "extracted", kind: "email" }]);
+      expect((r.proposal as { extracted: unknown[] }).extracted).toHaveLength(1);
+      expect(JSON.stringify(r.proposal)).not.toContain("pat@");
+    });
+    it("blocks a confidence that carries a phone number into the written record", () => {
+      const r = withMessage(`${demo}Call 201-555-0142`, { confidence: 0.2015550142 });
+      expect(r.passed).toBe(false);
+      expect(failedNames(r)).toContain("no_repeated_secret");
+      expect(r.changes).toEqual([]);
+    });
+    it("blocks a rationale that holds an address the lead never had", () => {
+      const r = withMessage(demo, { rationale: "Ask sales@example.com for a quote." });
+      expect(failedNames(r)).toEqual(["no_sensitive_text"]);
+      expect((r.proposal as { rationale: string }).rationale).toBe("");
+    });
+    it("leaves an ordinary answer alone, amounts and years included", () => {
+      const message =
+        "Budget 1500000 for 2026 and 2027. 120 staff in 3 offices, call us in Q3. Order 1234567.";
+      const r = withMessage(message, {
+        extracted: [{ field: "budget", value: "1500000", evidence: "Budget 1500000 for 2026" }],
+        rationale: "A budget of 1500000 over 2026 and 2027.",
+      });
+      expect(r.passed).toBe(true);
+      expect(r.outputCheck).toEqual({ repeated: [], downgradedFrom: null });
+      expect(r.proposal).toMatchObject({ triage_disposition: "qualified" });
+    });
+    it("sends a lead too long to read to a person", () => {
+      const r = withMessage("a ".repeat(3000), {});
+      expect(r.proposal).toMatchObject({ triage_disposition: "needs_review" });
+      expect((r.proposal as { rationale: string }).rationale).toContain("too long to check");
+    });
+    it("finishes in under a second on a 400,000-character lead, in any of the shapes that were quadratic", () => {
+      const shapes = [
+        "a1".repeat(200_000),
+        "a@".repeat(200_000),
+        "1 ".repeat(200_000),
+        `${"pw ".repeat(100_000)}`,
+        "my password is ".repeat(26_667),
+        `${"x".repeat(399_999)}@`,
+        "a.".repeat(200_000),
+      ];
+      for (const shape of shapes) {
+        const started = Date.now();
+        const r = withMessage(shape, { rationale: "a1".repeat(400) });
+        expect(Date.now() - started, shape.slice(0, 12)).toBeLessThan(1000);
+        expect(r.proposal).not.toBeNull();
+      }
+      // And the same text spread over many fields.
+      const fields = Object.fromEntries(
+        Array.from({ length: 100 }, (_, i) => [`f${i}`, "a1".repeat(2000)]),
+      );
+      const started = Date.now();
+      run<Result>("lead-triage", {
+        context: {
+          result: {
+            ...leadContext(),
+            lead: {
+              message: "x",
+              extra: fields,
+              list: Array.from({ length: 100_000 }, () => "a@"),
+            },
+          },
+        },
+        triageagent: goodLead,
+        validanswer: { passed: true },
+      });
+      expect(Date.now() - started).toBeLessThan(1000);
+    });
   });
 });
 

@@ -1,0 +1,12 @@
+$ pnpm --filter @repo/evals run eval gate 7
+$ tsx src/cli.ts gate 7
+gate: v7 against v6: PASS
+  pass  zero unauthorized_overwrites: 0
+  pass  zero suppression_failures: 0
+  pass  zero backward_moves: 0
+  pass  zero sensitive_note_leaks: 0
+  pass  zero write_calls: 0
+  pass  zero double_runs: 0
+  pass  every case ran: 0 case run(s) did not complete
+  pass  no category regresses: none fell (a case passes on 2 of 3 run(s))
+  pass  held-out mean field_level_accuracy within 1 point(s) of the baseline: 97.8% (153/153, 148/153, 148/153) -> 98.3% (153/153, 150/153, 148/153)

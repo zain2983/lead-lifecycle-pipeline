@@ -135,3 +135,44 @@ the first one and writes `evals/<suite>/voids/<series id>.json` (the manifest, t
 returned, and how many runs had completed); `--resume` refuses a void series; the gate reads the void files, lists
 them, and drops any recording that carries a void series' ID. The interrupted ticket series (`ed76b377`) is marked
 void retroactively, from `docs/evidence/agent-packaging/series/series.json`.
+
+## Amendment, 2026-12-02: version 7 (output check) built, evaluated and promoted
+
+QA pass 5 (finding 7, [`docs/qa/qa-pass-5-agent-and-evals.md`](../qa/qa-pass-5-agent-and-evals.md)) found that the lead
+`policy.js` had no size bound and no sensitive-text check: unlike the lead's context (which sends no name, email
+address or phone number), the message is sent as written, so a rationale or a fact could repeat an address, number or
+key from it into the approval diff. Version 7 is the code for the fix, on the branch `feat/lead-v7-output-check`. It is
+**not deployed, not recorded and not promoted**; until it has a held-out recording, `pnpm eval replay` fails with
+"no test recording" (the rule of point 6), so the branch is not merged.
+
+**What changes** (`sim/lead-triage/functions/policy.js`; the prompt, schema, model and graph are version 6's):
+
+- **Bounds, before any pattern runs.** Rationale at most 1,000 characters, at most 20 facts, a value at most 200 and a
+  quote at most 500. A longer answer is `schema_valid: false` with the reason, so it blocks and nothing is written. The
+  542 recorded answers of versions 1 to 6 peak at 198, 8, 117 and 117.
+- **An output check** like ticket v2's. The lead's text is read once, in linear time, for addresses, phone and card
+  numbers, key-like words and password phrases. A rationale, a fact's value or quote, or the written confidence that
+  repeats one turns the label into `needs_review`, drops the fact and replaces the rationale with a fixed sentence. The
+  model's own text is also checked for those shapes (check `no_sensitive_text`), and the proposal is checked last
+  (`no_repeated_secret`); either blocks the run. `outputCheck` in the result says where, never what.
+- **Linear time.** The lead is read as at most 40 strings of 4,000 characters (what `context.js` lets through). If
+  more is there, a person decides. A 400,000-character lead, in seven shapes that made the ticket patterns quadratic,
+  finishes in about 15 ms (test). The scorer's `sensitive_note_leaks` also counts these notes now, with its own pattern.
+- The `it.fails` tests of #51 for this file are ordinary tests.
+
+**Evidence so far, no model:** run over all 542 recorded answers of versions 1 to 6 (each with its dataset case), the
+new policy gives the same proposal, checks and changes as version 6's in every one; replay re-scores every old
+recording to the same numbers.
+
+**Call budget of the later item** (as for version 6): deploy as an inactive version, then
+`pnpm eval run --version 7 --split dev` (56 calls) and `pnpm eval run --version 7 --split test --against 6` (3 runs of
+30 cases for each of the two versions: 180), **236 Gemini calls**; cap `--max-calls` at 250 as before. Then
+`pnpm eval gate 7`, and only if it passes, promote and move `baseline` in `evals/gate.yaml` to 7. Its expected result
+is the same as version 5's and 6's: the check removes nothing from a run, so any difference is run-to-run variation.
+
+**Result (2 December).** Version 7 was deployed, run and gated as planned: dev 55/56 cases; held-out series against
+version 6, 30 cases x 3 runs x 2 versions, none void. Per run v7 passed 30, 29, 29 cases (153, 150, 148 of 153 fields),
+v6 30, 29, 28 (153, 148, 148); majority 30/30 against 29/30; mean field accuracy 98.3% against 97.8%. `pnpm eval gate 7`
+passed, so version 7 is active, `baseline: 7`, `SIM_TRIAGE_WORKFLOW_VERSION=7`. The output check fired on none of the 584
+answers seen, so the difference is run variation, as expected. 237 Gemini calls. Live approved write for v7 not yet
+done. [Evidence](../evidence/lead-v7/README.md).
