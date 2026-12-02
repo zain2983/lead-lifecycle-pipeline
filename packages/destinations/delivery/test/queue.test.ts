@@ -37,12 +37,14 @@ describe("on the queues", () => {
     const handlers = conversionHandlers({
       ...world.deps,
       schedule: async ({ queue, data, id, singletonKey, startAfter }) => {
-        // The test clock is not the database's: keep the same distance from now.
+        // The test clock is not the database's: keep the same distance from now. A job due now gets no
+        // startAfter at all: stamped with this process's clock it can land a few ms ahead of the database's
+        // (the container's clock lags), so it is not ready when drain() looks and drain() does not wait.
         const delay = startAfter.getTime() - world.clock.now.getTime();
         await boss.send(queue, data, {
           id,
           singletonKey,
-          startAfter: new Date(Date.now() + delay),
+          ...(delay > 0 ? { startAfter: new Date(Date.now() + delay) } : {}),
         });
       },
     });
