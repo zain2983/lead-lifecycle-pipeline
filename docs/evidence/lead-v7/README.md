@@ -29,8 +29,8 @@ That is shown only in the tests.
 
 ## Not done
 
-- **The live approved lead (brief step 5) was not run.** The worktree `.env` holds no HubSpot keys or OAuth install,
-  and I did not copy them from the main checkout. Version 7's live check is therefore still to do.
+- **The live approved and rejected runs were done later the same day** in a separate worktree with the HubSpot keys:
+  [`../lead-v7-live/`](../lead-v7-live/README.md) (2 Gemini calls, not counted in the 237 above).
 - The Sim workflow test (`sim/tests/run-local.py`) was not run.
 
 ## How it was produced

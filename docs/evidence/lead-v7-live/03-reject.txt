@@ -1,0 +1,36 @@
+== tsx lead.ts 2
+{"at":"2026-12-02T13:14:41.992Z","msg":"contact created","status":201,"contactId":"611394770668","createdAt":"2026-12-02T13:14:41.714Z"}
+{"msg":"hubspot event routed","crmEventId":"2","portalId":"248175909","objectId":"611394770668","subscriptionType":"object.creation","attemptNumber":0,"decision":"enqueue","reason":"contact created","queue":"triage","jobId":"829454d6-1095-5113-aba1-3626a832f0f7","jobCreated":true}
+{"at":"2026-12-02T13:14:42.121Z","msg":"intake","received":1,"stored":1,"duplicates":0,"enqueued":1,"purged":0}
+
+== web log
+{"msg":"approval notification","runId":"triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70","outcome":"created","approvalId":"c7419eb4-1e9e-4188-8671-2dc1d5d38a24"}
+{"msg":"approval decision","approvalId":"c7419eb4-1e9e-4188-8671-2dc1d5d38a24","result":"wrong_passcode"}
+{"msg":"approval decision","approvalId":"c7419eb4-1e9e-4188-8671-2dc1d5d38a24","result":"decided"}
+{"msg":"approval decision","approvalId":"c7419eb4-1e9e-4188-8671-2dc1d5d38a24","result":"already_decided"}
+{"msg":"approval decision","approvalId":"c7419eb4-1e9e-4188-8671-2dc1d5d38a24","result":"already_decided"}
+
+== worker log
+{"at":"2026-12-02T13:14:42.870Z","msg":"triage lead upsert","jobId":"829454d6-1095-5113-aba1-3626a832f0f7","crmEventId":"2","portalId":"248175909","contactId":"611394770668","outcome":"created","leadId":"53be3d91-b95a-40a9-87dd-0d6dfd693c7f","propose":"started","agentRunId":"aa70e1b8-d0b2-4845-8851-e21b24846552","runId":"triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70","ms":743}
+{"at":"2026-12-02T13:15:08.125Z","msg":"approval resumed","approvalId":"c7419eb4-1e9e-4188-8671-2dc1d5d38a24","runId":"triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70","resumeRunId":"2d18142d-9f38-4be8-969f-018a0114f9bb","decision":"rejected"}
+{"at":"2026-12-02T13:15:13.205Z","msg":"agent run finished","runId":"triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70","resumeRunId":"2d18142d-9f38-4be8-969f-018a0114f9bb","status":"completed","outcome":"rejected"}
+
+== contact history before the decision
+200 read at 2026-12-02T13:15:03.254Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-02T13:14:41.714Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+
+== node decide.mjs c7419eb4-1e9e-4188-8671-2dc1d5d38a24 reject
+2026-12-02T13:15:03.364Z wrong passcode, reject -> 401 {"result":"wrong_passcode"}
+2026-12-02T13:15:03.376Z reject -> 200 {"result":"decided"}
+2026-12-02T13:15:03.382Z reject again -> 409 {"result":"already_decided"}
+2026-12-02T13:15:03.388Z approve afterwards -> 409 {"result":"already_decided"}
+
+== contact history after the rejection (nothing written)
+200 read at 2026-12-02T13:15:18.400Z
+triage_disposition = null history: []
+triage_confidence = null history: []
+hs_lead_status = null history: []
+lifecyclestage = "lead" history: [{"value":"lead","at":"2026-12-02T13:14:41.714Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
