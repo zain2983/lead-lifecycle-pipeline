@@ -224,7 +224,8 @@ describe("POST /api/webhooks/hubspot: intake (done when)", () => {
     const answer = await deliver(batch);
     const ms = performance.now() - started;
     expect(answer.body).toMatchObject({ stored: 100, duplicates: 0 });
-    expect(ms).toBeLessThan(2_000);
+    // The done-when is 5 s. 2 s held on an idle machine and failed at 2.3 s with every package's tests running.
+    expect(ms).toBeLessThan(5_000);
   });
 });
 

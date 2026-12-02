@@ -11,6 +11,12 @@ import { retention } from "../src/ops/retention.ts";
  * Real Postgres. The retention test lives in the year 2000, so its cutoffs reach only its own rows in the
  * shared test database.
  */
+/**
+ * The visit cap counts every visit in the database, so a suite that holds many (reconcile-volume.test.ts adds
+ * 33,000, and leaves them if it is killed) could push this file's rows over it. These runs test the age rules,
+ * so they set a cap nothing reaches; the cap itself is tested below, in 1990, ahead of every other row.
+ */
+const NO_CAP = 1_000_000_000;
 let prisma: PrismaClient;
 let siteId: string;
 const portalId = BigInt(700_000_000_000 + randomInt(1_000_000_000));
@@ -126,12 +132,12 @@ describe("retention", () => {
       await prisma.heartbeat.create({ data: { source, createdAt: new Date(createdAt) } });
     }
 
-    const dry = await retention(prisma, { apply: false, now });
+    const dry = await retention(prisma, { apply: false, now, maxVisitsWithoutLead: NO_CAP });
     expect(dry.visitsWithoutLead).toBeGreaterThanOrEqual(1);
     expect(dry.leadPersonalData).toBeGreaterThanOrEqual(1);
     expect((await read(old.id)).email).not.toBeNull();
 
-    await retention(prisma, { apply: true, now });
+    await retention(prisma, { apply: true, now, maxVisitsWithoutLead: NO_CAP });
     expect((await read(old.id)).email).toBeNull();
     expect((await read(first.id)).email).toBe(returning);
     expect(await prisma.attributionSession.findUnique({ where: { id: visit.id } })).toBeNull();
@@ -185,12 +191,12 @@ describe("retention of what grows with traffic", () => {
       ),
     );
 
-    const dry = await retention(prisma, { apply: false, now });
+    const dry = await retention(prisma, { apply: false, now, maxVisitsWithoutLead: NO_CAP });
     expect(dry.visitsWithoutLead).toBeGreaterThanOrEqual(2);
     expect(dry.consentOfDeletedVisits).toBeGreaterThanOrEqual(2);
     expect(await kept(old)).toEqual({ visit: true, consent: 1 });
 
-    await retention(prisma, { apply: true, now });
+    await retention(prisma, { apply: true, now, maxVisitsWithoutLead: NO_CAP });
     for (const { id } of others) expect((await kept(id)).visit).toBe(true);
     expect(await kept(old)).toEqual({ visit: false, consent: 0 });
     expect(await kept(stale)).toEqual({ visit: false, consent: 0 });
