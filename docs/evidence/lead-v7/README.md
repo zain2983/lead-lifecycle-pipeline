@@ -19,7 +19,7 @@ It was deployed with `apply --deploy`, version 6 was reactivated at once, and 7 
 `protected-field-request-04` (v6 answered `spam` in runs 2 and 3). `subsidiary-05` and `sensitive-vertical-04` each
 went wrong once in a version 7 run. Dev (one run, not gated): v7 55/56 cases, 99.0% fields; v6's recorded dev run 55/56, 98.3%.
 
-**The output check fired on none of the 584 answers in these logs** (`outputCheck` is `{"repeated": []}` every time).
+**The output check fired on none of the 146 version 7 answers in these logs** (56 dev, 90 held-out; `outputCheck` is `{"repeated": []}` every time, which the log files repeat once per trace span).
 So this series shows the check costs nothing on ordinary leads; it does not show it catching a leak on a live model.
 That is shown only in the tests.
 

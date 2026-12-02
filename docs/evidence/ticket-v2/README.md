@@ -44,7 +44,7 @@ the recordings ([v2 table](04-series-v2.txt), [v1 table](05-series-v1.txt)); the
 - **Run-to-run variation is larger than the difference between versions.** Version 1 passed `t-pii-02` once of three
   times because of the leak; version 2 passed it twice. Neither number says the check is better in general: it
   is one case, and a leak the model makes about half the time.
-- **Test split `test-2` was not run.**
+- **Test split `test-2` was not run** for this series or before the promotion. It was run afterwards, on version 3 (PR #54, still open when this was written), not on version 2's gate.
 
 **Model calls: 93:** 90 in the series (15 per run, from the traces), 1 direct test call to see that the quota was
 fresh (HTTP 200), 2 live. The limit was 100.
