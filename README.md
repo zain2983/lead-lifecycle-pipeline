@@ -26,7 +26,7 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 | Does it stop a reply repeating a secret?  | Version 7 adds a code check for repeated secrets: 30/30 on the majority, version 6 29/30; it fired on none               | [version 7](docs/evidence/lead-v7/README.md)                                                                                                                                                                                   |
 | Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1, 2, 6 and 7, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md), [v6](docs/evidence/sim-v6-live/README.md), [v7](docs/evidence/lead-v7-live/README.md) |
 | Does the agent pattern carry over?        | IT ticket triage on the same harness and gate: 29/30 dev, 45/45 held-out runs of 15 cases; a fake helpdesk               | [ticket triage](docs/evidence/ticket-triage/README.md)                                                                                                                                                                         |
-| Is the second agent finished?             | **Not fully.** Approvals serve both (tests only); version 2's output check is unpromoted: quota stopped its gate run     | [packaging](docs/evidence/agent-packaging/README.md)                                                                                                                                                                           |
+| Is the second agent finished?             | Approvals serve both (tests only); ticket version 2 passed its held-out gate, 15/15 against 14/15, and was promoted      | [ticket v2](docs/evidence/ticket-v2/README.md), [packaging](docs/evidence/agent-packaging/README.md)                                                                                                                           |
 | Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                       | [QA verdict](docs/qa/launch-readiness.md)                                                                                                                                                                                      |
 
 Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
@@ -72,7 +72,7 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   that the words support the value, and no live model answer has yet given it anything to drop.
 > - **The evals share one blind spot.** One author wrote the cases, labels and prompts: an AI coding agent directed by
 >   the project's author. One held-out case gets different answers from run to run; three runs a side narrow that
->   noise and don't remove it. Version 6's live check, like version 2's, is one approved write and one rejection, both
+>   noise and don't remove it. Versions 2, 6 and 7 each have one live check, one approved write and one rejection, both
 >   decided by a script with no person reviewing, from trigger events a script built.
 > - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
 >   Salesforce is built offline with no live client, and GoHighLevel and [Typeform](docs/typeform.md) offline with
