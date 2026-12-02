@@ -26,8 +26,18 @@ const ledgerSize = () =>
     prisma.conversionEvent.count({ where: inScope() }),
     prisma.deliveryAttempt.count({ where: { conversionEvent: inScope() } }),
     prisma.deliveryStatus.count({ where: { conversionEvent: inScope() } }),
-    prisma.reconciliationRun.count(),
   ]);
+// reconciliation_run has no site, and month.test.ts stores runs in the same database at the same time, so
+// its row count can't show what this check wrote. The check's own writes are recorded instead.
+const WRITES = new Set([
+  "create",
+  "createMany",
+  "update",
+  "updateMany",
+  "upsert",
+  "delete",
+  "deleteMany",
+]);
 
 beforeAll(async () => {
   prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
@@ -60,6 +70,24 @@ afterAll(async () => {
 describe("the measurement check on a seeded month", () => {
   it("writes nothing", async () => {
     expect(await ledgerSize()).toEqual(before);
+    const writes: string[] = [];
+    const recording = prisma.$extends({
+      query: {
+        $allModels: {
+          async $allOperations({ model, operation, args, query }) {
+            if (WRITES.has(operation)) writes.push(`${model}.${operation}`);
+            return query(args);
+          },
+        },
+      },
+    });
+    await measurementReport(recording as unknown as PrismaClient, {
+      to,
+      days: DAYS,
+      now: world.clock.now,
+      siteIds: world.scope.siteIds,
+    });
+    expect(writes).toEqual([]);
   });
 
   it("agrees with the ledger on what was accepted", async () => {
