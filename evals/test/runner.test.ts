@@ -14,7 +14,7 @@ const span = (type: string, name = type, extra: object = {}) => ({
   type,
   ...extra,
 });
-const logFor = (runId: string, extra: ReturnType<typeof span>[] = []) =>
+const logFor = (runId: string, extra: ReturnType<typeof span>[] = [], tokens = true) =>
   ({
     runId,
     endedAt: "2026-01-01T00:00:02Z",
@@ -26,7 +26,7 @@ const logFor = (runId: string, extra: ReturnType<typeof span>[] = []) =>
           span("agent", "Triage Agent", {
             status: "success",
             durationMs: 1200,
-            tokens: { input: 500, output: 200 },
+            ...(tokens && { tokens: { input: 500, output: 200 } }),
             children: [span("model")],
           }),
           ...extra,
@@ -54,6 +54,8 @@ function fakeSim(
     error?: (runId: string) => unknown;
     extraSpans?: ReturnType<typeof span>[];
     lostAnswer?: boolean;
+    /** False: the model never answered, so the trace has no tokens. */
+    tokens?: boolean;
   } = {},
 ) {
   const started = new Map<string, number>();
@@ -92,7 +94,8 @@ function fakeSim(
       return {
         runId,
         status,
-        output: { data: runFor(spec).output },
+        // A failed run has no Response body.
+        output: status === "failed" ? null : { data: runFor(spec).output },
         error: behaviour.error?.(runId) ?? null,
       } as unknown as Awaited<ReturnType<EvalSim["getRun"]>>;
     },
@@ -101,7 +104,11 @@ function fakeSim(
       return { success: true, runId } as Awaited<ReturnType<EvalSim["cancel"]>>;
     },
     async getLog(runId) {
-      return { ...logFor(runId, behaviour.extraSpans), httpStatus: 200, requestId: null };
+      return {
+        ...logFor(runId, behaviour.extraSpans, behaviour.tokens ?? true),
+        httpStatus: 200,
+        requestId: null,
+      };
     },
   };
   return { sim, started, cancelled, most: () => most };
@@ -178,18 +185,38 @@ describe("runCases", () => {
     const fake = fakeSim({
       status: () => "failed",
       error: () => ({ message: "429 RESOURCE_EXHAUSTED", code: "BLOCK_ERROR" }),
+      tokens: false,
     });
-    const { runs, stopped } = await run(fake.sim, { concurrency: 1 });
+    const { runs, stopped, interrupted } = await run(fake.sim, { concurrency: 1 });
     expect(runs).toHaveLength(1);
     expect(runs[0]?.status).toBe("failed");
     expect(stopped).toMatch(/rate limited/);
+    expect(interrupted).toBe(runs[0]);
+  });
+
+  it("does not void a failure that came after model output", async () => {
+    const fake = fakeSim({
+      status: () => "failed",
+      error: () => ({ message: "429 RESOURCE_EXHAUSTED", code: "BLOCK_ERROR" }),
+    });
+    const { runs, interrupted } = await run(fake.sim, { concurrency: 1 });
+    expect(runs[0]?.outputTokens).toBe(200);
+    expect(interrupted).toBeNull();
   });
 
   it("records a run it stopped waiting for as unknown", async () => {
     const fake = fakeSim({ status: () => "running" });
-    const { runs } = await run(fake.sim, { runTimeoutMs: 3000 });
-    expect(new Set(runs.map((r) => r.status))).toEqual(new Set(["unknown"]));
-    expect(fake.cancelled).toHaveLength(6);
+    const { runs, stopped, interrupted } = await run(fake.sim, {
+      runTimeoutMs: 3000,
+      concurrency: 1,
+    });
+    // A timeout before any model output is a provider interruption: it voids a series (ADR 0009), so nothing
+    // more is started.
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.status).toBe("unknown");
+    expect(interrupted).toBe(runs[0]);
+    expect(stopped).toMatch(/provider interrupted/);
+    expect(fake.cancelled).toHaveLength(1);
   });
 
   it("looks for the run after a lost answer", async () => {

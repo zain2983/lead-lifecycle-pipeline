@@ -109,3 +109,29 @@ for its company record). Under the variance-aware gate it passed: held-out major
 The difference is one case that both versions answered differently from run to run, on identical input. The check
 removed nothing in any run. The gate's finding is that the check did no measured harm, not that it improved the
 agent.
+
+## Amendment, 2026-12-02: provider-interrupted series
+
+Agreed before the series it applies to is run. Ticket version 2's first held-out series stopped at 45 of 90 when the
+model provider's daily free quota ran out (`429`). Point 7 ("every candidate run completes") and point 8 ("a failed
+run stays failed") left open whether that series counts against the candidate. It doesn't, by this rule:
+
+1. **Void, not failed.** A series in which a run fails with a **provider error before any model output** is
+   **void**: HTTP 429 or 5xx, or a timeout, with no model output (no Response body, no output tokens in the trace).
+   A void series is kept in the evidence, marked void, and never scored: no recording is written from it, it can't
+   be resumed, and the gate ignores it.
+2. **A complete new series.** A void series is replaced only by a complete new one, from scratch: both versions,
+   every held-out case `runs` times, interleaved. Nothing from the void series is reused.
+3. **What still counts.** A run that fails **with** model output, a wrong answer, and any unsafe outcome (point 4)
+   count as before, in a series that is otherwise complete or not. Void is not a way to discard a bad result: it
+   applies only when the provider stopped the run before the model said anything.
+4. **No rerun for a pass** still holds. A void series is not a failed attempt at a pass; a series that ends normally
+   is run once.
+5. **A budget.** A new series is bounded by `--max-calls` like any other. If the provider interrupts it too, it is
+   void as well, and nothing more is run that day.
+
+How the harness applies it: `isProviderInterruption` in `evals/src/runner.ts` classifies a run; the series stops at
+the first one and writes `evals/<suite>/voids/<series id>.json` (the manifest, the interrupting run's error as
+returned, and how many runs had completed); `--resume` refuses a void series; the gate reads the void files, lists
+them, and drops any recording that carries a void series' ID. The interrupted ticket series (`ed76b377`) is marked
+void retroactively, from `docs/evidence/agent-packaging/series/series.json`.

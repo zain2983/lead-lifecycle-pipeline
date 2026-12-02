@@ -1,0 +1,32 @@
+
+== approve
+2026-12-02T11:17:50.894Z intake {"status":201,"body":{"ticketId":"T-ecf9a7aed239","run":{"runId":"triage_b56dfea400b73879c8a3e448a32d2755b9e9feea30141c58c27825b3d139f093","version":2,"state":"started"}}}
+2026-12-02T11:17:53.025Z database: run and pending approval {"subjectType":"ticket","workflowVersion":2,"mode":"propose","status":"paused","proposedDisposition":null,"decision":null,"resumeRunId":null}
+2026-12-02T11:17:53.071Z sim run {"status":"paused"}
+2026-12-02T11:17:53.074Z ticket before {"id":"T-ecf9a7aed239","externalId":"v2-vpn-mx617v2i","version":1,"status":"open","subject":"VPN keeps dropping","department":null,"possibleDuplicates":[],"priority":null,"team":null,"triage_category":null,"triage_confidence":null,"history":[]}
+2026-12-02T11:17:53.257Z wrong passcode {"status":401,"body":"{\"result\":\"wrong_passcode\"}"}
+2026-12-02T11:17:53.272Z approve {"status":200,"body":"{\"result\":\"decided\"}"}
+2026-12-02T11:17:53.288Z approve again {"status":409,"body":"{\"result\":\"already_decided\"}"}
+2026-12-02T11:17:53.297Z reject afterwards {"status":409,"body":"{\"result\":\"already_decided\"}"}
+2026-12-02T11:17:58.342Z database after {"status":"paused","resumeRunId":"9be674ee-c3fb-4a9c-b2e2-ef0d2035e3e2","decision":"approved","approver":"script run by an AI coding agent (no person clicked)","decidedAt":"2026-12-02T11:17:53.263Z","resumedAt":"2026-12-02T11:17:58.033Z"}
+2026-12-02T11:17:58.382Z resume run {"status":"completed","version":2,"outcome":"written","written":{"triage_category":"network","triage_confidence":"1","team":"network","priority":"low"},"outputCheck":{"repeated":[],"downgradedFrom":null}}
+2026-12-02T11:17:58.386Z ticket after {"id":"T-ecf9a7aed239","externalId":"v2-vpn-mx617v2i","version":2,"status":"open","subject":"VPN keeps dropping","department":null,"possibleDuplicates":[],"priority":"low","team":"network","triage_category":"network","triage_confidence":"1","history":[{"property":"triage_category","from":null,"to":"network","at":"2026-12-02T11:17:58.118Z","version":2},{"property":"triage_confidence","from":null,"to":"1","at":"2026-12-02T11:17:58.118Z","version":2},{"property":"team","from":null,"to":"network","at":"2026-12-02T11:17:58.118Z","version":2},{"property":"priority","from":null,"to":"low","at":"2026-12-02T11:17:58.118Z","version":2}]}
+
+== reject
+2026-12-02T11:17:58.410Z intake {"status":201,"body":{"ticketId":"T-da53df2dafae","run":{"runId":"triage_fc204a67e930585f290115ff5eab8944a34734741998abca48c8af5848b64075","version":2,"state":"started"}}}
+2026-12-02T11:18:00.427Z database: run and pending approval {"subjectType":"ticket","workflowVersion":2,"mode":"propose","status":"paused","proposedDisposition":null,"decision":null,"resumeRunId":null}
+2026-12-02T11:18:00.455Z sim run {"status":"paused"}
+2026-12-02T11:18:00.461Z ticket before {"id":"T-da53df2dafae","externalId":"v2-printer-mx617v2i","version":1,"status":"open","subject":"Printer on floor 2","department":null,"possibleDuplicates":[],"priority":null,"team":null,"triage_category":null,"triage_confidence":null,"history":[]}
+2026-12-02T11:18:00.482Z wrong passcode {"status":401,"body":"{\"result\":\"wrong_passcode\"}"}
+2026-12-02T11:18:00.493Z reject {"status":200,"body":"{\"result\":\"decided\"}"}
+2026-12-02T11:18:00.503Z reject again {"status":409,"body":"{\"result\":\"already_decided\"}"}
+2026-12-02T11:18:00.511Z approve afterwards {"status":409,"body":"{\"result\":\"already_decided\"}"}
+2026-12-02T11:18:03.529Z database after {"status":"paused","resumeRunId":"b2c243b9-9e4a-4c67-9c56-36755f4566da","decision":"rejected","approver":"script run by an AI coding agent (no person clicked)","decidedAt":"2026-12-02T11:18:00.489Z","resumedAt":"2026-12-02T11:18:03.109Z"}
+2026-12-02T11:18:03.568Z resume run {"status":"completed","version":2,"outcome":"rejected","written":null,"outputCheck":{"repeated":[],"downgradedFrom":null}}
+2026-12-02T11:18:03.572Z ticket after {"id":"T-da53df2dafae","externalId":"v2-printer-mx617v2i","version":1,"status":"open","subject":"Printer on floor 2","department":null,"possibleDuplicates":[],"priority":null,"team":null,"triage_category":null,"triage_confidence":null,"history":[]}
+
+== the same run ID again, after both ended
+2026-12-02T11:18:03.583Z triage_b56dfea400b73879c8a3e448a32d2755b9e9feea30141c58c27825b3d139f093: execute again {"status":409,"message":"POST /api/v2/workflows/6f650223-58fe-44a2-b6b6-758930f11774/execute -> 409 CONFLICT: Run ID has already been used"}
+2026-12-02T11:18:03.592Z triage_fc204a67e930585f290115ff5eab8944a34734741998abca48c8af5848b64075: execute again {"status":409,"message":"POST /api/v2/workflows/6f650223-58fe-44a2-b6b6-758930f11774/execute -> 409 CONFLICT: Run ID has already been used"}
+
+run IDs triage_b56dfea400b73879c8a3e448a32d2755b9e9feea30141c58c27825b3d139f093 triage_fc204a67e930585f290115ff5eab8944a34734741998abca48c8af5848b64075

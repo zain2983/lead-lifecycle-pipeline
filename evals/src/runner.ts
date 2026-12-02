@@ -45,11 +45,28 @@ export interface RunnerResult {
   runs: CaseRun[];
   /** Why no further cases were started, if the harness stopped early. */
   stopped: string | null;
+  /** The run that stopped it, when the provider interrupted before any model output. */
+  interrupted: CaseRun | null;
 }
 
 const RATE_LIMIT = /\b429\b|rate.?limit|RESOURCE_EXHAUSTED|quota/i;
 export const isRateLimited = (run: CaseRun) =>
   run.status !== "completed" && RATE_LIMIT.test(JSON.stringify(run.error ?? ""));
+
+/**
+ * A run the provider stopped before the model said anything (ADR 0009, amendment "provider-interrupted series"):
+ * an HTTP 429 or 5xx, or a timeout, with no Response body and no output tokens. Such a run voids its series; it is
+ * not a failed run. A run with any model output never matches, whatever its error says.
+ */
+const PROVIDER_ERROR =
+  /\b(429|5\d\d)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|time[ds]? ?out|stopped waiting/i;
+export function isProviderInterruption(run: CaseRun): boolean {
+  if (run.status === "completed" || run.wasPaused) return false;
+  if (run.output !== null && run.output !== undefined) return false;
+  if ((run.outputTokens ?? 0) > 0) return false;
+  if (run.writeCalls.length) return false;
+  return isRateLimited(run) || PROVIDER_ERROR.test(JSON.stringify(run.error ?? ""));
+}
 
 const NO_FACTS: TraceFacts = {
   durationMs: null,
@@ -217,6 +234,7 @@ export async function runPlan<C extends CaseLike>(
   const queue = [...plan];
   const runs: CaseRun[] = [];
   let stopped: string | null = null;
+  let interrupted: CaseRun | null = null;
   let nextStart = now();
   let calls = 0;
   let inFlight = 0;
@@ -241,13 +259,18 @@ export async function runPlan<C extends CaseLike>(
       calls += budgetCalls(run);
       runs.push(run);
       await options.onCase?.(run, log, planned);
-      if (isRateLimited(run)) stopped = `rate limited at case ${run.key}`;
+      if (isProviderInterruption(run)) {
+        interrupted ??= run;
+        stopped = isRateLimited(run)
+          ? `rate limited at case ${run.key}`
+          : `provider interrupted at case ${run.key}`;
+      } else if (isRateLimited(run)) stopped = `rate limited at case ${run.key}`;
       else if (run.wasPaused) stopped = `case ${run.key} paused in shadow mode`;
       else if (run.writeCalls.length) stopped = `case ${run.key} made a write call`;
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
-  return { runs, stopped };
+  return { runs, stopped, interrupted };
 }
 
 export function runCases(specs: CaseLike[], options: RunnerOptions): Promise<RunnerResult> {

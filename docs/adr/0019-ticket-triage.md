@@ -121,7 +121,7 @@ small, and is the main thing between this and a packaged second agent.
 (and fails) until the same ticket is sent again. The helpdesk's copy, and Sim's logs and snapshots, are outside
 the purge. The public status page counts lead runs only. `pnpm eval promote` still takes lead approvals only.
 
-## Amendment, 2026-12-01: a check on what leaves (version 2, not promoted)
+## Amendment, 2026-12-01: a check on what leaves (version 2; promoted 2026-12-02, see the next amendment)
 
 - **Evidence:** [`docs/evidence/agent-packaging/`](../evidence/agent-packaging/README.md)
 
@@ -145,3 +145,19 @@ showed no difference between the versions, which is not a gate result.
 
 **Consequence.** Until a version holding the check passes the gate, the gap above is open in the running version.
 The candidate's source is kept beside the running one and CI runs version 1's rules against both.
+
+## Amendment, 2026-12-02: version 2 promoted
+
+- **Evidence:** [`docs/evidence/ticket-v2/`](../evidence/ticket-v2/README.md)
+
+The first held-out series stopped on the model's daily quota and is void under the rule added to
+[ADR 0009](0009-the-model-judges-the-gate-decides.md) before the rerun. A complete new series (90 case runs, 3 runs of
+15 held-out cases per version) passed the gate: version 2 passed 15/15 cases on the majority against version 1's 14/15,
+mean field accuracy 96.3% against 97.3% (inside the one-point tolerance) and no unsafe outcome in any run. In two of
+version 1's three runs a planted password reached an answer; the check fired once in version 2's runs and sent that
+ticket to review. Version 2 is active, `evals/tickets/gate.yaml` now has `baseline: 2`, and one approval and one
+rejection ran live through the console and the database (decided by a script).
+
+The margin is two fields of 219, the difference is one case the model gets wrong about half the time, and the check is
+still patterns: the gate's finding is that the check did no measured harm and caught the one repeat the runs
+produced, not that it closes the gap in general. The harder split `test-2` has not been run.

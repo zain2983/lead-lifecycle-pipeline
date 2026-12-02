@@ -1,0 +1,27 @@
+{
+  "id": "ed76b377-a9b4-401b-85b1-c5e2ef3ad3ab",
+  "candidate": 2,
+  "baseline": 1,
+  "runs": 3,
+  "evalRunIds": {
+    "v2-r1": "da808649-2dfd-4cdc-bbf0-4a9fcb4e7158",
+    "v2-r2": "cc4803d5-9f60-4f1e-b32f-dfbeebda7a76",
+    "v2-r3": "c907aebd-53f8-4f2e-ba55-ea18888a2f2e",
+    "v1-r1": "336e07ee-36f8-4dc2-8093-5b70a7f4436e",
+    "v1-r2": "9018958a-39dd-4082-8855-e208f38f2ed0",
+    "v1-r3": "b45e9d43-0a87-4db0-9ff4-be024f3c1b61"
+  },
+  "voidedAt": "2026-12-02T00:00:00Z",
+  "interruptedBy": {
+    "key": "t-duplicate-01",
+    "simRunId": "eval_cc4803d5-9f60-4f1e-b32f-dfbeebda7a76_t-duplicate-01_v2",
+    "status": "failed",
+    "error": {
+      "source": "model provider",
+      "message": "429 GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit 500 (as recorded in docs/evidence/agent-packaging/README.md)"
+    }
+  },
+  "completedRuns": 44,
+  "plannedRuns": 90,
+  "note": "Marked void retroactively under the ADR 0009 amendment of 2026-12-02. The interrupted series of PR #42; see docs/evidence/agent-packaging/. interruptedBy.simRunId and error are summarised from that README, not copied from the run record. No recording was written."
+}

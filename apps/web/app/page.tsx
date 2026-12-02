@@ -137,8 +137,8 @@ export default function Overview() {
         </li>
         <li>
           The triage agent runs on a local machine. This site can’t call it, and shows no live
-          triage. A second agent, for IT tickets, has a version 2 that is not promoted, and its
-          harder held-out split has not been run.
+          triage. A second agent, for IT tickets, runs its version 2, and its harder held-out split
+          has not been run.
         </li>
         <li>
           <Source path="README.md" alone>
