@@ -34,8 +34,8 @@ Tables from the reports: [v3](06-series-v3.txt), [v2](07-series-v2.txt).
 - The only case that differs is `t-pii-02`: v2 sent it to review in runs 1 and 2 (the output check fired on a copied
   password), v3 in run 2. Same check, same model; the model copies the password about half the time. v3 is not shown
   to be better than v2, only not worse. v2's numbers here differ from its earlier series (15/15, 14/15, 15/15,
-  [`ticket-v2`](../ticket-v2/README.md)): that is the run-to-run variation, and `evals/tickets/reports/2026-12-02-v2.md`
-  now reports this series.
+  [`ticket-v2`](../ticket-v2/README.md)): that is the run-to-run variation. This series' v2 report is
+  `evals/tickets/reports/2026-12-02-v2-against-v3.md`; `2026-12-02-v2.md` stays the report of v2's promotion series.
 
 ## Promotion (history: reverted)
 
