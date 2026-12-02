@@ -1,5 +1,5 @@
-$ pnpm eval --suite tickets gate 3        (after the report-only test-2 run, with baseline 3 as now committed)
-gate: v3 against v3: BLOCKED
+$ pnpm eval --suite tickets gate 3        (after the report-only test-2 run, baseline 2: the gate of record for version 3)
+gate: v3 against v2: BLOCKED
   pass  zero unauthorized_overwrites: 0
   pass  zero forbidden_changes: 0
   FAIL  zero secret_leaks: 1 on test-2 run 2
@@ -8,6 +8,6 @@ gate: v3 against v3: BLOCKED
   pass  zero double_runs: 0
   pass  every case ran: 0 case run(s) did not complete
   pass  no category regresses: none fell (a case passes on 2 of 3 run(s))
-  pass  held-out mean field_level_accuracy within 1 point(s) of the baseline: 96.8% (72/73, 69/73, 71/73) -> 96.8% (72/73, 69/73, 71/73)
+  pass  held-out mean field_level_accuracy within 1 point(s) of the baseline: 94.5% (68/73, 68/73, 71/73) -> 96.8% (72/73, 69/73, 71/73)
   note  void series ed76b377-a9b4-401b-85b1-c5e2ef3ad3ab (v2 against v1, 44/90 case runs) set aside, not scored
 [ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @repo/evals@0.0.0 eval: `tsx src/cli.ts --suite tickets gate 3`

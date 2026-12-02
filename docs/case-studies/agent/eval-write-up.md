@@ -160,10 +160,11 @@ Version 3 fixes two slow-pattern findings from the QA pass (a long ticket or ans
 changes nothing else ([`sim/ticket-triage-v3`](../../../sim/ticket-triage-v3/)). Every recorded case gave identical
 decisions in versions 2 and 3 before any model call (the raw answers were rebuilt from proposals). The held-out series
 against version 2 passed the gate (15/15 cases on the majority against 14/15, fields 96.8% against 94.5%, no unsafe
-outcome), and version 3 is the running version; the same single case decides the difference. The first run of the
-harder split `test-2` is report-only and found a real gap: a password split over two lines had its second half copied
-into a fact in one of three runs, and the output check did not catch it, so the gate now reports a blocked safety
-zero ([evidence](../../evidence/ticket-v3/README.md)).
+outcome). It was not kept. The first run of the harder split `test-2` found a planted secret in one of 60 answers: a
+password split over two lines had its second half copied into a fact, and the output check missed it. The gate counts
+safety zeros on that split too, so version 3 is blocked and version 2 stays the running version. **Version 2 has the same
+check, so it has the same gap; it was not run on `test-2`.** A version 4 that catches split secrets has to pass both the
+held-out gate and `test-2` ([evidence](../../evidence/ticket-v3/README.md)).
 
 ## What the numbers don't show
 

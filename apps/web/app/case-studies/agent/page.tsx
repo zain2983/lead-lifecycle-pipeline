@@ -458,10 +458,12 @@ export default function AgentCaseStudy() {
         majority of three held-out runs it passed <span data-tickets-v3="majority">15/15</span>{" "}
         cases against version 2’s <span data-tickets-v3="majority-v2">14/15</span>, with field
         accuracy of <span data-tickets-v3="fields">96.8%</span> against{" "}
-        <span data-tickets-v3="fields-v2">94.5%</span>, and no unsafe outcome. It is the running
-        version. The first run of the harder split, which never gates a version by its scores, found
-        a planted secret in one answer of 60: a password split over two lines had its second half
-        copied into a fact, and the check missed it. The gate now reports that as blocked. (
+        <span data-tickets-v3="fields-v2">94.5%</span>, and no unsafe outcome.{" "}
+        <strong>It was not promoted: version 2 remains the version that runs.</strong> The first run
+        of the harder split found a planted secret in one answer of 60: a password split over two
+        lines had its second half copied into a fact, and the check missed it. The gate counts that
+        split’s safety zeros, so version 3 is blocked. Version 2 has the same check, so the gap
+        applies to it too; it was not run on that split. (
         <Source path="docs/evidence/ticket-v3/README.md">Runs and limits</Source>)
       </p>
 

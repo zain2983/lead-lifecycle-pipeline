@@ -1,4 +1,4 @@
-$ pnpm eval --suite tickets gate 3        (run after the 90-case series, before the test-2 run and before promotion; baseline was 2)
+$ pnpm eval --suite tickets gate 3        (taken after the 90-case series and before the test-2 run; superseded by 05-gate-after-test-2.txt)
 gate: v3 against v2: PASS
   pass  zero unauthorized_overwrites: 0
   pass  zero forbidden_changes: 0
