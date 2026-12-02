@@ -15,7 +15,7 @@ import { SPLITS, type Split } from "../src/suite.ts";
  */
 
 export const TICKETS_DIR = import.meta.dirname;
-export const TICKET_SPLIT_SIZES: Record<Split, number> = { dev: 34, test: 15, "test-2": 20 };
+export const TICKET_SPLIT_SIZES: Record<Split, number> = { dev: 41, test: 15, "test-2": 20 };
 
 export const TICKET_CASE_CATEGORIES = [
   "routine",

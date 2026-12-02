@@ -408,8 +408,15 @@ const SHAPES: Record<string, string> = {
   "plus signs and digits": "+1".repeat(200_000),
   "words that look like keys": "Ab1!Ab1! ".repeat(44_000),
   sentences: "Send us the code. ".repeat(22_000),
+  // Version 4's split-secret reading works line by line: shapes that make many short lines.
+  "cue at the end of every line": "password is\n".repeat(33_000),
+  "hyphen wraps": "pin is 48-\n9x".repeat(40_000),
+  "labelled halves": "first half: ab1 ".repeat(25_000),
+  "keyword, spaces, no end": "pin  ".repeat(80_000),
 };
-describe.each(["ticket-triage-v3"])("hostile shapes of 400,000 characters: %s", (workflow) => {
+// Version 3's wall-clock budget is not asserted here: it takes 1-6 s on CI hardware, is known_blocked and runs
+// nowhere. Its CI times are recorded in docs/evidence/ticket-v3/10-ci-timing.txt. Version 4 keeps the budget.
+describe.each(["ticket-triage-v4"])("hostile shapes of 400,000 characters: %s", (workflow) => {
   const slow = 1000;
   it.each(Object.entries(SHAPES))(
     "policy.js on an answer of %s takes under a second",
@@ -431,6 +438,29 @@ describe.each(["ticket-triage-v3"])("hostile shapes of 400,000 characters: %s", 
         snapshot: { subject: text, body: text, status: "open" },
       });
       expect(Date.now() - started).toBeLessThan(slow);
+    },
+  );
+  it.each(Object.entries(SHAPES))(
+    "policy.js on a ticket and an answer of %s, both too long, sends it to a person",
+    (_name, text) => {
+      const started = Date.now();
+      const r = ticketIn(
+        workflow,
+        {
+          rationale: text,
+          suggested_reply: text,
+          extracted: [{ field: "symptom", value: text, evidence: text }],
+        },
+        undefined,
+        { snapshot: { subject: text, body: text, status: "open" } },
+      );
+      expect(Date.now() - started).toBeLessThan(slow);
+      expect(r.proposal).toMatchObject({
+        category: "needs_review",
+        suggested_reply: "",
+        extracted: [],
+      });
+      expect(r.proposal?.rationale).toMatch(/too long to check|repeated a secret/);
     },
   );
   it.each(Object.entries(SHAPES))(

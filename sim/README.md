@@ -13,6 +13,7 @@ worker calls it: [ADR 0003](../docs/adr/0003-agent-on-sim.md).
 | `ticket-triage/`    | The same pattern for IT tickets, against a fake helpdesk (section 8)                                    |
 | `ticket-triage-v2/` | Version 2 of `ticket-triage` (a check on what leaves): deployed, promoted 2026-12-02                    |
 | `ticket-triage-v3/` | Version 3: version 2 with linear-time checks; passed held-out, blocked by a `test-2` leak, not promoted |
+| `ticket-triage-v4/` | Version 4: version 3 with bounds before any scan and split-secret detection; built, not yet run         |
 | `tests/`            | Sim workflow test for `lead-triage` (preview, section 7)                                                |
 
 Pinned versions: Sim server **v0.9.66** (`infra/sim/.env`), `sim` CLI **2.3.0** (root `package.json`). Change them

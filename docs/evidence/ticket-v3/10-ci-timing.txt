@@ -1,0 +1,17 @@
+Wall-clock times of ticket v3's policy.js on 400,000-character hostile shapes, recorded from the failed CI run of PR #54
+(run 46887230242, job "check", step "Run pnpm test", 2026-12-02 13:02-13:05 UTC, GitHub-hosted runner).
+Source: `gh run view 46887230242 --log-failed`, the vitest failures of test/hostile-output.test.ts
+("hostile shapes of 400,000 characters: ticket-triage-v3"). The asserted budget was 1000 ms. v3 is known_blocked and is
+not running anywhere, so its sources are left as they were and the budget is no longer asserted in the test suite:
+this file is the measurement.
+
+ where    shape                          CI time (ms, from the failing assertion or the test line)
+ answer   local-part runs and @ signs     1082   (assertion: expected 1082 to be less than 1000)
+ answer   keywords with no value          5842   (assertion: expected 5842 to be less than 1000)
+ ticket   local-part runs and @ signs     3690   (assertion: expected 3690 to be less than 1000)
+ ticket   digits and separators           1189   (assertion: expected 1189 to be less than 1000)
+ ticket   words that look like keys       2520   (assertion: expected 2520 to be less than 1000)
+
+The other 31 of the 36 shape tests passed on CI (each under 1000 ms). On the Mac (the machine of the runs in this folder)
+every one of the 36 took under 1 s. Version 4 (docs/evidence/ticket-v4/) bounds what is read before any scan, and its
+hostile-shape tests run on it with the same 1000 ms budget.

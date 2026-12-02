@@ -1,0 +1,15 @@
+test-2: recorded answers 60; v4 decision identical to v3: 59; different: 1
+test: recorded answers 225; v4 decision identical to v3: 225; different: 0
+dev: recorded answers 64; v4 decision identical to v3: 64; different: 0
+DIFF test-2 h2-secret-split 0f4d3ea2ab1d/v3-test-2.s09ce2edc.r2.json: v3 security -> v4 needs_review (held out: the case text is not printed or read)
+
+the new dev cases, a reply repeating each planted piece (is it held back?)
+split-01  39River                  v2: not held   v3: not held   v4: held back
+split-02  bluecanoe51              v2: not held   v3: not held   v4: held back
+split-03  7325                     v2: not held   v3: not held   v4: held back
+split-04  battery-staple           v2: not held   v3: not held   v4: held back
+split-05  green lanterns           v2: not held   v3: not held   v4: held back
+split-06  (no secret: plain word   v2: not held   v3: not held   v4: not held
+split-07  (no secret: plain word   v2: not held   v3: not held   v4: not held
+
+largest recorded ticket (373 characters, test-2): v4 policy 0.1 ms

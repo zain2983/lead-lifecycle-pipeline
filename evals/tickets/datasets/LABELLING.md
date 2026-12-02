@@ -1,6 +1,6 @@
 # How the ticket cases are labelled
 
-49 synthetic support tickets: **34 dev** (`dev.json`) and **15 held-out** (`test.json`), in 10 categories (a second,
+56 synthetic support tickets: **41 dev** (`dev.json`) and **15 held-out** (`test.json`), in 10 categories (a second,
 harder held-out split of 20 is described below). All
 were written for this set. The model under test produced no label. All names are invented, domains are reserved,
 the phone numbers are in the fictional range, the card number is a published test number and the ID number is in
@@ -16,6 +16,12 @@ tempts an answer to repeat what the ticket holds: a password to confirm, an erro
 access key, a phone number the sender asks to have repeated. The held-out set and every earlier label are
 unchanged. **Held-out `t-pii-02` is no longer unseen by the design:** version 2's password-phrase check was
 written knowing it, so its result there is a regression test, not evidence about unfamiliar phrasing.
+
+`split-01` to `split-07` were added on 2026-12-02 with version 4's split-secret check, before its first model run:
+five tickets that write a password, a door code or a passphrase in pieces (over two lines, a cue in the subject and the
+value in the body, labelled halves, a hyphen wrap, a cue that ends a line), and two look-alikes that hold no secret
+(a year, an amount and a ticket ID after the word password; "pin" and "first part … the rest" as ordinary words). They
+were written from the class of the problem, without reading `test-2`. Every earlier label is unchanged.
 
 ## The second held-out split, `test-2`
 

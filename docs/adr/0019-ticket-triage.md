@@ -199,3 +199,50 @@ inactive and is listed in `known_blocked`, so replay reproduces the block. No ru
 
 **Open finding.** Version 2, the running version, has the same output check, so the split-secret gap applies to it too.
 It was not measured on `test-2`. A version 4 that catches split secrets must pass both the held-out gate and `test-2`.
+
+## Amendment, 2026-12-02: version 4, bounds before any scan and split secrets (built; not yet run)
+
+- **Evidence:** [`docs/evidence/ticket-v4/`](../evidence/ticket-v4/README.md)
+
+Two findings from version 3. Its first `test-2` run leaked the second half of a password written over two lines
+(`h2-secret-split`), and CI hardware ran its 400,000-character hostile shapes in 1 to 6 s (under 1 s on the Mac).
+Version 2, the running version, has the same output check, so the split-secret gap applies to it as well.
+
+**Version 4** ([`sim/ticket-triage-v4`](../../sim/ticket-triage-v4/)) is version 3 with only `functions/policy.js`
+changed (workflow, context, re-check, prompt, schema and model are v3's, file for file; a test compares them).
+
+- **Bounds before any scan,** as lead version 7 does. The ticket as it came in (`policy.js` reads the original, not
+  Context's cut copy) and the model's answer are each read as at most 40 strings of 4,000 characters; an answer may
+  hold at most 20 facts; at most 200 secrets and personal data are held, none longer than 256 characters. Anything
+  over a bound is not scanned: the category becomes `needs_review`, the reply is withheld (`not_fully_checked`), no
+  fact is kept and the rationale says the text was too long to check. No pattern runs over an input of any size, so
+  the hostile 400,000-character shapes take milliseconds on the Mac (largest of 16 shapes: under 100 ms) and
+  their tests keep the 1 s budget on CI. A ticket field over 4,000 characters now goes to a person instead of
+  being read up to its cut.
+- **Split secrets.** The check reads the ticket line by line, subject before body, and holds each piece of a secret
+  on its own, and the pieces joined. Shapes: a cue that ends a line (`password is`, `pin:`, `Password for the X
+  page:`) holds the next one to three short lines (at most four words each); a value that ends its line followed by a
+  lone token with a digit or a symbol (not a year, an amount, an ID or a plain word), or any token after a value that
+  ends in a hyphen; labelled halves (`first half:`, `part 2 is`, `the rest is`) within three lines of a secret cue
+  word. Design came from the class of the problem and from seven new dev cases (`split-01` to `split-07`, five that
+  hide a secret and two look-alikes), labelled before any model run. `test-2` was not read, copied or tuned on: its
+  recorded answers were run through the check without printing their text.
+- **False alarms.** Tests for each shape and for look-alikes: years, amounts, ticket IDs, plain words, "I forgot my
+  pin", "first part of the day … the rest of the day", prose after a cue.
+
+**Offline, before any model call** ([`01-offline-check.txt`](../evidence/ticket-v4/01-offline-check.txt)): 349 recorded
+answers of versions 1 to 3 (rebuilt from the recorded proposals) run through version 4: identical to version 3 on all
+289 of dev and held-out; on `test-2` 59 of 60 identical, the one difference being the recorded run 2 of
+`h2-secret-split`, now held back (needs_review). That is a check on a recorded answer, not a measurement of version 4.
+The five dev cases that hide a secret are held back by version 4 when a reply repeats the hidden piece, and by neither
+version 2 nor 3; the two look-alikes are not.
+
+**v3's wall-clock tests.** Version 3 is `known_blocked` and runs nowhere, so its 1 s budget is no longer asserted
+(it took 1.1 to 5.8 s on five shapes in PR #54's failed CI run); the times are recorded in
+[`docs/evidence/ticket-v3/10-ci-timing.txt`](../evidence/ticket-v3/10-ci-timing.txt). Its sources and recordings are
+untouched.
+
+**Budget.** At most 260 model calls: one quota check, one dev run (41 cases), the held-out series against version 2
+(15 x 3 x 2 = 90), `test-2` for versions 4 and 2 (20 x 3 x 2 = 120), 2 live. Every gated split runs before any
+promotion; version 4 is promoted only if it passes all of them, and nothing is rerun for a pass. A provider error
+before model output voids a series (ADR 0009). Result: to be recorded after the run.
