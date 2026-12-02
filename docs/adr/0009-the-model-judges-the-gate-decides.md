@@ -104,7 +104,7 @@ fields a run. With one or two cases in a category, one lost majority still block
 
 Version 6 is version 5's quote check, plus a quote of a joined city and country counting as found (for the lead and
 for its company record). Under the variance-aware gate it passed: held-out majority 30/30 against version 2's
-29/30, mean field accuracy 98.9% against 97.8%, no unsafe outcome in any run. It is the running version.
+29/30, mean field accuracy 98.9% against 97.8%, no unsafe outcome in any run. It was the running version until version 7 (below).
 
 The difference is one case that both versions answered differently from run to run, on identical input. The check
 removed nothing in any run. The gate's finding is that the check did no measured harm, not that it improved the
@@ -170,9 +170,13 @@ recording to the same numbers.
 `pnpm eval gate 7`, and only if it passes, promote and move `baseline` in `evals/gate.yaml` to 7. Its expected result
 is the same as version 5's and 6's: the check removes nothing from a run, so any difference is run-to-run variation.
 
-**Result (2 December).** Version 7 was deployed, run and gated as planned: dev 55/56 cases; held-out series against
+**Result (2 December, PR #53).** Version 7 was deployed, run and gated as planned: dev 55/56 cases; held-out series against
 version 6, 30 cases x 3 runs x 2 versions, none void. Per run v7 passed 30, 29, 29 cases (153, 150, 148 of 153 fields),
 v6 30, 29, 28 (153, 148, 148); majority 30/30 against 29/30; mean field accuracy 98.3% against 97.8%. `pnpm eval gate 7`
-passed, so version 7 is active, `baseline: 7`, `SIM_TRIAGE_WORKFLOW_VERSION=7`. The output check fired on none of the 584
-answers seen, so the difference is run variation, as expected. 237 Gemini calls. Live approved write for v7 not yet
-done. [Evidence](../evidence/lead-v7/README.md).
+passed, so version 7 is active, `baseline: 7`, `SIM_TRIAGE_WORKFLOW_VERSION=7`. The output check fired on none of the 146
+version 7 answers seen, so the difference is run variation, as expected. 237 Gemini calls. [Evidence](../evidence/lead-v7/README.md).
+
+**Live check (2 December, PR #55).** One lead was approved and one rejected on version 7 against the HubSpot `demo` test
+account, decided by a script (no person clicked): the approved lead was written once with one history entry per
+property, the rejected one wrote nothing, and the 401 and 409 checks answered as for version 6. Neither the quote check
+nor the output check removed anything. 2 Gemini calls. [Evidence](../evidence/lead-v7-live/README.md).

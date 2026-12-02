@@ -19,7 +19,7 @@ It was deployed with `apply --deploy`, version 6 was reactivated at once, and 7 
 `protected-field-request-04` (v6 answered `spam` in runs 2 and 3). `subsidiary-05` and `sensitive-vertical-04` each
 went wrong once in a version 7 run. Dev (one run, not gated): v7 55/56 cases, 99.0% fields; v6's recorded dev run 55/56, 98.3%.
 
-**The output check fired on none of the 584 answers in these logs** (`outputCheck` is `{"repeated": []}` every time).
+**The output check fired on none of the 146 version 7 answers in these logs** (56 dev, 90 held-out; `outputCheck` is `{"repeated": []}` every time, which the log files repeat once per trace span).
 So this series shows the check costs nothing on ordinary leads; it does not show it catching a leak on a live model.
 That is shown only in the tests.
 
@@ -29,8 +29,8 @@ That is shown only in the tests.
 
 ## Not done
 
-- **The live approved lead (brief step 5) was not run.** The worktree `.env` holds no HubSpot keys or OAuth install,
-  and I did not copy them from the main checkout. Version 7's live check is therefore still to do.
+- **The live approved and rejected runs were done later the same day** in a separate worktree with the HubSpot keys:
+  [`../lead-v7-live/`](../lead-v7-live/README.md) (2 Gemini calls, not counted in the 237 above).
 - The Sim workflow test (`sim/tests/run-local.py`) was not run.
 
 ## How it was produced

@@ -25,7 +25,13 @@ let prisma: PrismaClient;
 let before: Status;
 let after: Status;
 const private_: string[] = [];
-const now = new Date();
+/**
+ * A private day in the far future. Every other suite writes rows dated now (and deletes them when it ends), so
+ * counting "today" and "this week" at the real time races with them. The status windows end at the `now` passed to
+ * loadStatus, so seeding this suite's rows on its own random day and reading that day gives counts nothing else can
+ * touch: before is 0, after is exactly 1.
+ */
+const now = new Date(Date.UTC(2100 + randomInt(90), randomInt(12), 1 + randomInt(28), 12));
 const count = (status: Status, stage: string, outcome: string) =>
   status.stages.find((s) => s.stage === stage)?.outcomes.find((o) => o.outcome === outcome) ?? {
     today: 0,
@@ -34,7 +40,7 @@ const count = (status: Status, stage: string, outcome: string) =>
 
 beforeAll(async () => {
   prisma = createPrismaClient(loadEnv(["database"]).DATABASE_URL);
-  before = await loadStatus(prisma, { now: new Date() });
+  before = await loadStatus(prisma, { now });
   const site = await prisma.site.create({
     data: {
       key: `status-${tag}`,
@@ -73,6 +79,7 @@ beforeAll(async () => {
       leadId: lead.id,
       workflowId: secret("workflow"),
       workflowVersion: 1,
+      createdAt: now,
       mode: "propose",
       proposalRunId: secret("proposal"),
       inputHash: secret("hash"),
@@ -86,6 +93,7 @@ beforeAll(async () => {
       simContextId: secret("context"),
       diff: { value: secret("diff") },
       decision: "approved",
+      createdAt: now,
       approver: secret("approver"),
       comment: secret("comment"),
       decidedAt: now,
@@ -109,10 +117,11 @@ beforeAll(async () => {
       conversionEventId: event.id,
       destination: "meta",
       state: "rejected",
+      createdAt: now,
       reason: secret("reason"),
     },
   });
-  after = await loadStatus(prisma, { now: new Date() });
+  after = await loadStatus(prisma, { now });
   private_.push(
     tag,
     "+12015550173",
@@ -143,11 +152,11 @@ describe("the public status page", () => {
       ["Conversion events", "lead"],
       ["Delivery state, per platform", "meta: rejected"],
     ] as const) {
+      // Exact: the dates are this suite's own, so no other suite's rows fall in the windows.
       const was = count(before, stage, outcome);
       const is = count(after, stage, outcome);
-      // At least: other suites write to the same database.
-      expect(is.today, stage).toBeGreaterThanOrEqual(was.today + 1);
-      expect(is.week, stage).toBeGreaterThanOrEqual(was.week + 1);
+      expect([was.today, was.week], stage).toEqual([0, 0]);
+      expect([is.today, is.week], stage).toEqual([1, 1]);
     }
   });
 

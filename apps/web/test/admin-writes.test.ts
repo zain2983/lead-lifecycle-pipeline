@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { loadEnv } from "@repo/core";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,9 +34,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The console limit (10 a minute) counts per client address in the shared database. Without a header every request
+// is "unknown", shared with other suites and with the previous run, so the 11th in a minute gets a 429. A random
+// address from the documentation range 198.51.100.0/24 (RFC 5737), per run, gives this file its own counter.
+const address = `198.51.100.${randomInt(1, 255)}`;
+
 const request = (fields: Record<string, string>) =>
   new Request("http://localhost:3100/api/console", {
     method: "POST",
+    headers: { "x-forwarded-for": address },
     body: new URLSearchParams({
       decision: "approve",
       approver: "a person",
@@ -60,6 +66,7 @@ describe.each([
   const wrong: Record<string, string>[] = [{}, { passcode: "wrong-passcode-000000000" }];
   it.each(wrong)("refuses %o and writes nothing", async (fields) => {
     const response = await call(fields, batchId);
+    expect(response.status, "429 = the shared rate-limit window is used up").toBe(303);
     expect(response.headers.get("location")).toMatch(/result=(invalid|wrong_passcode)$/);
     expect(await prisma.correctionBatch.findUnique({ where: { id: batchId } })).toMatchObject({
       decision: null,

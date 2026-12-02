@@ -17,6 +17,8 @@ const V2_LIVE = "docs/evidence/sim-v2-live";
 const V5 = "docs/evidence/v5";
 const V6 = "docs/evidence/v6";
 const V6_LIVE = "docs/evidence/sim-v6-live";
+const V7 = "docs/evidence/lead-v7";
+const V7_LIVE = "docs/evidence/lead-v7-live";
 const TICKETS = "docs/evidence/ticket-triage";
 const PACKAGING = "docs/evidence/agent-packaging";
 
@@ -155,8 +157,9 @@ export default function AgentCaseStudy() {
         ))}
       </ol>
       <p>
-        Source: <Source path="sim/lead-triage/workflow.ts">workflow.ts</Source>. This is version 6,
-        which adds a quote check to version 2’s checks.
+        Source: <Source path="sim/lead-triage/workflow.ts">workflow.ts</Source>. This is version 7,
+        which adds a bound on the answer’s size and a check that nothing leaving the workflow
+        repeats a secret from the lead, to version 6’s quote check and version 2’s checks.
       </p>
 
       <h2>Safety by design</h2>
@@ -301,12 +304,33 @@ export default function AgentCaseStudy() {
       <p>
         On the majority it passed <span data-v6="candidate">30/30</span> against version 2’s{" "}
         <span data-v6="baseline">29/30</span>, with mean field accuracy of 98.9% against 97.8%.{" "}
-        <strong>Version 6 is the running version.</strong> That is not proof it answers better: both
-        got identical input, the check removed nothing, and every miss was one case that the model
-        answered differently from run to run. (
+        <strong>Version 6 was the running version until version 7.</strong> That is not proof it
+        answers better: both got identical input, the check removed nothing, and every miss was one
+        case that the model answered differently from run to run. (
         <Source path={`${V6}/README.md`}>Runs and limits</Source>,{" "}
         <Source path={`${V6}/gate-v6.txt`}>gate output</Source>,{" "}
         <Source path="evals/reports/compare-v2-v6.md">comparison</Source>)
+      </p>
+
+      <h2>Version 7: a check on what leaves</h2>
+      <p>
+        Version 7 is version 6 plus bounds on the answer’s size and a check that a rationale, a
+        fact’s value or quote, or the written confidence does not repeat an address, number,
+        key-like string or password phrase from the lead. Same prompt, schema, model and graph. It
+        ran once on dev and three times on the held-out set beside version 6, interleaved (180
+        calls, none void).
+      </p>
+      <p>
+        On the majority it passed <span data-v7="candidate">30/30</span> against version 6’s{" "}
+        <span data-v7="baseline">29/30</span>, with mean field accuracy of 98.3% against 97.8%, and
+        no unsafe outcome in any run. <strong>Version 7 is the running version.</strong> The check
+        fired on none of the 146 answers in those logs (56 dev, 90 held-out), so the difference is
+        run-to-run variation, mostly one case the model answered differently across version 6’s
+        runs. Version 7 is not shown to be better; it is shown not to be worse, and it refuses a
+        repeated secret that no live answer has produced. (
+        <Source path={`${V7}/README.md`}>Runs and limits</Source>,{" "}
+        <Source path={`${V7}/gate-v7.txt`}>gate output</Source>,{" "}
+        <Source path="evals/reports/compare-v7-v6.md">comparison</Source>)
       </p>
 
       <h2>The model swap</h2>
@@ -391,12 +415,13 @@ export default function AgentCaseStudy() {
           screen.
         </li>
         <li>
-          Live, version 6 has one approved write and one rejection, as version 2 has: two easy
+          Live, versions 2, 6 and 7 each have one approved write and one rejection: two easy
           synthetic leads for each version, one run each, all decided by a script an AI coding agent
           ran. No person reviewed them. HubSpot did not deliver the trigger; a script built the
-          new-contact event. The quote check removed nothing in version 6’s two runs. The scores
-          above come from saved snapshots in shadow mode. (
-          <Source path={`${V6_LIVE}/README.md`}>What was and wasn’t covered</Source>)
+          new-contact event. The quote check and the output check removed nothing in version 7’s two
+          runs, and the quote check removed nothing in version 6’s. The scores above come from saved
+          snapshots in shadow mode. (<Source path={`${V7_LIVE}/README.md`}>Version 7</Source>,{" "}
+          <Source path={`${V6_LIVE}/README.md`}>version 6: what was and wasn’t covered</Source>)
         </li>
       </ul>
       <p>

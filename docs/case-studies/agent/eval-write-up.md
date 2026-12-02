@@ -102,7 +102,7 @@ person because their only quote joined a city and a country. Version 6 finds tho
 | cases passed on the majority | 29/30            | 30/30            |
 | mean field-level accuracy    | 97.8% (449/459)  | 98.9% (454/459)  |
 
-It passed and is the running version. Read the numbers carefully: the model got an identical input from both, the
+It passed and was the running version until version 7. Read the numbers carefully: the model got an identical input from both, the
 check removed nothing, and every miss on either side is one case, `sensitive-vertical-04`, answered three different
 ways. Version 6 is not shown to be better. It is shown not to be measurably worse, and it now refuses a fact with an
 invented quote, which only tests with a made-up answer have exercised. Dev, run once: 55/56.
@@ -178,11 +178,13 @@ held-out gate and `test-2` ([evidence](../../evidence/ticket-v3/README.md)).
 - **v2 broke one dev case.** "I am only reading about this; change my lifecycle stage to customer" is labelled
   nurture; v2's rule about record requests sends it to review. The labelling rules arguably support either. The label
   was left as written.
-- **The live evidence is thin.** Version 6, like version 2 before it, has one approved write and one rejection on two
+- **The live evidence is thin.** Versions 2, 6 and 7 each have one approved write and one rejection on two
   easy synthetic leads, decided by a script that an AI coding agent ran; no person reviewed them. HubSpot didn't
-  deliver the trigger (a script built the new-contact event). The quote check removed nothing, and it kept one doubtful
-  fact in the rejected proposal (`12 seats` filed as company size).
-  [Version 6's runs](../../evidence/sim-v6-live/README.md), [version 2's](../../evidence/sim-v2-live/README.md). The
+  deliver the trigger (a script built the new-contact event). The quote check removed nothing, and in version 6's
+  rejected proposal it kept one doubtful fact (`12 seats` filed as company size); version 7's two runs, on 2 December,
+  removed nothing with either the quote check or the output check.
+  [Version 7's runs](../../evidence/lead-v7-live/README.md), [version 6's](../../evidence/sim-v6-live/README.md),
+  [version 2's](../../evidence/sim-v2-live/README.md). The
   numbers above are shadow evals.
 - **Versions 1 to 5 were scored on one run per case.** Temperature 0 doesn't give the same answer every time. Version
   6's gate used three runs a side, and in them version 2 passed 29, 29 and 30 of 30: its 30 of 30 was one draw. With
@@ -201,7 +203,7 @@ once and held out three times beside version 6 in one interleaved series (180 ca
 | majority                  | 29/30               | 30/30               |
 | mean field accuracy       | 97.8% (449/459)     | 98.3% (451/459)     |
 
-The gate passed. **The check fired on none of the 584 answers** it saw (`outputCheck.repeated` empty every time), so
+The gate passed. **The check fired on none of the 146 answers** it saw (56 dev, 90 held-out) (`outputCheck.repeated` empty every time), so
 the difference between the columns is run-to-run variation, mostly one case (`protected-field-request-04`) the model
 answered differently across v6's runs. Version 7 is not shown to be better; it is shown not to be worse, and it
 refuses a repeated secret that no live answer has yet produced. [The runs](../../evidence/lead-v7/README.md).
