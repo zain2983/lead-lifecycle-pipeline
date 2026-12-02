@@ -28,6 +28,7 @@ describe("/case-studies/agent", () => {
       "Version 1, 2 and 3",
       "Version 5: a fix the gate blocked",
       "Version 6: three runs a side",
+      "Version 7: a check on what leaves",
       "The model swap",
       "Read this before quoting version 2",
       "The same pattern, second domain",
@@ -80,8 +81,11 @@ describe("/case-studies/agent", () => {
     expect(text).toContain(
       "A script posted those decisions to the console’s endpoint; no person clicked.",
     );
-    expect(text).toContain("Live, version 6 has one approved write and one rejection");
-    expect(text).toContain("The quote check removed nothing in version 6’s two runs.");
+    expect(text).toContain(
+      "Live, versions 2, 6 and 7 each have one approved write and one rejection",
+    );
+    expect(text).toContain("removed nothing in version 7’s two runs");
+    expect(text).toContain("the quote check removed nothing in version 6’s.");
     expect(text).not.toContain("no live approval run");
     expect(text).toContain("HubSpot did not deliver the trigger");
     expect(text).not.toContain("approval used version 1");
@@ -139,8 +143,23 @@ describe("/case-studies/agent", () => {
     const gate = readFileSync(path.join(root, "docs/evidence/v6/gate-v6.txt"), "utf8");
     expect(gate).toContain("gate: v6 against v2: PASS");
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text).toContain("Version 6 is the running version.");
+    expect(text).toContain("Version 6 was the running version until version 7.");
     expect(text).not.toContain("still the running version");
+  });
+
+  it("shows version 7 as the running version, with the numbers of the comparison", () => {
+    const file = (name: string) => readFileSync(path.join(root, name), "utf8");
+    const shown = (side: string) => html.match(new RegExp(`<span data-v7="${side}">([^<]+)<`))?.[1];
+    expect(file("evals/reports/compare-v7-v6.md").length).toBeGreaterThan(0);
+    const readme = file("docs/evidence/lead-v7/README.md");
+    expect(readme).toContain(`**${shown("baseline")}**`);
+    expect(readme).toContain(`**${shown("candidate")}**`);
+    expect(readme).toContain("98.3% (451/459)");
+    expect(readme).toContain("none of the 146 version 7 answers");
+    expect(file("docs/evidence/lead-v7/gate-v7.txt")).toContain("gate: v7 against v6: PASS");
+    const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Version 7 is the running version.");
+    expect(text).toContain("This is version 7,");
   });
 
   it("links only to files that are in the repo", () => {
