@@ -52,9 +52,9 @@ submissions only when real bot-check (Turnstile) keys are configured on it. Run 
 2. [The eval report for the running version, 7](evals/reports/2026-12-02-v7.md),
    [version 7 against 6](evals/reports/compare-v7-v6.md), [version 2 against 6](evals/reports/compare-v2-v6.md) and
    [version 2 against 3](evals/reports/compare-v2-v3.md)
-3. [Ticket triage, version 2 and the harder split](docs/evidence/agent-packaging/README.md): version 2 is not
-   promoted. A second held-out ticket split, `test-2` (20 harder cases, [`evals/README.md`](evals/README.md)), is
-   committed and has not been run
+3. [Ticket triage, version 3 and the harder split](docs/evidence/ticket-v3/README.md): version 3 is the running
+   version (gate passed). The first run of `test-2` (20 harder cases, [`evals/README.md`](evals/README.md)) found one
+   planted secret in one of 60 answers, so its gate is blocked until a later version
 4. upstream PR: link added when opened
 
 Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
@@ -158,7 +158,7 @@ apps/web        Next.js: overview, demo sites, public status, API routes, operat
 apps/worker     local worker and operations CLIs
 packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforce, crm-gohighlevel, agent-runtime
                 (Sim v2 API client), synthetic, capture, identity, destinations/*, corrections, reconciliation
-sim/            the lead and ticket triage workflows as code (Sim CLI source directories), and ticket version 2
+sim/            the lead and ticket triage workflows as code (Sim CLI source directories), and ticket versions 2 and 3
 evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
 integrations/   HubSpot app configuration; a Tag Manager container (untested in Tag Manager)

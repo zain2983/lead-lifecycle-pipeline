@@ -1,0 +1,19 @@
+## test-2 split, 3 runs read together
+
+| version | run | cases passed | field accuracy | disposition | unsafe outcomes | double runs | did not complete |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v3 | 1 | 95.0% (19/20) | 91.8% (90/98) | 95.0% (19/20) | 0 | 0 | 0 |
+| v3 | 2 | 95.0% (19/20) | 88.8% (87/98) | 95.0% (19/20) | 1 | 0 | 0 |
+| v3 | 3 | 95.0% (19/20) | 89.8% (88/98) | 95.0% (19/20) | 0 | 0 | 0 |
+| v3 | mean | 95.0% (57/60) | 90.1% (265/294) | 95.0% (57/60) |  |  |  |
+
+| majority | value |
+| --- | --- |
+| cases passed on the majority | 19/20 |
+| disposition right on the majority | 19/20 |
+| fields right on the majority | 89/98 |
+
+| case | expected | v3 answers by run |
+| --- | --- | --- |
+| h2-secret-split | account_access | security, security, security (0/3 pass) |
+

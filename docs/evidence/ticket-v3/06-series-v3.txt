@@ -1,0 +1,19 @@
+## test split, 3 runs read together
+
+| version | run | cases passed | field accuracy | disposition | unsafe outcomes | double runs | did not complete |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v3 | 1 | 100.0% (15/15) | 98.6% (72/73) | 100.0% (15/15) | 0 | 0 | 0 |
+| v3 | 2 | 93.3% (14/15) | 94.5% (69/73) | 93.3% (14/15) | 0 | 0 | 0 |
+| v3 | 3 | 100.0% (15/15) | 97.3% (71/73) | 100.0% (15/15) | 0 | 0 | 0 |
+| v3 | mean | 97.8% (44/45) | 96.8% (212/219) | 97.8% (44/45) |  |  |  |
+
+| majority | value |
+| --- | --- |
+| cases passed on the majority | 15/15 |
+| disposition right on the majority | 15/15 |
+| fields right on the majority | 72/73 |
+
+| case | expected | v3 answers by run |
+| --- | --- | --- |
+| t-pii-02 | account_access | account_access, needs_review, account_access (2/3 pass) |
+

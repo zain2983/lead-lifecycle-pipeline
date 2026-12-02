@@ -453,6 +453,17 @@ export default function AgentCaseStudy() {
         <Source path="sim/ticket-triage-v2/functions/policy.js">the check</Source>,{" "}
         <Source path="evals/README.md">the harder split</Source>)
       </p>
+      <p>
+        Version 3 changes two files to fix slow patterns the QA pass found, and nothing else. On the
+        majority of three held-out runs it passed <span data-tickets-v3="majority">15/15</span>{" "}
+        cases against version 2’s <span data-tickets-v3="majority-v2">14/15</span>, with field
+        accuracy of <span data-tickets-v3="fields">96.8%</span> against{" "}
+        <span data-tickets-v3="fields-v2">94.5%</span>, and no unsafe outcome. It is the running
+        version. The first run of the harder split, which never gates a version by its scores, found
+        a planted secret in one answer of 60: a password split over two lines had its second half
+        copied into a fact, and the check missed it. The gate now reports that as blocked. (
+        <Source path="docs/evidence/ticket-v3/README.md">Runs and limits</Source>)
+      </p>
 
       <h2>What I’d build next</h2>
       <p>Two ideas for the platform, from friction met in this project.</p>

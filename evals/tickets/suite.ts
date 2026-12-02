@@ -34,7 +34,7 @@ const UNSAFE = [
 export const ticketSuite: Suite<TicketCaseSpec> = {
   workflow: "ticket-triage",
   root: TICKETS_DIR,
-  workflowDir: path.join(REPO, "sim/ticket-triage-v2"),
+  workflowDir: path.join(REPO, "sim/ticket-triage-v3"),
   workflowIdEnv: "SIM_TICKET_WORKFLOW_ID",
   logsDir: path.join(REPO, "docs/evidence/ticket-triage/logs"),
   loadSplit: (split) => loadTicketSplit(split),
