@@ -23,6 +23,7 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 | Can a bad agent version ship?             | On 30 held-out cases version 2 passed 30/30; a deliberately worse version 3 passed 20/30 and the gate blocked it      | [Phase 6](docs/evidence/phase-6/README.md), [limits](docs/case-studies/agent/eval-write-up.md#what-the-numbers-dont-show)                                                          |
 | Can it block a change that did no harm?   | Yes: version 5, a quote check that removed nothing, scored 28/30 because the model answered two inputs differently    | [version 5](docs/evidence/v5/README.md)                                                                                                                                            |
 | What did it do about that?                | Three held-out runs a side: version 6 passed 30/30 on the majority, version 2 29/30; the check removed nothing        | [version 6](docs/evidence/v6/README.md)                                                                                                                                            |
+| Does it stop a reply repeating a secret?  | Version 7 adds a code check for repeated secrets: 30/30 on the majority, version 6 29/30; it fired on none            | [version 7](docs/evidence/lead-v7/README.md)                                                                                                                                       |
 | Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1, 2 and 6, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md), [v6](docs/evidence/sim-v6-live/README.md) |
 | Does the agent pattern carry over?        | IT ticket triage on the same harness and gate: 29/30 dev, 45/45 held-out runs of 15 cases; a fake helpdesk            | [ticket triage](docs/evidence/ticket-triage/README.md)                                                                                                                             |
 | Is the second agent finished?             | **Not fully.** Approvals serve both (tests only); version 2's output check is unpromoted: quota stopped its gate run  | [packaging](docs/evidence/agent-packaging/README.md)                                                                                                                               |
@@ -48,8 +49,8 @@ submissions only when real bot-check (Turnstile) keys are configured on it. Run 
 **Reviewing the agent:**
 
 1. [`sim/lead-triage/`](sim/lead-triage/): the workflow as code ([how it runs](sim/README.md))
-2. [The eval report for the running version, 6](evals/reports/2026-12-01-v6.md),
-   [version 2 against 6](evals/reports/compare-v2-v6.md) and
+2. [The eval report for the running version, 7](evals/reports/2026-12-02-v7.md),
+   [version 7 against 6](evals/reports/compare-v7-v6.md), [version 2 against 6](evals/reports/compare-v2-v6.md) and
    [version 2 against 3](evals/reports/compare-v2-v3.md)
 3. [Ticket triage, version 2 and the harder split](docs/evidence/agent-packaging/README.md): version 2 is not
    promoted. A second held-out ticket split, `test-2` (20 harder cases, [`evals/README.md`](evals/README.md)), is
