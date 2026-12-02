@@ -43,7 +43,7 @@ not redone.
 
 ## Listed, not fixed
 
-_Update 2026-12-02: finding 7 is built as workflow version 7 on `feat/lead-v7-output-check` (not deployed or recorded; see ADR 0009's last amendment)._
+_Update 2026-12-02: finding 7 is fixed in lead triage version 7, which passed its held-out gate, was promoted (PR #53) and was checked live (PR #55); see ADR 0009's last amendment._
 
 Fixing 5 to 7 changes a workflow's source hash, so CI replay would fail until the new version has a recorded eval
 (Gemini and Sim), which this pass may not run. Each has an `it.fails` test that passes while the gap exists and turns red
