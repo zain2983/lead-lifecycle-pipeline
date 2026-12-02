@@ -32,8 +32,10 @@ const ledgerSize = () =>
 const WRITES = new Set([
   "create",
   "createMany",
+  "createManyAndReturn",
   "update",
   "updateMany",
+  "updateManyAndReturn",
   "upsert",
   "delete",
   "deleteMany",
