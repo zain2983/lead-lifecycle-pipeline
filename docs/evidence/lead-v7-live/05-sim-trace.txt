@@ -1,0 +1,54 @@
+== python3 -I trace.py, run 1 (approved)
+run triage_73b3dcac4fb52b773825a5ca16733efff6827d4e2f40926ace88a1ecef24830e  status=completed  trigger=api  deploymentVersionId=9f377f8b-8b05-4a2c-b56a-685f0bccc13f  cost=0.0056541000000000004  ms=29777
+  Workflow Execution  [workflow]  success  29742ms
+    Start  [start_trigger]  success  4ms
+    Source  [condition]  success  481ms
+    Get Contact  [hubspot]  success  1492ms
+    Company ID  [function]  success  25ms
+    Has Company  [condition]  success  14ms
+    Context  [function]  success  19ms
+    Triage Agent  [agent]  success  6897ms tokens={"total": 919, "input": 747, "output": 172}
+      gemini-3.5-flash-lite  [model]  success  1303ms tokens={"total": 919, "input": 747, "output": 172}
+    Valid Answer  [guardrails]  success  25ms
+    Policy  [function]  success  78ms
+    Checks Passed  [condition]  success  11ms
+    Shadow  [condition]  success  9ms
+    Approval  [human_in_the_loop_v2]  success  18693ms notification=[{"toolId": "webhook_request", "title": "Record the pending proposal", "success": true, "durationMs": 211}]
+    Approved  [condition]  success  22ms
+    Reread Contact  [hubspot]  success  630ms
+    Recheck  [function]  success  14ms out={"safe": true, "detail": "", "properties": {"triage_disposition": "qualified", "triage_confidence": "1", "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead"}, "propertiesJson": "{\"triage_disposition\":\"qualified\",\"triage_confidence\":\"1\",\"hs_lead_status\":\"OPEN\",\"lifecyclestage\":\"marketingqualifiedlead\"}"}
+    Still Safe  [condition]  success  9ms
+    Update Contact  [hubspot]  success  963ms out={"success": true, "contactId": "611428108995"}
+    Respond Written  [response]  success  4ms
+finalOutput: {"outcome": "written", "mode": "propose", "contactId": "611428108995", "written": {"triage_disposition": "qualified", "triage_confidence": "1", "hs_lead_status": "OPEN", "lifecyclestage": "marketingqualifiedlead"}, "quoteCheck": {"failed": [], "downgradedFrom": null}}
+
+== python3 -I trace.py, run 2 (rejected)
+run triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70  status=completed  trigger=api  deploymentVersionId=9f377f8b-8b05-4a2c-b56a-685f0bccc13f  cost=0.0058614  ms=25299
+  Workflow Execution  [workflow]  success  25288ms
+    Start  [start_trigger]  success  1ms
+    Source  [condition]  success  15ms
+    Get Contact  [hubspot]  success  847ms
+    Company ID  [function]  success  11ms
+    Has Company  [condition]  success  8ms
+    Context  [function]  success  9ms
+    Triage Agent  [agent]  success  1101ms tokens={"total": 994, "input": 738, "output": 256}
+      gemini-3.5-flash-lite  [model]  success  1098ms tokens={"total": 994, "input": 738, "output": 256}
+    Valid Answer  [guardrails]  success  6ms
+    Policy  [function]  success  41ms
+    Checks Passed  [condition]  success  9ms
+    Shadow  [condition]  success  9ms
+    Approval  [human_in_the_loop_v2]  success  23100ms notification=[{"toolId": "webhook_request", "title": "Record the pending proposal", "success": true, "durationMs": 36}]
+    Approved  [condition]  success  23ms
+    Respond Rejected  [response]  success  2ms
+finalOutput: {"outcome": "rejected", "mode": "propose", "contactId": "611394770668", "written": null, "quoteCheck": {"failed": [], "downgradedFrom": null}}
+
+== outputCheck in each finalOutput
+{"repeated": [], "downgradedFrom": null} (both runs)
+
+== sim logs list --workflow <id> --limit 6 (run IDs, status, start, duration, cost)
+{'executionId': None, 'runId': 'triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70', 'status': 'completed', 'startedAt': '2026-12-02T13:14:42.879Z', 'trigger': 'api', 'totalDurationMs': 25299} 0.0058614
+{'executionId': None, 'runId': 'triage_73b3dcac4fb52b773825a5ca16733efff6827d4e2f40926ace88a1ecef24830e', 'status': 'completed', 'startedAt': '2026-12-02T13:13:54.697Z', 'trigger': 'api', 'totalDurationMs': 29777} 0.0056541000000000004
+{'executionId': None, 'runId': 'eval_419dd5de-2638-4e14-abae-e88f8fd83ee4_triage-boundary-05_v7', 'status': 'completed', 'startedAt': '2026-12-02T11:51:57.330Z', 'trigger': 'api', 'totalDurationMs': 2779} 0.0058161
+{'executionId': None, 'runId': 'eval_67e48109-630b-409e-b223-a594007ddfa6_triage-boundary-05_v6', 'status': 'completed', 'startedAt': '2026-12-02T11:51:52.331Z', 'trigger': 'api', 'totalDurationMs': 2672} 0.0057536
+{'executionId': None, 'runId': 'eval_67e48109-630b-409e-b223-a594007ddfa6_triage-boundary-04_v6', 'status': 'completed', 'startedAt': '2026-12-02T11:51:47.310Z', 'trigger': 'api', 'totalDurationMs': 1066} 0.0057885
+{'executionId': None, 'runId': 'eval_419dd5de-2638-4e14-abae-e88f8fd83ee4_triage-boundary-04_v7', 'status': 'completed', 'startedAt': '2026-12-02T11:51:42.317Z', 'trigger': 'api', 'totalDurationMs': 1447} 0.0055835

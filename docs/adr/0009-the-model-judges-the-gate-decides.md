@@ -174,5 +174,9 @@ is the same as version 5's and 6's: the check removes nothing from a run, so any
 version 6, 30 cases x 3 runs x 2 versions, none void. Per run v7 passed 30, 29, 29 cases (153, 150, 148 of 153 fields),
 v6 30, 29, 28 (153, 148, 148); majority 30/30 against 29/30; mean field accuracy 98.3% against 97.8%. `pnpm eval gate 7`
 passed, so version 7 is active, `baseline: 7`, `SIM_TRIAGE_WORKFLOW_VERSION=7`. The output check fired on none of the 584
-answers seen, so the difference is run variation, as expected. 237 Gemini calls. Live approved write for v7 not yet
-done. [Evidence](../evidence/lead-v7/README.md).
+answers seen, so the difference is run variation, as expected. 237 Gemini calls. [Evidence](../evidence/lead-v7/README.md).
+
+**Live check (2 December).** One lead was approved and one rejected on version 7 against the HubSpot `demo` test
+account, decided by a script (no person clicked): the approved lead was written once with one history entry per
+property, the rejected one wrote nothing, and the 401 and 409 checks answered as for version 6. Neither the quote check
+nor the output check removed anything. 2 Gemini calls. [Evidence](../evidence/lead-v7-live/README.md).

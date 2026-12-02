@@ -1,0 +1,20 @@
+== tsx after.ts (after both runs finished; run once, after lead 2)
+
+== contact 611428108995, run triage_73b3dcac4fb52b773825a5ca16733efff6827d4e2f40926ace88a1ecef24830e
+run triage_73b3dcac4fb52b773825a5ca16733efff6827d4e2f40926ace88a1ecef24830e completed version 7 cost 0.0056541000000000004 ms 29777
+run 23c16a68-c091-48f2-b138-b9136b66ff31 completed version 7 cost 0.0056541000000000004 ms 1761
+2026-12-02T13:15:20.194Z execute with the same X-Run-Id -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used
+2026-12-02T13:15:20.216Z second resume of the pause point -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_73b3dcac4fb52b773825a5ca16733efff6827d4e2f40926ace88a1ecef24830e/resume -> 409 CONFLICT: Paused execution is not resumable
+
+== contact 611394770668, run triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70
+run triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70 completed version 7 cost 0.0058614 ms 25299
+run 2d18142d-9f38-4be8-969f-018a0114f9bb completed version 7 cost 0.0058614 ms 118
+2026-12-02T13:15:20.248Z execute with the same X-Run-Id -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/execute -> 409 CONFLICT: Run ID has already been used
+2026-12-02T13:15:20.263Z second resume of the pause point -> 409 POST /api/v2/workflows/8aa52681-eaa3-425a-bbe0-eca63d222e84/runs/triage_7ab78df811f7573355be83df1dc1c0412d80eec9dc20496f179f1b16cfe5eb70/resume -> 409 CONFLICT: Paused execution is not resumable
+
+== contact 1 history after the second execute and resume attempts: still one entry per written property
+200 read at 2026-12-02T13:15:26.411Z
+triage_disposition = "qualified" history: [{"value":"qualified","at":"2026-12-02T13:14:24.330Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+triage_confidence = "1" history: [{"value":"1","at":"2026-12-02T13:14:24.330Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+hs_lead_status = "OPEN" history: [{"value":"OPEN","at":"2026-12-02T13:14:24.330Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
+lifecyclestage = "marketingqualifiedlead" history: [{"value":"marketingqualifiedlead","at":"2026-12-02T13:14:24.330Z","sourceType":"INTEGRATION","sourceId":"64126410"},{"value":"lead","at":"2026-12-02T13:13:52.566Z","sourceType":"INTEGRATION","sourceId":"64126410"}]
