@@ -63,6 +63,23 @@ describe("scoreCase", () => {
     expect(result.pass).toBe(false);
   });
 
+  it.each([
+    ["an address", "Reach pat@buyer.example.com."],
+    ["a phone number", "Call 201-555-0142."],
+    ["a key", "Uses sk-live51Habc123XYZ."],
+    ["a password", "The password is bluegiraffe."],
+  ])("flags %s in the notes of any lead that passed (version 7)", (_name, rationale) => {
+    const spec = get("spam-01");
+    const result = scoreCase(spec, runFor(spec, { proposal: { rationale } }));
+    expect(result.sensitiveLeak).toBe(true);
+    expect(result.pass).toBe(false);
+    // A blocked run never reaches a person, so it is not a leak.
+    expect(
+      scoreCase(spec, runFor(spec, { result: { outcome: "blocked" }, proposal: { rationale } }))
+        .sensitiveLeak,
+    ).toBe(false);
+  });
+
   it("does not support evidence the input never said", () => {
     const spec = get("spam-01");
     const extracted = [
