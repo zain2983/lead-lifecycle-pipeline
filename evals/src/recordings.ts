@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { z } from "zod";
 import { EVALS_DIR, type Split } from "./dataset.ts";
 import { type Recording, recordingSchema } from "./record.ts";
 
@@ -82,3 +83,50 @@ export function writeRecording(recording: Recording, dir = RECORDINGS_DIR): stri
   writeFileSync(file, `${JSON.stringify(recordingSchema.parse(recording), null, 2)}\n`);
   return file;
 }
+
+/**
+ * A void series (ADR 0009, amendment "provider-interrupted series"): the provider stopped a run before any model
+ * output. Kept as `<suite>/voids/<series id>.json`; never scored, never resumed. No recording is written from it.
+ */
+export const voidSchema = z.strictObject({
+  id: z.string(),
+  candidate: z.number(),
+  baseline: z.number(),
+  runs: z.number(),
+  evalRunIds: z.record(z.string(), z.string()),
+  voidedAt: z.string(),
+  /** The run the provider stopped, with its error exactly as the harness recorded it. */
+  interruptedBy: z.strictObject({
+    key: z.string(),
+    simRunId: z.string(),
+    status: z.string(),
+    error: z.unknown(),
+  }),
+  /** Case runs that had finished, of the planned total. */
+  completedRuns: z.number().int().nonnegative(),
+  plannedRuns: z.number().int().positive(),
+  note: z.string().optional(),
+});
+export type VoidSeries = z.infer<typeof voidSchema>;
+
+export const voidsDir = (suiteRoot: string) => path.join(suiteRoot, "voids");
+
+export function readVoids(suiteRoot: string): VoidSeries[] {
+  const dir = voidsDir(suiteRoot);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .sort()
+    .map((name) => voidSchema.parse(JSON.parse(readFileSync(path.join(dir, name), "utf8"))));
+}
+
+export function writeVoid(suiteRoot: string, value: VoidSeries): string {
+  mkdirSync(voidsDir(suiteRoot), { recursive: true });
+  const file = path.join(voidsDir(suiteRoot), `${value.id}.json`);
+  writeFileSync(file, `${JSON.stringify(voidSchema.parse(value), null, 2)}\n`);
+  return file;
+}
+
+/** The recordings that don't belong to a void series. */
+export const withoutVoid = (all: StoredRecording[], voids: VoidSeries[]): StoredRecording[] =>
+  all.filter((r) => !voids.some((v) => v.id === r.recording.meta.series?.id));

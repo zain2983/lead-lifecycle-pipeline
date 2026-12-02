@@ -5,7 +5,7 @@ import { ticketSuite } from "../tickets/suite.ts";
 import { gateText, loadGate, runGate } from "./gate.ts";
 import { leadSuite } from "./leads.ts";
 import type { Recording } from "./record.ts";
-import { findRuns, readRecordings as readFrom } from "./recordings.ts";
+import { findRuns, readRecordings as readFrom, readVoids, withoutVoid } from "./recordings.ts";
 import { replay } from "./replay.ts";
 import { compareReport, reportSplits } from "./report.ts";
 import { agentSource, sourceHash } from "./source.ts";
@@ -34,7 +34,9 @@ function version(text: string | undefined): number {
   return n;
 }
 
-const readRecordings = (suite: Suite) => readFrom(path.join(suite.root, "recordings"));
+/** Recordings of every series that isn't void: a void series is never scored (ADR 0009). */
+const readRecordings = (suite: Suite) =>
+  withoutVoid(readFrom(path.join(suite.root, "recordings")), readVoids(suite.root));
 const gateOf = (suite: Suite) => loadGate(path.join(suite.root, "gate.yaml"));
 
 function compare(base: number, target: number, suite: Suite): number {
@@ -129,6 +131,11 @@ async function main(argv: string[]): Promise<number> {
     const baseline = values.baseline ? version(values.baseline) : undefined;
     const result = runGate(gateOf(suite), readRecordings(suite), version(a), baseline, suite);
     console.info(gateText(result));
+    for (const v of readVoids(suite.root)) {
+      console.info(
+        `  note  void series ${v.id} (v${v.candidate} against v${v.baseline}, ${v.completedRuns}/${v.plannedRuns} case runs) set aside, not scored`,
+      );
+    }
     return result.passed ? 0 : 1;
   }
   if (command === "replay") {

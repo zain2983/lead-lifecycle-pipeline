@@ -9,7 +9,7 @@ import { z } from "zod";
 import { leadSuite, REPO } from "./leads.ts";
 import { promote } from "./promote.ts";
 import type { CaseRun, Recording } from "./record.ts";
-import { findRuns, readRecordings, writeRecording } from "./recordings.ts";
+import { findRuns, readRecordings, readVoids, writeRecording, writeVoid } from "./recordings.ts";
 import { versionReport } from "./report.ts";
 import {
   budgetCalls,
@@ -283,6 +283,9 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
         throw new Error(`${manifestFile} is another series`);
       }
       id = manifest.id;
+      if (readVoids(suite.root).some((v) => v.id === id)) {
+        throw new Error(`series ${id} is void (ADR 0009): it is never resumed. Run a new series.`);
+      }
       for (const v of versions) {
         for (const run of numbers) {
           const evalRunId = manifest.evalRunIds[slot(v, run)];
@@ -324,7 +327,11 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
     console.info(
       `series ${id}: v${version}${against === undefined ? "" : ` against v${against}`}, ${runs} held-out run(s) each, ${todo.length} to run, ${plan.length - todo.length} recorded`,
     );
-    const { runs: made, stopped } = await runPlan(todo, {
+    const {
+      runs: made,
+      stopped,
+      interrupted,
+    } = await runPlan(todo, {
       sim,
       workflowId,
       concurrency: 1,
@@ -348,6 +355,30 @@ export async function runSeries(options: SeriesOptions): Promise<number> {
 
     console.info(`model calls this invocation: ${made.reduce((n, r) => n + r.modelCalls, 0)}`);
     const all = [...evalRuns.values()].flatMap((r) => r.done);
+    if (interrupted) {
+      // The provider stopped a run before any model output: the series is void, not failed (ADR 0009).
+      const file = writeVoid(suite.root, {
+        id,
+        candidate: version,
+        baseline,
+        runs,
+        evalRunIds: Object.fromEntries([...evalRuns].map(([k, r]) => [k, r.id])),
+        voidedAt: new Date().toISOString(),
+        interruptedBy: {
+          key: interrupted.key,
+          simRunId: interrupted.simRunId,
+          status: interrupted.status,
+          error: interrupted.error,
+        },
+        completedRuns: all.length,
+        plannedRuns: plan.length,
+      });
+      for (const r of evalRuns.values()) await store.finishRun(r.id, { status: "failed" });
+      console.error(
+        `SERIES VOID: ${stopped}. ${all.length}/${plan.length} case runs had finished; no recording is written, the series is never scored or resumed.\nvoid marker ${path.relative(REPO, file)}`,
+      );
+      return 3;
+    }
     const failures = harnessFailures(all);
     if (failures.length) {
       for (const r of evalRuns.values()) await store.finishRun(r.id, { status: "failed" });
