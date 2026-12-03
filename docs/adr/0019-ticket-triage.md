@@ -245,4 +245,13 @@ untouched.
 **Budget.** At most 260 model calls: one quota check, one dev run (41 cases), the held-out series against version 2
 (15 x 3 x 2 = 90), `test-2` for versions 4 and 2 (20 x 3 x 2 = 120), 2 live. Every gated split runs before any
 promotion; version 4 is promoted only if it passes all of them, and nothing is rerun for a pass. A provider error
-before model output voids a series (ADR 0009). Result: to be recorded after the run.
+before model output voids a series (ADR 0009).
+
+**Outcome (2026-12-03): incomplete, not promoted.** Dev (41 cases, one run): 33/41, `secret_leaks` 0. Held-out series,
+v4 against v2 (90 case runs, no void): v4 15/15, 14/15, 15/15 and 210/219 fields (95.9%); v2 15/15, 15/15, 14/15 and
+211/219 (96.3%); no unsafe outcome in any run; the held-out part of the gate alone passes. The `test-2` series (120
+planned) was **voided after 18 runs**: the harness stopped waiting on v2 run 1, case `h2-lang-es` (Sim's cancel was
+recorded; no provider error text). ADR 0009 forbids rerunning a void series for a pass, and the gate needs every
+split, so version 4 has no `test-2` result and was not promoted: v2 stays active, version 4 stays deployed inactive.
+148 of 260 calls were used. Still open: the split-secret gap in the running version is neither confirmed fixed nor
+measured on `test-2`; a new `test-2` series for v4 and v2 is needed.

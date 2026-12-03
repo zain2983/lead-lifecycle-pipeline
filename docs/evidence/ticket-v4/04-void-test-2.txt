@@ -1,0 +1,9 @@
+test-2 series, v4 against v2 (15 x ... 20 cases x 3 runs x 2 versions = 120 planned): VOID at 2026-12-03T08:26:56Z (13:26 PKT).
+Marker: evals/tickets/voids/c3c28d0b-17fb-4a4e-898f-fa99940cd625.json (kept as written).
+CLI output: "SERIES VOID: provider interrupted at case h2-lang-es. 18/120 case runs had finished; no recording is written,
+the series is never scored or resumed."  Exit status 3.
+The run that stopped: v2, run 1, case h2-lang-es (Sim run eval_ac726ebe-..._h2-lang-es_v2). Result "unknown", 0 model calls.
+Error as recorded: source "harness", message "stopped waiting", last null; Sim's cancel of that run answered
+success true, reason "recorded", HTTP 200. No provider error text was returned.
+Completed before it: 18 case runs (17 model calls; v4 run 1 and v2 run 1 in part, interleaved). No recording written.
+Not rerun (ADR 0009: a void series is never rerun for a pass; it would also pass the 260-call cap). No promotion.

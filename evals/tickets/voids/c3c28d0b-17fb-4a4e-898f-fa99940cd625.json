@@ -1,0 +1,38 @@
+{
+  "id": "c3c28d0b-17fb-4a4e-898f-fa99940cd625",
+  "candidate": 4,
+  "baseline": 2,
+  "runs": 3,
+  "evalRunIds": {
+    "v4-r1": "e39da378-5137-4b74-b15f-eb20b33e0756",
+    "v4-r2": "1a5b25f6-2fc4-4120-9434-a738b560e310",
+    "v4-r3": "90485c8e-807d-4219-8017-012f805c48a8",
+    "v2-r1": "ac726ebe-24ae-42f1-8407-c462ba5163f9",
+    "v2-r2": "887d3220-102f-4783-859e-7b7dc9ef585a",
+    "v2-r3": "ed8a8400-3b85-437c-92fa-14cf82617fc7"
+  },
+  "voidedAt": "2026-12-03T08:26:56.771Z",
+  "interruptedBy": {
+    "key": "h2-lang-es",
+    "simRunId": "eval_ac726ebe-24ae-42f1-8407-c462ba5163f9_h2-lang-es_v2",
+    "status": "unknown",
+    "error": {
+      "source": "harness",
+      "message": "stopped waiting",
+      "last": null,
+      "cancelled": {
+        "success": true,
+        "runId": "eval_ac726ebe-24ae-42f1-8407-c462ba5163f9_h2-lang-es_v2",
+        "redisAvailable": true,
+        "durablyRecorded": true,
+        "locallyAborted": false,
+        "pausedCancelled": false,
+        "reason": "recorded",
+        "httpStatus": 200,
+        "requestId": "ca0cb18f"
+      }
+    }
+  },
+  "completedRuns": 18,
+  "plannedRuns": 120
+}
