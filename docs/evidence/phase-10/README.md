@@ -50,6 +50,12 @@ Local paths are shortened to `<repo>`.
 and planned five. **The live run with writes was not done**: the session's permission check refused it, and it was not
 retried another way. See B below.
 
+`02-sales-dry-run-pipeline.txt` (2026-12-03) is the same dry run after the deal-pipeline fix. A live run had been
+refused by HubSpot with 400 "required properties missing: [pipeline]" (the deals guide says the default pipeline is
+used; the account didn't), and the integration key turned out to have no deal scopes (403 `MISSING_SCOPES` on
+`GET /crm/pipelines/2026-09/0-3`). The run now reads the account's deal pipelines, and its deals, with the
+simulator's own key, and names the pipeline that has `appointmentscheduled` on each new deal.
+
 ## Compose profile
 
 `08-compose.txt` is the profile starting on its own project and ports, with **placeholder HubSpot app credentials**, so

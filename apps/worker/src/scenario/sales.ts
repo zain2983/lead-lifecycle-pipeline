@@ -19,6 +19,8 @@ import { demoLeads, planSales, type SalesPlan, type SalesStep } from "@repo/synt
  * Two credentials (docs/signal-design.md, section 6): the sales writes use the simulator's own service key
  * where there is one; `--simulate-triage` uses the integration key and marks the label
  * `simulated_triage`. Without a key of its own, the sales writes don't count as sales outcomes.
+ * Deals are read with the key that writes them: the `demo` account's integration key has no deal scopes
+ * (403 `MISSING_SCOPES` on deals and deal pipelines, 2026-12-03).
  */
 export const TRIAGE_SOURCE_DEFINITION: PropertyDefinition = {
   name: TRIAGE_SOURCE_PROPERTY,
@@ -49,9 +51,9 @@ export interface SalesOptions {
 }
 
 export interface SalesDeps {
-  /** Reads, and the simulated triage writes. */
+  /** Contact reads, and the simulated triage writes. */
   integration: HubSpotClient;
-  /** The sales writes. */
+  /** The sales writes, and the deal and deal-pipeline reads. */
   sales: HubSpotClient;
   log: (line: string) => void;
 }
@@ -73,6 +75,7 @@ interface Contact {
 }
 
 const OBJECTS = `/crm/objects/${HUBSPOT_API_VERSION}`;
+const DEAL_PIPELINES = `/crm/pipelines/${HUBSPOT_API_VERSION}/0-3`;
 const scrub = (text: string) => text.replace(/[\w.+-]+@([\w-]+\.[\w.-]+)/g, "<redacted>@$1");
 
 function describe(error: unknown): string {
@@ -111,6 +114,52 @@ async function readContacts(client: HubSpotClient, seed: number): Promise<Contac
       ];
     })
     .sort((a, b) => a.key.localeCompare(b.key));
+}
+
+export interface DealPipeline {
+  id: string;
+  label: string;
+  /** Its active stages' IDs. */
+  stageIds: string[];
+}
+
+/** No active deal pipeline in the account has `DEAL_START_STAGE`. */
+export class NoDealPipelineError extends Error {
+  override name = "NoDealPipelineError";
+}
+
+/**
+ * The account's deal pipeline that has `DEAL_START_STAGE`, read from HubSpot, not hard-coded
+ * (https://developers.hubspot.com/docs/api-reference/latest/crm/pipelines/guide, "Retrieve pipelines").
+ * The deals guide says a deal with no `pipeline` goes in the default one, but the `demo` account refused
+ * such a deal with 400 "required properties missing: [pipeline]" (2026-12-03), so every new deal names it.
+ */
+export async function findDealPipeline(client: HubSpotClient): Promise<DealPipeline> {
+  const { body } = await client.request<{
+    results?: {
+      id: string;
+      label?: string;
+      displayOrder?: number;
+      archived?: boolean;
+      stages?: { id: string; archived?: boolean }[];
+    }[];
+  }>({ method: "GET", path: DEAL_PIPELINES });
+  const found = (body.results ?? [])
+    .filter((pipeline) => !pipeline.archived)
+    .map((pipeline) => ({
+      id: pipeline.id,
+      label: pipeline.label ?? pipeline.id,
+      order: pipeline.displayOrder ?? 0,
+      stageIds: (pipeline.stages ?? []).filter((stage) => !stage.archived).map((stage) => stage.id),
+    }))
+    .filter((pipeline) => pipeline.stageIds.includes(DEAL_START_STAGE))
+    .sort((a, b) => a.order - b.order)[0];
+  if (!found) {
+    throw new NoDealPipelineError(
+      `no active deal pipeline in this account has the stage ${DEAL_START_STAGE}`,
+    );
+  }
+  return { id: found.id, label: found.label, stageIds: found.stageIds };
 }
 
 /** The latest source HubSpot recorded for a property: what a webhook's change would carry. */
@@ -199,6 +248,24 @@ export async function runSales(deps: SalesDeps, options: SalesOptions): Promise<
     }
   }
 
+  let pipeline: DealPipeline | undefined;
+  /** Read once per run, when the first deal is to be made (a read, so a dry run does it too). */
+  const dealPipeline = async (): Promise<DealPipeline> => {
+    if (pipeline) return pipeline;
+    const found = await findDealPipeline(sales);
+    log(`pipeline  new deals go in "${found.label}" (${found.id})`);
+    const missing = [options.showedStageId, CLOSED_WON].filter(
+      (id): id is string => id !== null && !found.stageIds.includes(id),
+    );
+    if (missing.length > 0) {
+      log(
+        `warning   pipeline ${found.id} has no stage ${missing.join(", ")}: moving a deal there will fail`,
+      );
+    }
+    pipeline = found;
+    return found;
+  };
+
   let dealsRefused = false;
   for (const { contact, triage, plan } of chosen) {
     const who = `${contact.key} (contact ${contact.id})`;
@@ -239,11 +306,16 @@ export async function runSales(deps: SalesDeps, options: SalesOptions): Promise<
     const stages = (["showed", "closed_won"] as const).filter((step) => plan.due.includes(step));
     if (stages.length === 0 || dealsRefused) continue;
     try {
-      await moveDeal(deps, options, contact, plan, stages, write);
+      await moveDeal(deps, options, contact, plan, stages, write, dealPipeline);
     } catch (error) {
       fail(`${who}: deal steps ${stages.join(", ")}`, error);
-      // A missing scope fails the same way for every contact: say it once.
-      if (error instanceof HubSpotApiError && error.status === 403) dealsRefused = true;
+      // A missing scope or a missing pipeline fails the same way for every contact: say it once.
+      if (
+        (error instanceof HubSpotApiError && error.status === 403) ||
+        error instanceof NoDealPipelineError
+      ) {
+        dealsRefused = true;
+      }
     }
   }
   log(
@@ -255,21 +327,22 @@ export async function runSales(deps: SalesDeps, options: SalesOptions): Promise<
 
 /** Find the contact's synthetic deal, or make it, and move it forward. */
 async function moveDeal(
-  { integration, sales, log }: SalesDeps,
+  { sales, log }: SalesDeps,
   options: SalesOptions,
   contact: Contact,
   plan: SalesPlan,
   stages: readonly ("showed" | "closed_won")[],
   write: (what: string, send: () => Promise<unknown>) => Promise<boolean>,
+  dealPipeline: () => Promise<DealPipeline>,
 ): Promise<void> {
   const who = `${contact.key} (contact ${contact.id})`;
   const dealname = `synthetic deal ${contact.key}`;
-  const { body } = await integration.request<{
+  const { body } = await sales.request<{
     associations?: { deals?: { results?: { id: string }[] } };
   }>({ method: "GET", path: `${OBJECTS}/contacts/${contact.id}?associations=deals` });
   let deal: { id: string; stage: string | null } | undefined;
   for (const id of new Set((body.associations?.deals?.results ?? []).map((r) => r.id))) {
-    const found = await integration.request<{ properties: Record<string, string | null> }>({
+    const found = await sales.request<{ properties: Record<string, string | null> }>({
       method: "GET",
       path: `${OBJECTS}/0-3/${id}?properties=dealname,dealstage`,
     });
@@ -280,13 +353,16 @@ async function moveDeal(
   }
   if (!deal) {
     let id = "(new)";
-    const ok = await write(`${who}: create "${dealname}" in ${DEAL_START_STAGE}`, async () => {
+    const { id: pipelineId } = await dealPipeline();
+    const what = `${who}: create "${dealname}" in ${DEAL_START_STAGE} (pipeline ${pipelineId})`;
+    const ok = await write(what, async () => {
       const made = await sales.request<{ id: string }>({
         method: "POST",
         path: `${OBJECTS}/0-3`,
         body: {
           properties: {
             dealname,
+            pipeline: pipelineId,
             dealstage: DEAL_START_STAGE,
             ...(plan.wonAmount === null ? {} : { amount: String(plan.wonAmount) }),
           },

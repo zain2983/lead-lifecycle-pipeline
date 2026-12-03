@@ -328,7 +328,8 @@ export async function seedChanges(
         method: "POST",
         path: `/crm/objects/${HUBSPOT_API_VERSION}/0-3`,
         body: {
-          properties: { amount: "2400", dealstage: stage },
+          // HubSpot's default deal pipeline, the only one the fake account has.
+          properties: { amount: "2400", pipeline: "default", dealstage: stage },
           associations: [{ to: { id: contactId } }],
         },
       });

@@ -12,7 +12,11 @@ import type { AddressInfo } from "node:net";
  *   reading of "partial upserts are not supported when using email as the idProperty");
  * - `updatedAt` changes only when a value actually changes;
  * - `GET …/contacts/{id}` answers 404 with an `OBJECT_NOT_FOUND` body for a missing or deleted contact,
- *   and returns the requested properties plus `createdate`, `hs_object_id` and `lastmodifieddate`.
+ *   and returns the requested properties plus `createdate`, `hs_object_id` and `lastmodifieddate`;
+ * - creating a deal with no `pipeline` answers 400 `VALIDATION_ERROR` "required properties missing:
+ *   [pipeline]", as the `demo` account did on 2026-12-03 (the deals guide says the default pipeline is used);
+ *   a `pipeline` the account doesn't have answers 400 too. `GET /crm/pipelines/2026-09/0-3` lists the
+ *   account's deal pipelines (`dealPipelines`, by default HubSpot's default one).
  * Every response carries `x-fake-hubspot: 1`, so it can't be mistaken for the real API in a transcript.
  */
 
@@ -30,6 +34,30 @@ export interface FakeProperty {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface FakePipeline {
+  id: string;
+  label: string;
+  displayOrder: number;
+  archived?: boolean;
+  stages: { id: string; label: string; displayOrder: number }[];
+}
+
+/** HubSpot's default deal pipeline: its ID and stage IDs are the same in every account. */
+export const DEFAULT_DEAL_PIPELINE: FakePipeline = {
+  id: "default",
+  label: "Sales Pipeline",
+  displayOrder: 0,
+  stages: [
+    ["appointmentscheduled", "Appointment Scheduled"],
+    ["qualifiedtobuy", "Qualified To Buy"],
+    ["presentationscheduled", "Presentation Scheduled"],
+    ["decisionmakerboughtin", "Decision Maker Bought-In"],
+    ["contractsent", "Contract Sent"],
+    ["closedwon", "Closed Won"],
+    ["closedlost", "Closed Lost"],
+  ].map(([id = "", label = ""], displayOrder) => ({ id, label, displayOrder })),
+};
 
 export interface FakeContact {
   id: string;
@@ -71,6 +99,8 @@ export interface FakeHubSpotOptions {
   rateLimit?: { maxRequests: number; windowMs: number };
   /** Clock for timestamps (default: a fixed start that ticks 1 s per write, so state is reproducible). */
   now?: () => Date;
+  /** The account's deal pipelines (default: `[DEFAULT_DEAL_PIPELINE]`). */
+  dealPipelines?: FakePipeline[];
 }
 
 const API = "2026-09";
@@ -158,6 +188,7 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
   let tick = 0;
   const now = options.now ?? (() => new Date(Date.parse("2026-11-28T00:00:00Z") + tick++ * 1000));
   const rateLimit = options.rateLimit ?? { maxRequests: 100, windowMs: 10_000 };
+  const dealPipelines = options.dealPipelines ?? [DEFAULT_DEAL_PIPELINE];
   const start = now().toISOString();
 
   const groups = new Map<
@@ -282,7 +313,24 @@ export async function startFakeHubSpot(options: FakeHubSpotOptions) {
         body: { id: sales[1], ...(results.length ? { associations: { deals: { results } } } : {}) },
       };
     }
+    // --- Deal pipelines, and making a deal ---
+    if (path === `/crm/pipelines/${API}/0-3` && method === "GET") {
+      const dated = { createdAt: start, updatedAt: start };
+      const results = dealPipelines.map((p) => ({
+        ...p,
+        archived: p.archived ?? false,
+        ...dated,
+        stages: p.stages.map((stage) => ({ ...stage, archived: false, metadata: {}, ...dated })),
+      }));
+      return { status: 200, body: { results } };
+    }
     if (path === `/crm/objects/${API}/0-3` && method === "POST") {
+      if (!changes.pipeline) {
+        return error(400, "VALIDATION_ERROR", "required properties missing: [pipeline]");
+      }
+      if (!dealPipelines.some((p) => p.id === changes.pipeline)) {
+        return error(400, "VALIDATION_ERROR", `${changes.pipeline} is not a valid pipeline`);
+      }
       const id = String(nextId++);
       const to = (b.associations ?? []) as { to: { id: string } }[];
       deals.set(id, { properties: { ...changes }, contactIds: to.map((a) => a.to.id) });
