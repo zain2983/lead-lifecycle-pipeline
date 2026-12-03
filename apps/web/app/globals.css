@@ -229,3 +229,9 @@ form.lead button {
 [data-cc="show-preferencesModal"] {
   min-width: 2.75rem;
 }
+
+/* The footer link on the home page and the demo sites. */
+.site-footer {
+  margin-top: 2rem;
+  font-size: 0.85rem;
+}

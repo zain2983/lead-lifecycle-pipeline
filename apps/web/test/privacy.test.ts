@@ -1,0 +1,72 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import Overview from "../app/page.tsx";
+import Privacy, { metadata } from "../app/privacy/page.tsx";
+import { SiteFooter } from "../components/site-footer.tsx";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const app = path.resolve(import.meta.dirname, "../app");
+const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+const html = renderToStaticMarkup(createElement(Privacy));
+const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+describe("the privacy page", () => {
+  it("has a title and a dated 'last updated' line", () => {
+    expect(metadata.title).toBe("Privacy");
+    expect(html).toMatch(
+      /Last updated: <time dateTime="\d{4}-\d{2}-\d{2}">\d{4}-\d{2}-\d{2}<\/time>/,
+    );
+  });
+
+  it("makes the five points", () => {
+    expect(text).toContain("personal, non-commercial demo project");
+    expect(text).toContain("synthetic (made-up) data only");
+    expect(text).toContain("a session ID are stored in a database");
+    expect(text).toContain("HubSpot test account");
+    expect(text).toContain("only by the owner");
+    expect(text).toContain("owner’s own Google Ads test account");
+    expect(text).toContain("No data is sold or shared.");
+  });
+
+  it("gives the owner's GitHub profile as the contact, and no email", () => {
+    expect(html).toContain('href="https://github.com/zain2983"');
+    expect(html).not.toMatch(/mailto:|@[a-z0-9-]+\.[a-z]{2,}/i);
+  });
+
+  it("states the cookie lifetime and retention days the code uses", () => {
+    expect(read("packages/capture/src/capture.ts")).toContain("COOKIE_SECONDS = 90 * 24 * 60 * 60");
+    const retention = read("apps/worker/src/ops/retention.ts");
+    expect(retention).toMatch(/visitsWithoutLead: 30,/);
+    expect(retention).toMatch(/clickedVisitsWithoutLead: 90,/);
+    expect(retention).toMatch(/leadPersonalData: 400,/);
+    expect(text).toContain("up to 90 days");
+    expect(text).toContain("after 30 days, or 90 days if they carry a click ID");
+    expect(text).toContain("older than 400 days");
+  });
+
+  it("names the cookie the banner really sets", () => {
+    expect(read("packages/capture/src/banner.ts")).toContain("llp_consent_${siteKey}");
+    expect(text).toContain("llp_consent_&lt;site&gt;");
+  });
+});
+
+describe("the footer link", () => {
+  it("is Privacy, pointing at an existing page", () => {
+    const footer = renderToStaticMarkup(createElement(SiteFooter));
+    expect(footer).toContain('href="/privacy"');
+    expect(footer).toContain(">Privacy<");
+    expect(existsSync(path.join(app, "privacy/page.tsx"))).toBe(true);
+  });
+
+  it("is on the home page", () => {
+    expect(renderToStaticMarkup(createElement(Overview))).toContain('href="/privacy"');
+  });
+
+  // The demo pages need the request-time environment, so they are checked on the source.
+  it.each(["sites/[site]/page.tsx", "sites/[site]/book/page.tsx"])("is on %s", (file) => {
+    expect(readFileSync(path.join(app, file), "utf8")).toContain("<SiteFooter />");
+  });
+});

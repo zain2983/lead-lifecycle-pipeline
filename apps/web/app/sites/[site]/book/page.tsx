@@ -2,6 +2,7 @@ import { SITES } from "@repo/synthetic";
 import { notFound } from "next/navigation";
 import { CaptureProvider } from "../../../../components/demo/capture-provider.tsx";
 import { LeadForm } from "../../../../components/demo/lead-form.tsx";
+import { SiteFooter } from "../../../../components/site-footer.tsx";
 import { demoConfig } from "../../../../lib/sites/config.ts";
 import { SITE_COPY } from "../../../../lib/sites/copy.ts";
 
@@ -29,6 +30,7 @@ export default async function Booking({ params }: { params: Promise<{ site: stri
           generator
         />
       </CaptureProvider>
+      <SiteFooter />
     </main>
   );
 }
