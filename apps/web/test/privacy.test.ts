@@ -55,6 +55,28 @@ describe("the privacy page", () => {
   });
 });
 
+describe("the Tag Manager section", () => {
+  it("says what loads, when, and that the sensitive site loads none of it", () => {
+    expect(text).toContain("Google Tag Manager, Google Analytics and the Meta pixel");
+    expect(text).toContain("with every consent setting denied");
+    expect(text).toContain(
+      "If you accept the cookie banner, Tag Manager may then load Google Analytics and the Meta pixel",
+    );
+    expect(text).toContain("same event ID as the one this project’s server sends");
+    expect(text).toContain(
+      "The sensitive demo site loads neither Tag Manager, Google Analytics nor the Meta pixel",
+    );
+  });
+
+  it("matches the pages: only the two demo-site pages pass the container, never for a sensitive site", () => {
+    const gtm = read("apps/web/lib/gtm.ts");
+    expect(gtm).toContain("!site.sensitive && config.gtmContainerId");
+    for (const file of ["sites/[site]/page.tsx", "sites/[site]/book/page.tsx"]) {
+      expect(readFileSync(path.join(app, file), "utf8")).toContain("gtmOption(site, config)");
+    }
+  });
+});
+
 describe("the error-reports section", () => {
   it("lists Sentry among the services that hold data", () => {
     expect(text).toContain("and Sentry (error reports)");

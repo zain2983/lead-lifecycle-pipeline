@@ -74,6 +74,7 @@ const config: NextConfig = {
         development: process.env.NODE_ENV === "development",
         production: process.env.VERCEL_ENV === "production",
         extraConnect: sentryIngest ? [sentryIngest] : [],
+        gtm: Boolean(process.env.GTM_CONTAINER_ID?.trim()),
       }),
     },
   ],

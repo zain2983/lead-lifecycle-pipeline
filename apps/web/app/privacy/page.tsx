@@ -64,6 +64,15 @@ export default function Privacy() {
         </li>
       </ul>
 
+      <h2>Google Tag Manager, Google Analytics and the Meta pixel</h2>
+      <p>
+        When a Tag Manager container is configured, the demo sites other than the sensitive one load
+        Google Tag Manager when the page opens, with every consent setting denied. If you accept the
+        cookie banner, Tag Manager may then load Google Analytics and the Meta pixel. Meta receives
+        the lead event with the same event ID as the one this project’s server sends. The sensitive
+        demo site loads neither Tag Manager, Google Analytics nor the Meta pixel.
+      </p>
+
       <h2>How long it is kept</h2>
       <ul>
         <li>
@@ -91,7 +100,7 @@ export default function Privacy() {
       <p>
         It is held only by the services that run this demo: Vercel (hosting), Supabase (the
         database), HubSpot (the test account), Cloudflare (the bot check) and Sentry (error
-        reports).
+        reports), plus Google and Meta on the demo sites described above, if you accept the banner.
       </p>
 
       <h2>Error reports</h2>

@@ -11,6 +11,7 @@ export function demoConfig() {
   const booking = url ? new URL(url) : undefined;
   return {
     turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
+    gtmContainerId: env.GTM_CONTAINER_ID ?? null,
     /** Empty: the booking page is a relative link. */
     bookingOrigin: booking?.origin ?? "",
     /** Links to these hosts are decorated. */
