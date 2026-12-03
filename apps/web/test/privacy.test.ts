@@ -29,6 +29,7 @@ describe("the privacy page", () => {
     expect(text).toContain("only by the owner");
     expect(text).toContain("owner’s own Google Ads test account");
     expect(text).toContain("No data is sold or shared.");
+    expect(text).toContain("held only by the services that run this demo");
   });
 
   it("gives the owner's GitHub profile as the contact, and no email", () => {
@@ -48,6 +49,7 @@ describe("the privacy page", () => {
   });
 
   it("names the cookie the banner really sets", () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the literal source text of banner.ts
     expect(read("packages/capture/src/banner.ts")).toContain("llp_consent_${siteKey}");
     expect(text).toContain("llp_consent_&lt;site&gt;");
   });

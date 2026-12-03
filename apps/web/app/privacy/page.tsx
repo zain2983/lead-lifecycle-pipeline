@@ -88,6 +88,10 @@ export default function Privacy() {
 
       <h2>Selling and sharing</h2>
       <p>No data is sold or shared.</p>
+      <p>
+        It is held only by the services that run this demo: Vercel (hosting), Supabase (the
+        database), HubSpot (the test account) and Cloudflare (the bot check).
+      </p>
 
       <h2>Contact</h2>
       <p>
