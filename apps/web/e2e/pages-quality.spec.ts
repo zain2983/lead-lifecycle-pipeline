@@ -7,6 +7,7 @@ const PAGES = [
   "/case-studies/agent",
   "/case-studies/conversions",
   "/status",
+  "/privacy",
   "/sites/saas",
   "/sites/rehab",
 ];

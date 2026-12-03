@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { SiteFooter } from "../components/site-footer.tsx";
 import { DestinationsNote } from "../lib/destinations-note.tsx";
 
 // Server-rendered, with no database. Every number here comes from a file in the repo that it links to;
@@ -146,6 +147,7 @@ export default function Overview() {
           </Source>
         </li>
       </ul>
+      <SiteFooter />
     </main>
   );
 }
