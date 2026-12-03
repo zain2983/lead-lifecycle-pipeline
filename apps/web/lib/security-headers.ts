@@ -10,21 +10,36 @@ const TURNSTILE = "https://challenges.cloudflare.com";
 
 /**
  * Hosts added only when GTM_CONTAINER_ID is set (the demo sites then load Tag Manager, which loads GA4 and the
- * Meta pixel). Sources, read 2026-12-03 from memory of the pages, to be re-checked in Zain's Tag Assistant run:
- *  - Google Tag Manager and Google tag (GA4): https://developers.google.com/tag-platform/security/guides/csp
- *    (script-src, img-src, connect-src: *.googletagmanager.com; img-src and connect-src also
- *    *.google-analytics.com and *.analytics.google.com).
- *  - Meta pixel: https://developers.facebook.com/docs/meta-pixel/ (the pixel code loads
- *    connect.facebook.net and sends its events and image beacon to www.facebook.com).
+ * Meta pixel). Sources, read 2026-12-03:
+ *  - Google Tag Manager, GA4 and Preview Mode (Tag Assistant):
+ *    https://developers.google.com/tag-platform/security/guides/csp
+ *    Google also lists https://*.google.<TLD> for each country domain; the demo is US-only, so only
+ *    https://*.google.com is allowed.
+ *  - Meta pixel: https://developers.facebook.com/docs/meta-pixel/advanced/ (script from connect.facebook.net;
+ *    events go to https://www.facebook.com/tr, so img-src and connect-src name www.facebook.com).
+ * The Preview Mode hosts are included whenever the variable is set: the policy can't tell a preview session.
  */
-const GTM_SCRIPT = ["https://www.googletagmanager.com", "https://connect.facebook.net"];
-const GTM_IMG_CONNECT = [
-  "https://*.googletagmanager.com",
+const GTM_HOST = "https://www.googletagmanager.com";
+const GTM_PREVIEW = "https://tagmanager.google.com";
+const GOOGLE_BEACONS = [
+  GTM_HOST,
   "https://*.google-analytics.com",
-  "https://*.analytics.google.com",
-  "https://www.facebook.com",
-  "https://connect.facebook.net",
+  "https://*.google.com",
+  "https://*.g.doubleclick.net",
 ];
+const GTM_CSP = {
+  script: [GTM_HOST, GTM_PREVIEW, "https://connect.facebook.net"],
+  style: [GTM_HOST, GTM_PREVIEW, "https://fonts.googleapis.com"],
+  img: [
+    ...GOOGLE_BEACONS,
+    "https://ssl.gstatic.com",
+    "https://www.gstatic.com",
+    "https://www.facebook.com",
+  ],
+  connect: [...GOOGLE_BEACONS, "https://pagead2.googlesyndication.com", "https://www.facebook.com"],
+  font: ["https://fonts.gstatic.com", "data:"],
+  frame: [GTM_HOST],
+};
 
 /**
  * `extraConnect` is the Sentry ingest origin from the DSN, when there is one: the browser SDK posts its events
@@ -43,13 +58,13 @@ export function contentSecurityPolicy(
       "'unsafe-inline'",
       ...(development ? ["'unsafe-eval'"] : []),
       TURNSTILE,
-      ...(gtm ? GTM_SCRIPT : []),
+      ...(gtm ? GTM_CSP.script : []),
     ],
-    "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", ...(gtm ? GTM_IMG_CONNECT : [])],
-    "font-src": ["'self'"],
-    "connect-src": ["'self'", TURNSTILE, ...extraConnect, ...(gtm ? GTM_IMG_CONNECT : [])],
-    "frame-src": [TURNSTILE],
+    "style-src": ["'self'", "'unsafe-inline'", ...(gtm ? GTM_CSP.style : [])],
+    "img-src": ["'self'", "data:", ...(gtm ? GTM_CSP.img : [])],
+    "font-src": ["'self'", ...(gtm ? GTM_CSP.font : [])],
+    "connect-src": ["'self'", TURNSTILE, ...extraConnect, ...(gtm ? GTM_CSP.connect : [])],
+    "frame-src": [TURNSTILE, ...(gtm ? GTM_CSP.frame : [])],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

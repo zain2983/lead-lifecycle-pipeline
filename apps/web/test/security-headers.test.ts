@@ -50,32 +50,43 @@ describe("securityHeaders", () => {
     );
   });
 
-  it("names the Tag Manager, GA4 and Meta pixel hosts only when GTM is on", () => {
+  it("names the Tag Manager, GA4, Preview Mode and Meta pixel hosts only when GTM is on", () => {
     const csp = (gtm?: boolean) =>
       securityHeaders({ development: false, production: true, gtm }).find(
         (h) => h.key === "Content-Security-Policy",
       )?.value ?? "";
-    for (const host of [
-      "googletagmanager.com",
-      "google-analytics.com",
-      "facebook.com",
-      "facebook.net",
-    ]) {
+    for (const host of ["googletagmanager", "google", "gstatic", "facebook", "doubleclick"]) {
       expect(csp()).not.toContain(host);
       expect(csp(false)).not.toContain(host);
     }
+    expect(csp()).toBe(csp(false));
     const on = Object.fromEntries(
       csp(true)
         .split("; ")
         .map((d) => [d.split(" ")[0], d]),
     );
-    expect(on["script-src"]).toContain("https://www.googletagmanager.com");
-    expect(on["script-src"]).toContain("https://connect.facebook.net");
-    for (const d of ["img-src", "connect-src"]) {
-      expect(on[d]).toContain("https://*.google-analytics.com");
-      expect(on[d]).toContain("https://*.analytics.google.com");
-      expect(on[d]).toContain("https://www.facebook.com");
-    }
-    expect(on["frame-src"]).toBe("frame-src https://challenges.cloudflare.com");
+    const google = [
+      "https://www.googletagmanager.com",
+      "https://*.google-analytics.com",
+      "https://*.google.com",
+      "https://*.g.doubleclick.net",
+    ].join(" ");
+    expect(on["script-src"]).toBe(
+      "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://tagmanager.google.com https://connect.facebook.net",
+    );
+    expect(on["style-src"]).toBe(
+      "style-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://tagmanager.google.com https://fonts.googleapis.com",
+    );
+    expect(on["img-src"]).toBe(
+      `img-src 'self' data: ${google} https://ssl.gstatic.com https://www.gstatic.com https://www.facebook.com`,
+    );
+    expect(on["connect-src"]).toBe(
+      `connect-src 'self' https://challenges.cloudflare.com ${google} https://pagead2.googlesyndication.com https://www.facebook.com`,
+    );
+    expect(on["font-src"]).toBe("font-src 'self' https://fonts.gstatic.com data:");
+    expect(on["frame-src"]).toBe(
+      "frame-src https://challenges.cloudflare.com https://www.googletagmanager.com",
+    );
+    expect(csp(true)).not.toContain("analytics.google.com");
   });
 });
