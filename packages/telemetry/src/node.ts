@@ -17,6 +17,14 @@ export interface TelemetryOptions {
   env?: Record<string, string | undefined>;
   /** Tests: export through this instead of OTLP, and trace regardless of the endpoint. */
   exporter?: SpanExporter;
+  /**
+   * Also send every sampled span to Sentry's OTLP endpoint (`Sentry.getOtlpTracesEndpoint(dsn)`), next to
+   * whatever `OTEL_EXPORTER_OTLP_ENDPOINT` names. This provider stays the only one in the process
+   * (docs/adr/0023-sentry.md). Tracing then runs even without `OTEL_EXPORTER_OTLP_ENDPOINT`.
+   */
+  sentry?: { url: string; headers: Record<string, string> };
+  /** The head-sampling ratio when `OTEL_TRACES_SAMPLER_ARG` is unset. Default 1. */
+  defaultRatio?: number;
 }
 
 export interface Telemetry {
@@ -35,19 +43,27 @@ let started: Telemetry | undefined;
 export function startTelemetry(options: TelemetryOptions): Telemetry {
   if (started) return started;
   const env = loadEnv(["otel"], options.env ?? process.env);
-  if (!options.exporter && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+  if (!options.exporter && !options.sentry && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {
     return { enabled: false, shutdown: async () => {} };
   }
-  const ratio = Number(env.OTEL_TRACES_SAMPLER_ARG ?? "1");
-  const processor: SpanProcessor = options.exporter
-    ? new SimpleSpanProcessor(options.exporter)
-    : new BatchSpanProcessor(new OTLPTraceExporter());
+  const ratio = Number(env.OTEL_TRACES_SAMPLER_ARG ?? options.defaultRatio ?? "1");
+  const processors: SpanProcessor[] = [];
+  if (options.exporter) processors.push(new SimpleSpanProcessor(options.exporter));
+  else if (env.OTEL_EXPORTER_OTLP_ENDPOINT)
+    processors.push(new BatchSpanProcessor(new OTLPTraceExporter()));
+  if (options.sentry) {
+    processors.push(
+      new BatchSpanProcessor(
+        new OTLPTraceExporter({ url: options.sentry.url, headers: options.sentry.headers }),
+      ),
+    );
+  }
   const provider = new NodeTracerProvider({
     resource: resourceFromAttributes({ "service.name": options.service }),
     sampler: new ParentBasedSampler({
       root: new TraceIdRatioBasedSampler(Number.isFinite(ratio) ? ratio : 1),
     }),
-    spanProcessors: [processor],
+    spanProcessors: processors,
   });
   provider.register();
   started = {

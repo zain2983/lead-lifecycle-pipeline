@@ -164,6 +164,14 @@ the pg-boss job row (W3C trace ID and span ID only). The exporter's headers (`OT
 secrets, environment only. The local Collector and Jaeger bind to 127.0.0.1 and keep traces in memory.
 Tests: `packages/destinations/delivery/test/trace.test.ts`, `packages/telemetry/test/telemetry.test.ts`.
 
+**Sentry** ([ADR 0023](../adr/0023-sentry.md)) is a second place data leaves, per app, only while its DSN is set: the
+same spans over OTLP, plus error events and logs. Every `dataCollection` category is off (no user fields, cookies,
+headers, bodies, query strings, database query data, queue arguments or local variables), and on the server and the
+worker events and logs also pass through `redactText`. The browser sends events directly to the ingest origin, which the
+CSP's `connect-src` allows only when a DSN is set; a browser error message is not scrubbed. A DSN lets a client send
+events but not read them; the auth token (`SENTRY_AUTH_TOKEN`) is a build-time secret. Tests:
+`packages/telemetry/test/sentry.test.ts`, `apps/web/test/security-headers.test.ts`.
+
 ## Secrets
 
 Secrets come from the environment only. `pnpm secrets:check` runs in CI and fails when a tracked file holds a

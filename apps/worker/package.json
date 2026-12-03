@@ -34,6 +34,7 @@
     "@repo/reconciliation": "workspace:*",
     "@repo/synthetic": "workspace:*",
     "@repo/telemetry": "workspace:*",
+    "@sentry/node": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

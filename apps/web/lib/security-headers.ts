@@ -8,7 +8,11 @@
  */
 const TURNSTILE = "https://challenges.cloudflare.com";
 
-export function contentSecurityPolicy(development: boolean): string {
+/**
+ * `extraConnect` is the Sentry ingest origin from the DSN, when there is one: the browser SDK posts its events
+ * there (next.config.ts). Nothing else is added.
+ */
+export function contentSecurityPolicy(development: boolean, extraConnect: string[] = []): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // `next dev` evaluates code for fast refresh; a built app doesn't.
@@ -21,7 +25,7 @@ export function contentSecurityPolicy(development: boolean): string {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:"],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", TURNSTILE],
+    "connect-src": ["'self'", TURNSTILE, ...extraConnect],
     "frame-src": [TURNSTILE],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
@@ -58,9 +62,14 @@ export function securityHeaders(options: {
   development: boolean;
   /** HSTS is for the production deployment only: a preview or a local run shouldn't pin its host. */
   production: boolean;
+  /** Origins the browser may send to besides this site and Turnstile. */
+  extraConnect?: string[];
 }): { key: string; value: string }[] {
   return [
-    { key: "Content-Security-Policy", value: contentSecurityPolicy(options.development) },
+    {
+      key: "Content-Security-Policy",
+      value: contentSecurityPolicy(options.development, options.extraConnect),
+    },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {

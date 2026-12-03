@@ -29,6 +29,10 @@ jobs:
     environment: production
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Optional: unset, Sentry stays off. Set, `ops reconcile` and `ops retention` check in to the
+      # `ops-reconcile` and `ops-retention` cron monitors (docs/adr/0023-sentry.md).
+      SENTRY_DSN_WORKER: ${{ secrets.SENTRY_DSN_WORKER }}
+      SENTRY_ENVIRONMENT: production
     steps:
       - name: Require the database secret
         run: |
