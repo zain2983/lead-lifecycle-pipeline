@@ -9,7 +9,15 @@
     },
     "build": {
       "dependsOn": ["^generate", "^build"],
-      "env": ["NEXT_PUBLIC_*", "VERCEL_ENV"],
+      "env": [
+        "NEXT_PUBLIC_*",
+        "VERCEL_ENV",
+        "VERCEL_GIT_COMMIT_SHA",
+        "SENTRY_DSN_WEB",
+        "SENTRY_ENVIRONMENT",
+        "GTM_CONTAINER_ID"
+      ],
+      "passThroughEnv": ["SENTRY_AUTH_TOKEN", "SENTRY_ORG", "SENTRY_PROJECT", "CI"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "typecheck": {
