@@ -188,6 +188,16 @@ export const envGroups = {
   leadForm: z.object({
     TURNSTILE_SITE_KEY: optional,
     TURNSTILE_SECRET_KEY: optional,
+    /**
+     * The Tag Manager container the non-sensitive demo sites load after capture starts (integrations/gtm).
+     * Unset: no page loads Tag Manager and the CSP names none of its hosts.
+     */
+    GTM_CONTAINER_ID: optional.pipe(
+      z
+        .string()
+        .regex(/^GTM-[A-Z0-9]{4,12}$/, "a Tag Manager container ID looks like GTM-XXXXXXX")
+        .optional(),
+    ),
     /** Live leads accepted per UTC day; after that the form shows a recorded run. */
     LEAD_DAILY_CAP: z
       .string()

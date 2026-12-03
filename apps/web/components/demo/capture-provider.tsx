@@ -5,6 +5,7 @@ import { BANNER_VERSION, removeConsentBanner, showConsentBanner } from "@repo/ca
 import "@repo/capture/banner.css";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { loadGtm } from "../../lib/gtm.ts";
 
 export interface InstallOptions {
   siteKey: string;
@@ -13,6 +14,8 @@ export interface InstallOptions {
   readNavigationEntry?: boolean;
   applyConsentUpdates?: boolean;
   honourGpc?: boolean;
+  /** Set by the page only for a non-sensitive site, and only when GTM_CONTAINER_ID is set (lib/gtm.ts). */
+  gtmContainerId?: string;
 }
 
 const CaptureContext = createContext<Capture | null>(null);
@@ -34,12 +37,15 @@ export function CaptureProvider({
   const key = JSON.stringify(options);
 
   useEffect(() => {
+    const { gtmContainerId, ...captureOptions } = JSON.parse(key) as InstallOptions;
     const instance = createCapture({
-      ...(JSON.parse(key) as InstallOptions),
+      ...captureOptions,
       collectUrl: "/api/collect",
       bannerVersion: BANNER_VERSION,
     });
     instance.start();
+    // After start(): capture has pushed the Consent Mode defaults, and Tag Manager must find them first.
+    if (gtmContainerId) loadGtm(gtmContainerId, window, document);
     setCapture(instance);
     void showConsentBanner({
       siteKey: (JSON.parse(key) as InstallOptions).siteKey,

@@ -32,15 +32,25 @@ HTML tag is not a substitute, and none is included.
 
 Server-side GTM isn't used: the app's server collector does that job.
 
-## The demo sites don't load GTM
+## What the page side does
 
-No container ID exists, so no page includes the GTM snippet and nothing here runs in the demo.
+The demo pages load the snippet only when the server has `GTM_CONTAINER_ID` set (`.env.example`; unset in CI, tests
+and e2e: no snippet, and the CSP names none of its hosts). **Untested in GTM**: it has not been run against a
+published container.
+
+- Only on the non-sensitive demo sites and their booking pages (`apps/web/lib/gtm.ts`). The sensitive site never
+  loads it. Not on `/`, `/privacy`, `/status`, the scenarios, the console or the API.
+- After `capture.start()`, so the Consent Mode defaults are the first `dataLayer` entry. No `<noscript>` iframe: it
+  would load without consent.
+- With the variable set, the CSP adds the Tag Manager, GA4 and Meta pixel hosts (`apps/web/lib/security-headers.ts`
+  cites Google's and Meta's pages).
+- `/privacy` describes it.
 
 ## To do (needs the accounts)
 
 1. Create a web container, import `container.json` into a new workspace (merge, rename conflicts).
 2. Set the two constants (demo-only Meta dataset, GA4 property).
-3. Add the snippet to the demo sites, after capture starts.
+3. Set `GTM_CONTAINER_ID` (local `.env`, Vercel). The page side is done; see above.
 4. Debug in Tag Assistant: default before any tag, update on accept, Pixel only with `meta_pixel_allowed`, the same
    `eventID` as the server event, nothing from `/sites/rehab`. Take the screenshots.
 5. Export from GTM and replace `container.json`; remove the "untested" notes only then.

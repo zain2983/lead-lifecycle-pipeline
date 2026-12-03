@@ -49,4 +49,33 @@ describe("securityHeaders", () => {
       "connect-src 'self' https://challenges.cloudflare.com https://o0.ingest.example.com",
     );
   });
+
+  it("names the Tag Manager, GA4 and Meta pixel hosts only when GTM is on", () => {
+    const csp = (gtm?: boolean) =>
+      securityHeaders({ development: false, production: true, gtm }).find(
+        (h) => h.key === "Content-Security-Policy",
+      )?.value ?? "";
+    for (const host of [
+      "googletagmanager.com",
+      "google-analytics.com",
+      "facebook.com",
+      "facebook.net",
+    ]) {
+      expect(csp()).not.toContain(host);
+      expect(csp(false)).not.toContain(host);
+    }
+    const on = Object.fromEntries(
+      csp(true)
+        .split("; ")
+        .map((d) => [d.split(" ")[0], d]),
+    );
+    expect(on["script-src"]).toContain("https://www.googletagmanager.com");
+    expect(on["script-src"]).toContain("https://connect.facebook.net");
+    for (const d of ["img-src", "connect-src"]) {
+      expect(on[d]).toContain("https://*.google-analytics.com");
+      expect(on[d]).toContain("https://*.analytics.google.com");
+      expect(on[d]).toContain("https://www.facebook.com");
+    }
+    expect(on["frame-src"]).toBe("frame-src https://challenges.cloudflare.com");
+  });
 });
