@@ -20,8 +20,8 @@ overrides:
 catalog:
   "@prisma/adapter-pg": 7.10.1
   "@prisma/client": 7.10.1
-  "@sentry/nextjs": 11.23.0
-  "@sentry/node": 11.23.0
+  "@sentry/nextjs": 11.22.0
+  "@sentry/node": 11.22.0
   "@types/node": ^22.20.7
   "@types/pg": ^8.23.1
   pg: ^8.23.1
@@ -31,22 +31,3 @@ catalog:
   typescript: 6.0.3
   vitest: 5.1.2
   zod: ^4.6.7
-
-# @sentry/* 11.23.0 was under pnpm"s minimum release age when added (2026-12-03). Remove these once it has aged
-# past it (the next `pnpm install` will not need them).
-minimumReleaseAgeExclude:
-  - "@sentry/browser-utils@11.23.0"
-  - "@sentry/browser@11.23.0"
-  - "@sentry/bundler-plugins@11.23.0"
-  - "@sentry/cloudflare@11.23.0"
-  - "@sentry/core@11.23.0"
-  - "@sentry/feedback@11.23.0"
-  - "@sentry/nextjs@11.23.0"
-  - "@sentry/node@11.23.0"
-  - "@sentry/opentelemetry@11.23.0"
-  - "@sentry/react@11.23.0"
-  - "@sentry/replay-canvas@11.23.0"
-  - "@sentry/replay@11.23.0"
-  - "@sentry/server-runtime-injection@11.23.0"
-  - "@sentry/server-utils@11.23.0"
-  - "@sentry/vercel-edge@11.23.0"
