@@ -1,0 +1,5 @@
+$ sim workflows versions list 6f650223-58fe-44a2-b6b6-758930f11774
+{'version': 4, 'id': 'c461edfa-59ea-4cfa-9668-c50c74987390', 'isActive': False}
+{'version': 3, 'id': 'de3c866e-3db2-4083-b90e-301028678b5e', 'isActive': False}
+{'version': 2, 'id': 'ed3b5798-2361-43a9-92a4-35f7de465039', 'isActive': True}
+{'version': 1, 'id': '9151a806-ac7a-4a1e-8f71-fd79cffe7c32', 'isActive': False}

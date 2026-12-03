@@ -5,7 +5,10 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/sim/lead-triage/**",
-        "$TURBO_ROOT$/sim/ticket-triage/**"
+        "$TURBO_ROOT$/sim/ticket-triage/**",
+        "$TURBO_ROOT$/sim/ticket-triage-v2/**",
+        "$TURBO_ROOT$/sim/ticket-triage-v3/**",
+        "$TURBO_ROOT$/sim/ticket-triage-v4/**"
       ]
     }
   }

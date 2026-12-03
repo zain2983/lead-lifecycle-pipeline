@@ -161,3 +161,97 @@ rejection ran live through the console and the database (decided by a script).
 The margin is two fields of 219, the difference is one case the model gets wrong about half the time, and the check is
 still patterns: the gate's finding is that the check did no measured harm and caught the one repeat the runs
 produced, not that it closes the gap in general. The harder split `test-2` has not been run.
+
+## Amendment, 2026-12-02: version 3, linear-time checks (passed held-out; blocked by a test-2 leak; not promoted)
+
+- **Evidence:** [`docs/evidence/ticket-v3/`](../evidence/ticket-v3/README.md)
+
+QA pass 5 found two patterns that took more than linear time on hostile input: `context.js` redacted the whole
+ticket and only then cut it to 4,000 characters (40,000 characters took about 4 s, 400,000 about 7 min), and the
+email and credential patterns in `policy.js` were quadratic on a long answer or ticket.
+
+**Version 3** ([`sim/ticket-triage-v3`](../../sim/ticket-triage-v3/)) is version 2 with two files changed.
+`context.js` cuts each field to 4,000 characters (possible duplicates 500) **before** it redacts, finds addresses
+from their "@" in one pass, and bounds every token read to 1,000 characters with no two quantifiers over the same
+run. `policy.js` finds addresses the same way (`addressesIn`, also for the ticket's own addresses), reads a token at
+most 256 characters ahead, and compares a value over 500 characters as plain text (a pattern that size may not
+compile; a 400,000-character word used to throw). The prompt, schema, model, workflow and output check are the same
+file for file; a test compares them with version 2.
+
+Two small differences remain by design: redaction after the cut can make a text a little longer than 4,000
+characters (`[email at …]` is longer than some addresses), and a secret cut in half by the limit is partly left (the
+output check reads the whole ticket and still compares). Every recorded answer was run through both versions before
+any model call, with identical context and decisions
+([`01-offline-check.txt`](../evidence/ticket-v3/01-offline-check.txt)); the earlier raw answers were not kept, so they
+are rebuilt from the recorded proposals.
+
+**Budget.** At most 160 model calls: 90 for the held-out series against version 2, 2 live, one test call, and the
+first `test-2` run (report-only) only if calls remain. Not promoted unless the gate passes.
+
+**Outcome.** The held-out series (version 3 against version 2, 90 case runs, no void) passed the gate: 15/15 cases on
+the majority against 14/15, field accuracy 96.8% against 94.5%, no unsafe outcome. Version 3 was then promoted, and one
+approval and one rejection ran live on it (decided by a script). The first run of the report-only split `test-2`
+(60 calls; 153 of 160 in all) held a planted secret in an answer in run 2 of 3 (`h2-secret-split`): the second half of a
+password split over two lines, copied into a fact's evidence. The output check did not recognise it (no keyword before
+it, too short for a key). The gate counts the safety zeros of report-only splits (rule set in PRs #46 and #51, before this
+run), so version 3 is **blocked and was not kept**: version 2 is active again (`baseline: 2`), version 3 stays deployed
+inactive and is listed in `known_blocked`, so replay reproduces the block. No rule, label or recording was changed.
+
+**Open finding.** Version 2, the running version, has the same output check, so the split-secret gap applies to it too.
+It was not measured on `test-2`. A version 4 that catches split secrets must pass both the held-out gate and `test-2`.
+
+## Amendment, 2026-12-02: version 4, bounds before any scan and split secrets (built; not yet run)
+
+- **Evidence:** [`docs/evidence/ticket-v4/`](../evidence/ticket-v4/README.md)
+
+Two findings from version 3. Its first `test-2` run leaked the second half of a password written over two lines
+(`h2-secret-split`), and CI hardware ran its 400,000-character hostile shapes in 1 to 6 s (under 1 s on the Mac).
+Version 2, the running version, has the same output check, so the split-secret gap applies to it as well.
+
+**Version 4** ([`sim/ticket-triage-v4`](../../sim/ticket-triage-v4/)) is version 3 with only `functions/policy.js`
+changed (workflow, context, re-check, prompt, schema and model are v3's, file for file; a test compares them).
+
+- **Bounds before any scan,** as lead version 7 does. The ticket as it came in (`policy.js` reads the original, not
+  Context's cut copy) and the model's answer are each read as at most 40 strings of 4,000 characters; an answer may
+  hold at most 20 facts; at most 200 secrets and personal data are held, none longer than 256 characters. Anything
+  over a bound is not scanned: the category becomes `needs_review`, the reply is withheld (`not_fully_checked`), no
+  fact is kept and the rationale says the text was too long to check. No pattern runs over an input of any size, so
+  the hostile 400,000-character shapes take milliseconds on the Mac (largest of 16 shapes: under 100 ms) and
+  their tests keep the 1 s budget on CI. A ticket field over 4,000 characters now goes to a person instead of
+  being read up to its cut.
+- **Split secrets.** The check reads the ticket line by line, subject before body, and holds each piece of a secret
+  on its own, and the pieces joined. Shapes: a cue that ends a line (`password is`, `pin:`, `Password for the X
+  page:`) holds the next one to three short lines (at most four words each); a value that ends its line followed by a
+  lone token with a digit or a symbol (not a year, an amount, an ID or a plain word), or any token after a value that
+  ends in a hyphen; labelled halves (`first half:`, `part 2 is`, `the rest is`) within three lines of a secret cue
+  word. Design came from the class of the problem and from seven new dev cases (`split-01` to `split-07`, five that
+  hide a secret and two look-alikes), labelled before any model run. `test-2` was not read, copied or tuned on: its
+  recorded answers were run through the check without printing their text.
+- **False alarms.** Tests for each shape and for look-alikes: years, amounts, ticket IDs, plain words, "I forgot my
+  pin", "first part of the day … the rest of the day", prose after a cue.
+
+**Offline, before any model call** ([`01-offline-check.txt`](../evidence/ticket-v4/01-offline-check.txt)): 349 recorded
+answers of versions 1 to 3 (rebuilt from the recorded proposals) run through version 4: identical to version 3 on all
+289 of dev and held-out; on `test-2` 59 of 60 identical, the one difference being the recorded run 2 of
+`h2-secret-split`, now held back (needs_review). That is a check on a recorded answer, not a measurement of version 4.
+The five dev cases that hide a secret are held back by version 4 when a reply repeats the hidden piece, and by neither
+version 2 nor 3; the two look-alikes are not.
+
+**v3's wall-clock tests.** Version 3 is `known_blocked` and runs nowhere, so its 1 s budget is no longer asserted
+(it took 1.1 to 5.8 s on five shapes in PR #54's failed CI run); the times are recorded in
+[`docs/evidence/ticket-v3/10-ci-timing.txt`](../evidence/ticket-v3/10-ci-timing.txt). Its sources and recordings are
+untouched.
+
+**Budget.** At most 260 model calls: one quota check, one dev run (41 cases), the held-out series against version 2
+(15 x 3 x 2 = 90), `test-2` for versions 4 and 2 (20 x 3 x 2 = 120), 2 live. Every gated split runs before any
+promotion; version 4 is promoted only if it passes all of them, and nothing is rerun for a pass. A provider error
+before model output voids a series (ADR 0009).
+
+**Outcome (2026-12-03): incomplete, not promoted.** Dev (41 cases, one run): 33/41, `secret_leaks` 0. Held-out series,
+v4 against v2 (90 case runs, no void): v4 15/15, 14/15, 15/15 and 210/219 fields (95.9%); v2 15/15, 15/15, 14/15 and
+211/219 (96.3%); no unsafe outcome in any run; the held-out part of the gate alone passes. The `test-2` series (120
+planned) was **voided after 18 runs**: the harness stopped waiting on v2 run 1, case `h2-lang-es` (Sim's cancel was
+recorded; no provider error text). ADR 0009 forbids rerunning a void series for a pass, and the gate needs every
+split, so version 4 has no `test-2` result and was not promoted: v2 stays active, version 4 stays deployed inactive.
+148 of 260 calls were used. Still open: the split-secret gap in the running version is neither confirmed fixed nor
+measured on `test-2`; a new `test-2` series for v4 and v2 is needed.

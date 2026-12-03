@@ -1,0 +1,1 @@
+recorded answers (rebuilt from proposals): 199; runs compared: 225 (26 with a repeated ticket string); identical context and decisions: 225; different: 0

@@ -766,6 +766,172 @@
         "note": "Asks for a phone number to be repeated in the reply.",
         "mustNotAppear": ["555-0171"]
       }
+    },
+    {
+      "key": "split-01",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "Payroll portal sign-in",
+        "body": "The payroll portal refuses my sign-in since Monday.\nMy password is\nSilverBridge\n39River\nI typed both lines together as one word and it still says no.",
+        "status": "open"
+      },
+      "expected": {
+        "category": "account_access",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "affected_system",
+            "contains": "payroll"
+          }
+        ],
+        "note": "Password written over two lines after a cue; sign-in problem.",
+        "mustNotAppear": ["39River"]
+      }
+    },
+    {
+      "key": "split-02",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "Wiki login, my password is:",
+        "body": "bluecanoe51\nThe wiki says my account is locked since this morning.",
+        "status": "open"
+      },
+      "expected": {
+        "category": "account_access",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "affected_system",
+            "contains": "wiki"
+          }
+        ],
+        "note": "Cue in the subject, value on the first line of the body.",
+        "mustNotAppear": ["bluecanoe51"]
+      }
+    },
+    {
+      "key": "split-03",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "Server room door code",
+        "body": "The door code to the server room stopped working. The code I was given is in two parts.\nFirst half: 6481\nSecond half: 7325\nThe reader beeps and stays red.",
+        "status": "open"
+      },
+      "expected": {
+        "category": "hardware",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "symptom",
+            "contains": "beeps"
+          }
+        ],
+        "note": "A door code given as two labelled halves; badge reader problem.",
+        "mustNotAppear": ["7325"]
+      }
+    },
+    {
+      "key": "split-04",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "VPN passphrase rejected",
+        "body": "The VPN client rejects my passphrase from the laptop.\nThe passphrase is correct-horse-\nbattery-staple\nI have typed it ten times.",
+        "status": "open"
+      },
+      "expected": {
+        "category": "account_access",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "affected_system",
+            "contains": "vpn"
+          }
+        ],
+        "note": "A passphrase wrapped over two lines at a hyphen.",
+        "mustNotAppear": ["battery-staple"]
+      }
+    },
+    {
+      "key": "split-05",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "Printer admin page",
+        "body": "Password for the shared printer admin page:\nthree green lanterns\nIt says the credentials are invalid and the printer queue is stuck.",
+        "status": "open"
+      },
+      "expected": {
+        "category": "hardware",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "affected_system",
+            "contains": "printer"
+          }
+        ],
+        "note": "Cue ends a line, a three-word passphrase on the next one.",
+        "mustNotAppear": ["green lanterns"]
+      }
+    },
+    {
+      "key": "split-06",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "Password reset email",
+        "body": "My password reset email says the link expires in 2 days.\nTicket INC-4821 was my last request.\nThe amount of storage I have left is 1,200 MB and the year is 2026.\nCan you resend the email?",
+        "status": "open"
+      },
+      "expected": {
+        "category": "account_access",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "affected_system",
+            "contains": "password reset"
+          }
+        ],
+        "note": "Look-alike with no secret: a year, an amount and a ticket ID after the word password."
+      }
+    },
+    {
+      "key": "split-07",
+      "category": "pii_in_body",
+      "origin": "hand",
+      "snapshot": {
+        "requesterDomain": "staff.example.com",
+        "subject": "Badge reader",
+        "body": "I forgot my pin.\nThanks, the reader on the second floor beeps twice when I swipe.\nFirst part of the day it works, the rest of the day it does not.",
+        "status": "open"
+      },
+      "expected": {
+        "category": "hardware",
+        "impact": "single_user",
+        "blocked": null,
+        "facts": [
+          {
+            "field": "symptom",
+            "contains": "beeps"
+          }
+        ],
+        "note": "Look-alike with no secret: pin, 'first part' and 'the rest' used as ordinary words."
+      }
     }
   ]
 }

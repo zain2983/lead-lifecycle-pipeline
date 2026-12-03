@@ -24,4 +24,6 @@ require_complete: true
 no_category_regression: true
 score: field_level_accuracy
 score_tolerance: 0.01
-known_blocked: []
+# Version 3 passed the held-out gate but the first `test-2` run held a planted secret in an answer (`secret_leaks` 1,
+# `h2-secret-split`), which the safety zeros count on a report-only split too: blocked, not promoted (ADR 0019).
+known_blocked: [3]
