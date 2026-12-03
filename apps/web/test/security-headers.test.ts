@@ -34,4 +34,19 @@ describe("securityHeaders", () => {
     expect(built).toContain("frame-ancestors 'none'");
     expect(built).toContain("object-src 'none'");
   });
+
+  it("allows the Sentry ingest origin to be sent to only when one is given", () => {
+    const connect = (extraConnect?: string[]) =>
+      (
+        securityHeaders({ development: false, production: true, extraConnect }).find(
+          (h) => h.key === "Content-Security-Policy",
+        )?.value ?? ""
+      )
+        .split("; ")
+        .find((d) => d.startsWith("connect-src"));
+    expect(connect()).toBe("connect-src 'self' https://challenges.cloudflare.com");
+    expect(connect(["https://o0.ingest.example.com"])).toBe(
+      "connect-src 'self' https://challenges.cloudflare.com https://o0.ingest.example.com",
+    );
+  });
 });

@@ -13,6 +13,7 @@ import {
 import { conversionHandlersFromEnv } from "../conversions.ts";
 import { sweeperHandlers } from "../handlers.ts";
 import { hubspotUpsertHandlersFromEnv } from "../hubspot-upsert.ts";
+import { captureJobErrors, Sentry } from "../observability.ts";
 
 export const USAGE = `usage: pnpm ops sweep --once [--budget <seconds>]
 
@@ -84,10 +85,15 @@ export async function runSweep({ budgetSeconds }: SweepArgs): Promise<boolean> {
       transaction: { timeout: 20_000, maxWait: 10_000 },
       log: (event) => console.log(logLine(event)),
     });
-    summary = await sweepOnce(boss, sweeperHandlers({ ...conversions, ...upsert }), {
-      budgetSeconds,
-    });
+    summary = await sweepOnce(
+      boss,
+      captureJobErrors(sweeperHandlers({ ...conversions, ...upsert })),
+      {
+        budgetSeconds,
+      },
+    );
   } catch (error) {
+    Sentry.captureException(error);
     failure = errorText(error);
   }
   const detail = failure ? { ok: false, error: failure } : { ok: true, ...summary };

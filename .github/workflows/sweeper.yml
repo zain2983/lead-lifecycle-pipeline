@@ -37,6 +37,10 @@ jobs:
       # pg-boss. Both secrets must end in ?sslmode=verify-full (docs/adr/0007-tls-to-supabase.md).
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DIRECT_URL }}
+      # Optional: unset, Sentry stays off. Set, `ops sweep` checks in to the `ops-sweep` cron monitor and
+      # reports its errors (docs/adr/0023-sentry.md).
+      SENTRY_DSN_WORKER: ${{ secrets.SENTRY_DSN_WORKER }}
+      SENTRY_ENVIRONMENT: production
     steps:
       - name: Require the database secrets
         run: |

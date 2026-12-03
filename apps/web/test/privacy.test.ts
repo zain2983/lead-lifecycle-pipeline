@@ -55,6 +55,36 @@ describe("the privacy page", () => {
   });
 });
 
+describe("the error-reports section", () => {
+  it("lists Sentry among the services that hold data", () => {
+    expect(text).toContain("and Sentry (error reports)");
+  });
+
+  it("says what a report contains and what it doesn't", () => {
+    expect(text).toContain("Error reports");
+    expect(text).toContain("stack trace");
+    expect(text).toContain("without its query string");
+    expect(text).toContain("approximate location");
+    expect(text).toContain("no form contents, cookies, request headers or request bodies");
+  });
+
+  it("matches how Sentry is configured: every data category off, and no Session Replay", () => {
+    const settings = read("packages/telemetry/src/sentry.ts");
+    for (const off of [
+      "userInfo: false",
+      "cookies: false",
+      "httpHeaders: false",
+      "urlQueryParams: false",
+    ]) {
+      expect(settings).toContain(off);
+    }
+    expect(settings).toContain("httpBodies: [] as never[]");
+    const client = read("apps/web/instrumentation-client.ts");
+    expect(client).not.toMatch(/replayIntegration|replaysSessionSampleRate/);
+    expect(client).toContain("dataCollection: DATA_COLLECTION");
+  });
+});
+
 describe("the footer link", () => {
   it("is Privacy, pointing at an existing page", () => {
     const footer = renderToStaticMarkup(createElement(SiteFooter));

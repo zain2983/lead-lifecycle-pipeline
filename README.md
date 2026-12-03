@@ -74,7 +74,10 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   the project's author. One held-out case gets different answers from run to run; three runs a side narrow that
 >   noise and don't remove it. Versions 2, 6 and 7 each have one live check, one approved write and one rejection, both
 >   decided by a script with no person reviewing, from trigger events a script built.
-> - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack, Sentry and Better Stack alerts.
+> - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack and Better Stack alerts. **Sentry** is
+>   connected in code (errors, traces and logs for the web app and the worker, cron monitors for the scheduled `ops`
+>   commands; no Session Replay) and was run locally against two projects; production needs the Vercel and Actions
+>   variables in [ADR 0023](docs/adr/0023-sentry.md).
 >   Salesforce is built offline with no live client, and GoHighLevel and [Typeform](docs/typeform.md) offline with
 >   no account.
 > - **A change HubSpot never delivers is invisible to the reconciliation.** A stage change that never arrives as a

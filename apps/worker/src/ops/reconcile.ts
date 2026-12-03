@@ -130,7 +130,12 @@ export function reconcileOptions(
   };
 }
 
-export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
+export async function runReconcile(
+  args: ReconcileArgs,
+  options: {
+    /** False when a Sentry cron monitor already watches this run (ops/monitor.ts). */ urlCheckIn?: boolean;
+  } = {},
+): Promise<boolean> {
   loadRootEnvFile();
   const env = loadEnv([
     "database",
@@ -140,7 +145,7 @@ export async function runReconcile(args: ReconcileArgs): Promise<boolean> {
     "alerts",
   ]);
   const prisma = createPrismaClient(env.DATABASE_URL);
-  const monitor = args.alert ? env.SENTRY_CRON_URL : undefined;
+  const monitor = args.alert && options.urlCheckIn !== false ? env.SENTRY_CRON_URL : undefined;
   /** One line per outside call, without its URL. */
   const said = (what: string, delivery: Delivery) => {
     if (delivery.outcome !== "off") console.error(logLine({ [what]: delivery }));

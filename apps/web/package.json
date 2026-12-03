@@ -26,6 +26,7 @@
     "@repo/queue": "workspace:*",
     "@repo/synthetic": "workspace:*",
     "@repo/telemetry": "workspace:*",
+    "@sentry/nextjs": "catalog:",
     "@vercel/functions": "^3.11.4",
     "next": "16.4.6",
     "react": "19.3.1",

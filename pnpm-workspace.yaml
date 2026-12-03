@@ -20,6 +20,8 @@ overrides:
 catalog:
   "@prisma/adapter-pg": 7.10.1
   "@prisma/client": 7.10.1
+  "@sentry/nextjs": 11.22.0
+  "@sentry/node": 11.22.0
   "@types/node": ^22.20.7
   "@types/pg": ^8.23.1
   pg: ^8.23.1

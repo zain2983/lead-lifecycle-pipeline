@@ -90,7 +90,23 @@ export default function Privacy() {
       <p>No data is sold or shared.</p>
       <p>
         It is held only by the services that run this demo: Vercel (hosting), Supabase (the
-        database), HubSpot (the test account) and Cloudflare (the bot check).
+        database), HubSpot (the test account), Cloudflare (the bot check) and Sentry (error
+        reports).
+      </p>
+
+      <h2>Error reports</h2>
+      <p>
+        When a page or the server hits an error, a report is sent to Sentry. The reports checked for
+        this page contained: the error message and stack trace, the page address{" "}
+        <strong>without</strong> its query string (so campaign tags and click IDs are left out), the
+        route name, the app version and environment, your browser’s language and time zone, the
+        page’s recent console messages and navigation, and an approximate location that Sentry works
+        out from the network address. The address itself was not in the report. Page loads also send
+        the route name and how long they took.
+      </p>
+      <p>
+        They contained no form contents, cookies, request headers or request bodies, and no name,
+        email or user ID. The site is set not to collect them.
       </p>
 
       <h2>Contact</h2>

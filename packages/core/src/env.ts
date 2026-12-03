@@ -85,6 +85,19 @@ export const envGroups = {
     /** Head-sampling ratio of new traces, 0 to 1. A trace that arrives sampled is always followed. */
     OTEL_TRACES_SAMPLER_ARG: optional,
   }),
+  /**
+   * Sentry (docs/adr/0023-sentry.md). Each app has its own project and DSN; unset, that app's SDK is off and
+   * nothing else changes. `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are read by the source-map
+   * upload at build time only (apps/web/next.config.ts), never at runtime, so they are not here.
+   */
+  sentry: z.object({
+    /** The web app's project (server, edge and, inlined at build time, the browser). */
+    SENTRY_DSN_WEB: optional.pipe(z.url().optional()),
+    /** The worker and the `ops` commands' project. */
+    SENTRY_DSN_WORKER: optional.pipe(z.url().optional()),
+    /** Overrides `VERCEL_ENV` / `NODE_ENV`. Actions sets `production`. */
+    SENTRY_ENVIRONMENT: optional,
+  }),
   /** CLI, migrations and long-running workers: the session pooler in production. */
   databaseDirect: z.object({
     DIRECT_URL: postgresUrl,

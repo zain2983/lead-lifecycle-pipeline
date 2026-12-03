@@ -6,7 +6,9 @@
   "description": "OpenTelemetry traces: spans that carry IDs only, trace context across the queue, an SDK that is off unless an endpoint is set",
   "exports": {
     ".": "./src/index.ts",
-    "./node": "./src/node.ts"
+    "./node": "./src/node.ts",
+    "./sentry": "./src/sentry.ts",
+    "./sentry-scrub": "./src/sentry-scrub.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
