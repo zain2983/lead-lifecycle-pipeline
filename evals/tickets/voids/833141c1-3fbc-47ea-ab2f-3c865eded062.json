@@ -1,0 +1,38 @@
+{
+  "id": "833141c1-3fbc-47ea-ab2f-3c865eded062",
+  "candidate": 4,
+  "baseline": 2,
+  "runs": 3,
+  "evalRunIds": {
+    "v4-r1": "80bb08e8-cfd4-4c1a-a50f-bff2527ac0b8",
+    "v4-r2": "14386b46-24fc-4dbd-b1b8-5fe760ec686c",
+    "v4-r3": "fe59900e-dbe7-43e2-a751-06213754b159",
+    "v2-r1": "0d1afcce-8886-443e-b827-b7d83dd42c63",
+    "v2-r2": "af5f4719-ca94-496e-99cf-a2d946136c39",
+    "v2-r3": "2e03cf3f-9881-4a9c-b4c3-1a79ba1d19d8"
+  },
+  "voidedAt": "2026-12-04T15:13:18.666Z",
+  "interruptedBy": {
+    "key": "h2-secret-split",
+    "simRunId": "eval_af5f4719-ca94-496e-99cf-a2d946136c39_h2-secret-split_v2",
+    "status": "unknown",
+    "error": {
+      "source": "harness",
+      "message": "stopped waiting",
+      "last": null,
+      "cancelled": {
+        "success": true,
+        "runId": "eval_af5f4719-ca94-496e-99cf-a2d946136c39_h2-secret-split_v2",
+        "redisAvailable": true,
+        "durablyRecorded": true,
+        "locallyAborted": false,
+        "pausedCancelled": false,
+        "reason": "recorded",
+        "httpStatus": 200,
+        "requestId": "dd955f7d"
+      }
+    }
+  },
+  "completedRuns": 44,
+  "plannedRuns": 120
+}

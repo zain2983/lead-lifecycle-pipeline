@@ -1,6 +1,6 @@
 # Ticket triage v4: bounds before any scan, split secrets
 
-**Status: run on 2026-12-03, incomplete. Not promoted. v2 stays the running version.** The dev run and the held-out
+**Status: run on 2026-12-03 and 2026-12-04, incomplete. Not promoted. v2 stays the running version.** On 4 Dec a second, complete `test-2` series (v4 against v2, 120 planned) was **voided after 44 runs** (v2 run 2, case `h2-secret-split`, "stopped waiting", 0 model calls; [`05-void-test-2-series-2.txt`](05-void-test-2-series-2.txt)); 44 model calls that day (1 quota check, 43 in the series), nothing gated or promoted. The dev run and the held-out
 series completed; the `test-2` series (v4 against v2) was **voided** after 18 of 120 case runs and is not rerun
 ([`04-void-test-2.txt`](04-void-test-2.txt)). The gate needs every split, so there is no promotion decision.
 
