@@ -119,11 +119,6 @@ export default function Overview() {
           <Source path="docs/evidence/phase-14/security.md">the local security pass</Source>
         </li>
         <li>
-          <Source path="docs/how-ai-was-used.md" alone>
-            How AI was used in this build
-          </Source>
-        </li>
-        <li>
           <a href={REPO} className="tap">
             The code
           </a>
