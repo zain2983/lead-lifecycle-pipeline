@@ -147,8 +147,7 @@ with an unexplained gap of 0. A real HubSpot limit would make the same backfill 
 ## How it was built
 
 AI coding agents wrote the code, directed by the author.
-[How AI was used](docs/how-ai-was-used.md) says who did what, how work was checked, and where generated code was
-wrong. Decisions are recorded in [`docs/adr/`](docs/adr/); the security model is in
+Decisions are recorded in [`docs/adr/`](docs/adr/); the security model is in
 [`docs/security/threat-model.md`](docs/security/threat-model.md) and the local security pass in
 [`docs/evidence/phase-14/security.md`](docs/evidence/phase-14/security.md) (not checked on the deployed site). A second
 review after PR #44 ([QA pass 2](docs/security/threat-model.md#qa-pass-2-2026-12-01), PR #47) fixed a disposition written
