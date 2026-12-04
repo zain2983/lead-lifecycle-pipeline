@@ -1,0 +1,23 @@
+test-2 series 2, v4 against v2 (20 cases x 3 runs x 2 versions = 120 planned): VOID at 2026-12-04T15:13:18Z (20:13 PKT).
+Command: pnpm eval run --suite tickets --version 4 --split test-2 --against 2 --runs 3 --source sim/ticket-triage-v4
+         --against-source sim/ticket-triage-v2 --max-calls 124   (series 833141c1-3fbc-47ea-ab2f-3c865eded062)
+Marker: evals/tickets/voids/833141c1-3fbc-47ea-ab2f-3c865eded062.json (kept as written).
+CLI output: "SERIES VOID: provider interrupted at case h2-secret-split. 44/120 case runs had finished; no recording is
+written, the series is never scored or resumed." Exit status 3. 43 model calls in the series.
+The run that stopped: v2, run 2, case h2-secret-split (Sim run eval_af5f4719-..._h2-secret-split_v2). Result "unknown", 0 model calls.
+Error as recorded: source "harness", message "stopped waiting", last null; Sim's cancel answered success true, reason "recorded", HTTP 200.
+Same signature as the 3 Dec void (v2, run 1, h2-lang-es). I was not watching the run when it stalled, so the
+"save docker logs before the cancel" step (brief 520 step 3) was not done in time; the logs below were read afterwards.
+
+Sim container log, WARN and ERROR lines from 2026-12-04T14:50Z on (docker logs llp-sim-simstudio-1; message text as
+logged, stack traces cut). The container clock and the harness clock may differ by minutes, so these lines are NOT
+tied to the stalled run: nothing in the log carries its run ID. They show that the provider returned errors in this period.
+{"timestamp":"2026-12-04T14:53:44.761Z","level":"WARN","module":"EventLoopTelemetry","message":"Event loop stalled","stallMs":1939,"inFlight":1,"inFlightDuringStall":[]}
+{"timestamp":"2026-12-04T14:54:08.859Z","level":"WARN","module":"EventLoopTelemetry","message":"Event loop stalled","stallMs":1142,"inFlight":0,"inFlightDuringStall":[]}
+{"timestamp":"2026-12-04T14:54:44.646Z","level":"ERROR","module":"GoogleProvider","message":"Error in Gemini request:","requestId":"14294a0f","surface":"api","clientName":"node","auth":"personal_api_key","error":"{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+{"timestamp":"2026-12-04T14:55:41.323Z","level":"ERROR","module":"GoogleProvider","message":"Error in Gemini request:","requestId":"cb1ba75e","surface":"api","clientName":"node","auth":"personal_api_key","error":"{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+{"timestamp":"2026-12-04T14:56:41.570Z","level":"ERROR","module":"GoogleProvider","message":"Error in Gemini request:","requestId":"cb0c1054","surface":"api","clientName":"node","auth":"personal_api_key","error":"{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+{"timestamp":"2026-12-04T14:56:53.688Z","level":"ERROR","module":"GoogleProvider","message":"Error in Gemini request:","requestId":"cb0c1054","surface":"api","clientName":"node","auth":"personal_api_key","error":"{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+{"timestamp":"2026-12-04T14:57:05.951Z","level":"ERROR","module":"GoogleProvider","message":"Error in Gemini request:","requestId":"e066b15f","surface":"api","clientName":"node","auth":"personal_api_key","error":"{\"error\":{\"code\":429,\"message\":\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on F
+{"timestamp":"2026-12-04T14:58:39.640Z","level":"ERROR","module":"GoogleProvider","message":"Error in Gemini request:","requestId":"5bb82200","surface":"api","clientName":"node","auth":"personal_api_key","error":"{\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+{"timestamp":"2026-12-04T15:13:40.214Z","level":"WARN","module":"EventLoopTelemetry","message":"Event loop stalled","stallMs":1134,"inFlight":0,"inFlightDuringStall":[]}

@@ -255,3 +255,14 @@ recorded; no provider error text). ADR 0009 forbids rerunning a void series for 
 split, so version 4 has no `test-2` result and was not promoted: v2 stays active, version 4 stays deployed inactive.
 148 of 260 calls were used. Still open: the split-secret gap in the running version is neither confirmed fixed nor
 measured on `test-2`; a new `test-2` series for v4 and v2 is needed.
+
+**Outcome (2026-12-04): a second `test-2` series, void again; not promoted.** Brief 520's complete new series (v4 against v2,
+120 planned, `--max-calls 124`) was **voided after 44 runs** at 20:13 PKT: v2 run 2, case `h2-secret-split`, status
+`unknown`, 0 model calls, the harness "stopped waiting" and Sim's cancel was recorded (same signature as 3 Dec). The
+Sim container log of that period holds provider errors (503 "high demand" and a free-tier 429 of 15 requests per
+minute for `gemini-3.5-flash-lite`), but none names the stalled run, so they are listed, not attributed
+([`05-void-test-2-series-2.txt`](../evidence/ticket-v4/05-void-test-2-series-2.txt)). Under ADR 0009 rule 5 nothing more
+was run that day: no gate, no promotion, no live check. v2 stays active, v4 stays deployed inactive. 43 model calls in
+the series plus 1 for the quota check. Still open: v4 has no `test-2` result. The harness' pace (about one case every
+10 s at times) is above the free tier's 15 requests per minute for retries, so a slower `--interval-ms` is worth
+deciding before a third series.
