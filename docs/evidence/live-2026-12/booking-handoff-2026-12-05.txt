@@ -1,0 +1,10 @@
+PASS main site sets a session after consent
+PASS link goes to the booking domain: https://lead-lifecycle-pipeline-booking.vercel.app
+PASS gclid carried in the link
+PASS session carried in the link: param present
+PASS booking domain keeps the same session
+PASS hidden gclid field filled on the booking page
+PASS Turnstile widget loads on the booking domain: 1 frame(s)
+PASS no Turnstile hostname error
+other console errors: 8
+  (the 5 lines it prints all read "%c%d font-size:0;color:transparent NaN" or "%c%o ... {}", from both hosts; source not checked)
