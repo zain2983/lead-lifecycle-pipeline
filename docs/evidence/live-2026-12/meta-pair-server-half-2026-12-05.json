@@ -1,0 +1,32 @@
+{
+  "sentAt": "2026-12-05T06:02:19.470Z",
+  "request": {
+    "test_event_code": "<redacted>",
+    "data": [
+      {
+        "event_name": "Lead",
+        "event_time": 1796450539,
+        "event_id": "0bba2508-29e3-42ca-81b0-60b6d649402a",
+        "action_source": "website",
+        "event_source_url": "https://lead-lifecycle-pipeline.vercel.app/sites/saas",
+        "user_data": {
+          "fbc": "<redacted>",
+          "em": [
+            "<redacted>"
+          ],
+          "ph": [
+            "<redacted>"
+          ],
+          "fbp": "<redacted>",
+          "client_user_agent": "<redacted synthetic>"
+        }
+      }
+    ]
+  },
+  "httpStatus": 200,
+  "response": {
+    "events_received": 1,
+    "messages": [],
+    "fbtrace_id": "A2rzxdqntW82Ir4buLUHazV"
+  }
+}

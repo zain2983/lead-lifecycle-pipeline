@@ -1,7 +1,12 @@
-# GTM web container (hand-written, **untested in GTM**)
+# GTM web container (hand-written, imported once)
 
-`container.json` was **written by hand**. No GTM account exists yet: it has never been imported, previewed in Tag
-Assistant or published, and it did not come out of GTM. Its IDs are zeros and placeholders.
+`container.json` was **written by hand** and did not come out of GTM. Its IDs are zeros and placeholders.
+
+**Imported on 2026-12-05:** into the demo's real container, with the two constants filled in. It merged with no
+errors and nothing to fix (14 items added, 0 changed, 0 deleted) and was published. On a live lead, the Pixel `Lead`
+fired with `eventID` = the lead's `event_id`, and Meta deduplicated it against the server event
+([evidence](../../docs/evidence/live-2026-12/README.md)). It has not been previewed in Tag Assistant, the GA4 tags
+were not checked, and this file is not yet GTM's own export.
 
 Google documents the
 [`ContainerVersion` resource](https://developers.google.com/tag-platform/tag-manager/api/reference/rest/v2/accounts.containers.versions)
@@ -35,8 +40,7 @@ Server-side GTM isn't used: the app's server collector does that job.
 ## What the page side does
 
 The demo pages load the snippet only when the server has `GTM_CONTAINER_ID` set (`.env.example`; unset in CI, tests
-and e2e: no snippet, and the CSP names none of its hosts). **Untested in GTM**: it has not been run against a
-published container.
+and e2e: no snippet, and the CSP names none of its hosts). Checked once against the published container (above).
 
 - Only on the non-sensitive demo sites and their booking pages (`apps/web/lib/gtm.ts`). The sensitive site never
   loads it. Not on `/`, `/privacy`, `/status`, the scenarios, the console or the API.
@@ -48,9 +52,10 @@ published container.
 
 ## To do (needs the accounts)
 
-1. Create a web container, import `container.json` into a new workspace (merge, rename conflicts).
-2. Set the two constants (demo-only Meta dataset, GA4 property).
-3. Set `GTM_CONTAINER_ID` (local `.env`, Vercel). The page side is done; see above.
-4. Debug in Tag Assistant: default before any tag, update on accept, Pixel only with `meta_pixel_allowed`, the same
-   `eventID` as the server event, nothing from `/sites/rehab`. Take the screenshots.
-5. Export from GTM and replace `container.json`; remove the "untested" notes only then.
+1. ~~Create a web container and import `container.json`~~ (done 2026-12-05, merged into the default workspace).
+2. ~~Set the two constants~~ (done).
+3. ~~Set `GTM_CONTAINER_ID` on Vercel~~ (done).
+4. Debug in Tag Assistant: default before any tag, update on accept, Pixel only with `meta_pixel_allowed`, nothing
+   from `/sites/rehab`. **Partly done** without Tag Assistant: the Pixel fired after accepting, with
+   `meta_pixel_allowed` true and the server event's `eventID`, and the container doesn't load on `/sites/rehab`.
+5. Export from GTM and replace `container.json`; remove the "hand-written" notes only then.

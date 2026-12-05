@@ -110,6 +110,10 @@ pnpm exec tsx docs/evidence/phase-10/live/meta.ts invalid   # one invalid lead_i
 Save both outputs, and a screenshot of Test events showing the browser and server `Lead` **deduplicated** (cover the
 account name and IDs). Run `pair` with the test events tab open.
 
+**Done 3–5 Dec 2026:** see `../live-2026-12/`. Test events won't open the `localhost` page `pair` prints, so the
+browser half came from the live demo site through the published Tag Manager container, and the server half was sent
+with the same event ID.
+
 ### D. Google: `validateOnly`, ingest, status
 
 At least 6 hours after the conversion actions were created:
@@ -121,6 +125,9 @@ pnpm exec tsx docs/evidence/phase-10/live/google.ts status <requestId>   # from 
 ```
 
 List the ingest in this folder (date, `requestId`, `transactionId`, consent, final status), as ADR 0004 requires.
+
+**Not run.** The Google Ads client account asks for billing details before it opens, and this project adds billing
+to no account. Google stays tested against stand-ins (`05-tests-google.txt`).
 
 ### E. One lead through the pipeline into the ledger
 

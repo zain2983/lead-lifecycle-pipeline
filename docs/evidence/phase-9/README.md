@@ -82,15 +82,17 @@ The GPC test sets only `navigator.globalPrivacyControl`; the `Sec-GPC` header pa
 5. One browser test once took 47 s instead of about 4 s (cause not established; repeated runs, 4 × the then 14
    tests with no retries, passed).
 
-## Blocked on Zain
+## Live setup (status 2026-12-05)
 
-1. **GTM:** a web container, importing `integrations/gtm/container.json`, a demo-only Meta pixel ID and a GA4
-   property, Tag Assistant debugging and screenshots, then replacing the file with GTM's own export
+Live results: [`../live-2026-12/`](../live-2026-12/README.md).
+
+1. **GTM:** imported and published; the Pixel `Lead` checked live and deduplicated by Meta. Left: Tag Assistant,
+   GA4, and replacing the file with GTM's own export
    ([steps](../../../integrations/gtm/README.md#to-do-needs-the-accounts)).
-2. **Vercel:** a second project for the `booking` domain; `BOOKING_BASE_URL` on the main one. Until then the hosted
-   booking link stays on the same domain.
-3. **Turnstile:** a real widget's keys listing each production hostname (`TURNSTILE_SITE_KEY`,
-   `TURNSTILE_SECRET_KEY`). On Vercel production a dummy secret is refused.
-4. **HubSpot live check:** with the app installed in `demo` and `pnpm hs:setup --account demo` done, set
+2. **Vercel:** done. The `booking` domain is its own project; the hand-off passed 8/8 live.
+3. **Turnstile:** done. Real keys; the widget loads on both domains with no hostname error, and passed on the
+   main form.
+4. **HubSpot live check** (partly done: a live lead on 3 Dec made one contact; the lead record and the "no second
+   lead after the webhook" check were not read): with the app installed in `demo` and `pnpm hs:setup --account demo` done, set
    `HUBSPOT_FORM_PORTAL_ID=248175909`, submit one synthetic lead, and confirm one contact, one lead with its ID, and
    no second lead after the webhook.
