@@ -8,8 +8,9 @@
 > events from the deployed pipeline (finding 1: Google still has nothing). Tag Manager ran on the live demo and the Meta
 > Pixel fired (finding 4: no Tag Assistant preview, GA4 unchecked). Sentry receives errors and check-ins (finding 5: no
 > alert has been tested; no Slack or Better Stack). [Live checks](../evidence/live-2026-12/README.md). The simulator's
-> key and the "Meeting showed" stage now exist (finding 3), but no sales-stage conversion has been recorded in
-> production: [the live run](../evidence/phase-10/README.md#sales-simulator-live-8-december).
+> key and the "Meeting showed" stage now exist, and `showed` and `closed_won` from its changes were accepted by Meta as
+> test events (finding 3: SQL was not repeated, and no person has moved a stage):
+> [the live run](../evidence/phase-10/README.md#sales-simulator-live-8-december).
 
 How to read this:
 

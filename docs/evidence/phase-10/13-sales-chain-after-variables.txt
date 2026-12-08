@@ -1,0 +1,78 @@
+The chain after the three GitHub production variables were set (2026-12-08 20:12:53 to 20:12:56 UTC).
+demo test account, synthetic contacts. Database reads are read-only, TLS verify-full. The test event code is redacted.
+
+== simulator
+$ pnpm scenario sales --days 60 --simulate-triage --limit 4 --dry-run   # 2026-12-08T20:13:26Z
+scenario  sales  days 60  limit 4  simulate-triage  (dry run: reads only)
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      4 contacts have a step due within 60 days (limit 4)
+dry run   would s42-demo-11 (contact 609031663295): deal 380075711225 dealstage = closed_won (day 25)
+pipeline  new deals go in "Sales Pipeline" (default)
+dry run   would s42-demo-15 (contact 609031663299): create "synthetic deal s42-demo-15" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-15 (contact 609031663299): deal (new) dealstage = showed (day 8)
+dry run   would s42-demo-15 (contact 609031663299): deal (new) dealstage = closed_won (day 28)
+summary   candidates 20, planned 4, triaged 0, written 0, failed 0, unknown 0
+
+$ pnpm scenario sales --days 60 --simulate-triage --limit 4   # 2026-12-08T20:13:41Z
+scenario  sales  days 60  limit 4  simulate-triage
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      4 contacts have a step due within 60 days (limit 4)
+written   s42-demo-11 (contact 609031663295): deal 380075711225 dealstage = closed_won (day 25)
+pipeline  new deals go in "Sales Pipeline" (default)
+written   s42-demo-15 (contact 609031663299): create "synthetic deal s42-demo-15" in appointmentscheduled (pipeline default)
+written   s42-demo-15 (contact 609031663299): deal 379946762940 dealstage = showed (day 8)
+written   s42-demo-15 (contact 609031663299): deal 379946762940 dealstage = closed_won (day 28)
+summary   candidates 20, planned 4, triaged 0, written 4, failed 0, unknown 0
+exit 0
+
+== crm_event: 6 webhooks, received 20:13:49 to 20:13:53
+id  object                property=value                  changeSource  sourceId
+35  deal 380075711225     dealstage=closedwon             INTEGRATION   64826891
+36  deal 379946762940     dealstage=appointmentscheduled  INTEGRATION   64826891
+37  contact 609031663295  lifecyclestage=customer         DEALS         deals-lifecycle-sync;dealId=380075711225
+38  deal 379946762940     dealstage=4771580612            INTEGRATION   64826891
+39  deal 379946762940     dealstage=closedwon             INTEGRATION   64826891
+40  contact 609031663299  lifecyclestage=customer         DEALS         deals-lifecycle-sync;dealId=379946762940
+
+== sweeper, dispatched once: Actions run 48151515348, success (its "conversion" log lines, trace IDs removed)
+{"msg":"conversion delivery","google":"waiting for credentials","meta":"configured","microsoft":"off","tiktok":"off"}
+{"msg":"conversion job","jobId":"66e4347e-0c02-5a80-996c-b07d0abb47d7","kind":"crm_change","conversionEventId":"bfaaf2c3-9946-422f-8275-9d1ee0663d01","action":"admit","tier":"primary","recordedBy":"simulated_sales","destinations":{"microsoft":"destination_not_configured","tiktok":"destination_not_configured","google":"queued","meta":"queued"}}
+{"msg":"conversion job","jobId":"8124bbf5-d5f1-5eb6-96f4-e40fe078ff1b","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"fa7bd956-562e-587e-bd72-442f57182ee9","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","destination":"meta","jobId":"a91ee17b-55fe-569e-85aa-f9b19699b510","kind":"send","conversionEventId":"bfaaf2c3-9946-422f-8275-9d1ee0663d01","state":"not_sent_policy","reason":"no_own_click_id"}
+{"msg":"conversion job","destination":"google","jobId":"1597c509-3bcb-59f1-b9e4-3c1da92ac352","kind":"send","conversionEventId":"bfaaf2c3-9946-422f-8275-9d1ee0663d01","state":"pending","reason":"waiting_for_credentials"}
+{"msg":"conversion job","jobId":"4742b177-53b2-5689-8ad9-4016e8c7a4b7","kind":"crm_change","conversionEventId":"1fbf1c1e-3cac-4597-8a31-e2082ee4d908","action":"showed","tier":"primary","recordedBy":"simulated_sales","destinations":{"microsoft":"destination_not_configured","tiktok":"destination_not_configured","google":"queued","meta":"queued"}}
+{"msg":"conversion job","destination":"google","jobId":"86d6b633-ba7d-5c66-8437-18541ce86e3f","kind":"send","conversionEventId":"1fbf1c1e-3cac-4597-8a31-e2082ee4d908","state":"not_sent_policy","reason":"no_own_click_id"}
+{"msg":"conversion job","jobId":"b07a0259-9510-5918-a0b6-f7e108fa824d","kind":"crm_change","conversionEventId":"2f10ce2c-f4fc-400d-8dc9-98f108440f93","action":"closed_won","tier":"primary","recordedBy":"simulated_sales","destinations":{"microsoft":"destination_not_configured","tiktok":"destination_not_configured","google":"queued","meta":"queued"}}
+{"msg":"conversion job","jobId":"eabe0eb6-c683-5718-aef0-201895b3d504","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","destination":"google","jobId":"9e9ebda0-d3f9-5f78-9939-2c4440c4e3fd","kind":"send","conversionEventId":"2f10ce2c-f4fc-400d-8dc9-98f108440f93","state":"not_sent_policy","reason":"no_own_click_id"}
+{"msg":"conversion job","destination":"meta","jobId":"a3b53b7e-ff5e-5074-93da-8ab7239d77a6","kind":"send","conversionEventId":"1fbf1c1e-3cac-4597-8a31-e2082ee4d908","state":"accepted","reason":null}
+{"msg":"conversion job","destination":"meta","jobId":"49d6c303-334c-5ea9-b0c2-2a2c16102327","kind":"send","conversionEventId":"2f10ce2c-f4fc-400d-8dc9-98f108440f93","state":"accepted","reason":null}
+
+== conversion_event (recorded_by simulated_sales, tier primary, rule routing-4, USD)
+crm_event  contact      action      value    event id                              decision at recording
+35         s42-demo-11  admit        400.00  bfaaf2c3-9946-422f-8275-9d1ee0663d01  google send; meta, microsoft, tiktok withhold no_own_click_id
+38         s42-demo-15  showed       650.00  1fbf1c1e-3cac-4597-8a31-e2082ee4d908  meta send; google, microsoft, tiktok withhold no_own_click_id
+39         s42-demo-15  closed_won  1800.00  2f10ce2c-f4fc-400d-8dc9-98f108440f93  meta send; google, microsoft, tiktok withhold no_own_click_id
+crm_event 36, 37, 40: no event, "no rule for this change"
+
+== delivery_status
+event       google                           meta                             microsoft, tiktok
+admit       pending waiting_for_credentials  not_sent_policy no_own_click_id  not_sent_policy destination_not_configured
+showed      not_sent_policy no_own_click_id  accepted                         not_sent_policy destination_not_configured
+closed_won  not_sent_policy no_own_click_id  accepted                         not_sent_policy destination_not_configured
+
+== delivery_attempt: 2, both meta, mode test_event, attempt 1
+showed      HTTP 200 accepted  events_received 1  fbtrace_id Ab81dVjv7ZwhdsNZluT7KL1  finished 20:15:25Z
+closed_won  HTTP 200 accepted  events_received 1  fbtrace_id AnCNoI2ZSa5GqoSiqlUtvlQ  finished 20:15:26Z
+
+Both answers carried this message, verbatim except the code:
+  "test_event_code \"<redacted>\" does not match an active Test Events session for this dataset and the action source
+  of these events. These events were received, but will not appear in Test Events. Events sent with a test_event_code
+  may be handled as test traffic, so do not include it in production events. To test, open the Test Events tab in
+  Events Manager, choose the action source of these events, and use the code shown there. App events appear only when
+  their user_data matches the person who opened the session."
