@@ -1,9 +1,9 @@
 # The gate for sim/ticket-triage: the same rules as ../gate.yaml (ADR 0009), with this workflow's safety counts.
 # `pnpm eval --suite tickets gate <candidate>`.
 
-# Version 2 is the running version (ADR 0019, amendment 2026-12-02), so it is the baseline. Version 1 was the first
+# Version 4 is the running version (ADR 0019, outcome of 2026-12-08), so it is the baseline. Version 1 was the first
 # version: it had no predecessor and was its own baseline.
-baseline: 2
+baseline: 4
 split: test
 
 # `test-2` (datasets/test-2.json, 20 harder held-out tickets) is report-only: it is scored and reported, and the

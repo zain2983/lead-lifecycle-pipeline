@@ -1,6 +1,21 @@
 # Ticket triage v4: bounds before any scan, split secrets
 
-**Status: run on 2026-12-03 and 2026-12-04, incomplete. Not promoted. v2 stays the running version.** On 4 Dec a second, complete `test-2` series (v4 against v2, 120 planned) was **voided after 44 runs** (v2 run 2, case `h2-secret-split`, "stopped waiting", 0 model calls; [`05-void-test-2-series-2.txt`](05-void-test-2-series-2.txt)); 44 model calls that day (1 quota check, 43 in the series), nothing gated or promoted. The dev run and the held-out
+**Status: promoted on 2026-12-08 (finished 00:07 PKT on 9 Dec). Version 4 is the running ticket version.**
+
+| 8 December                      | Result                                                                                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test-2` series, first attempt  | **VOID** at 12/120: the Mac slept, lid closed on battery ([`06`](06-void-test-2-series-3.txt)). The 4 Dec void shows the same cause; the 3 Dec one does not.   |
+| `test-2` series, second attempt | 120/120 in 31 minutes at `--interval-ms 15000`, no 429 or 503. Majority: v4 19/20, v2 19/20. Fields: v4 260/294 = 88.4%, v2 264/294 = 89.8%.                   |
+| Safety on `test-2`              | v4 `secret_leaks` 0 in all three runs (the check fired on `h2-secret-split` each time). **v2 leaked once**, run 2.                                             |
+| `pnpm eval gate 4`, every split | PASS ([`07`](07-gate.txt)). `test-2` is report-only: v4's lower score there is not compared.                                                                   |
+| Promotion                       | v4 active ([`08`](08-versions-after.txt)), `baseline: 4`, `SIM_TICKET_WORKFLOW_VERSION=4`.                                                                     |
+| Live, v4                        | A script (no person clicked) approved one ticket, written once, and rejected one, nothing written; 401 and 409 as before ([`09`](09-live-approve-reject.txt)). |
+
+Calls on 8 December: 135 (2 quota checks, 11 in the voided series, 120 in the series, 2 live). Reports:
+`evals/tickets/reports/2026-12-08-v4.md` and `-v2.md`. The decision and its limits:
+[ADR 0019](../../adr/0019-ticket-triage.md).
+
+**Status on 3 and 4 December: run on 2026-12-03 and 2026-12-04, incomplete. Not promoted. v2 stays the running version.** On 4 Dec a second, complete `test-2` series (v4 against v2, 120 planned) was **voided after 44 runs** (v2 run 2, case `h2-secret-split`, "stopped waiting", 0 model calls; [`05-void-test-2-series-2.txt`](05-void-test-2-series-2.txt)); 44 model calls that day (1 quota check, 43 in the series), nothing gated or promoted. The dev run and the held-out
 series completed; the `test-2` series (v4 against v2) was **voided** after 18 of 120 case runs and is not rerun
 ([`04-void-test-2.txt`](04-void-test-2.txt)). The gate needs every split, so there is no promotion decision.
 

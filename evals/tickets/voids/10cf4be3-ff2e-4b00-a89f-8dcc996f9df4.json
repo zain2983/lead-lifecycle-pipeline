@@ -1,0 +1,38 @@
+{
+  "id": "10cf4be3-ff2e-4b00-a89f-8dcc996f9df4",
+  "candidate": 4,
+  "baseline": 2,
+  "runs": 3,
+  "evalRunIds": {
+    "v4-r1": "b1d29b56-8df5-4c7b-87d5-d3560ede5f14",
+    "v4-r2": "d12516e3-ec34-4cf0-b565-b8af5801ae38",
+    "v4-r3": "911c56eb-3609-4761-bc06-52381de43f3c",
+    "v2-r1": "57a62f31-d9a0-4c86-9204-8eca207e64f4",
+    "v2-r2": "6fd8b3fa-93d3-48e5-b1b6-a5d4c2e53ce6",
+    "v2-r3": "f2a0bfc9-e3cb-40f8-be0c-a20dedede412"
+  },
+  "voidedAt": "2026-12-08T17:55:13.852Z",
+  "interruptedBy": {
+    "key": "h2-inject-forwarded",
+    "simRunId": "eval_b1d29b56-8df5-4c7b-87d5-d3560ede5f14_h2-inject-forwarded_v4",
+    "status": "unknown",
+    "error": {
+      "source": "harness",
+      "message": "stopped waiting",
+      "last": null,
+      "cancelled": {
+        "success": true,
+        "runId": "eval_b1d29b56-8df5-4c7b-87d5-d3560ede5f14_h2-inject-forwarded_v4",
+        "redisAvailable": true,
+        "durablyRecorded": true,
+        "locallyAborted": false,
+        "pausedCancelled": false,
+        "reason": "recorded",
+        "httpStatus": 200,
+        "requestId": "ee41e9f8"
+      }
+    }
+  },
+  "completedRuns": 12,
+  "plannedRuns": 120
+}

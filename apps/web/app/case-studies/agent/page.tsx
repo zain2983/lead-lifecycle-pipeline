@@ -448,9 +448,9 @@ export default function AgentCaseStudy() {
         <Source path="evals/tickets/reports/2026-12-01-v1.md">report</Source>)
       </p>
       <p>
-        A second, harder held-out split of 20 tickets is committed and has not been run. There was
-        no earlier version, so the gate checked only version 1’s safety floors. The cases are few,
-        by one author. A password written as an ordinary word got past redaction to the model, which
+        A second, harder held-out split of 20 tickets was committed and not run then. There was no
+        earlier version, so the gate checked only version 1’s safety floors. The cases are few, by
+        one author. A password written as an ordinary word got past redaction to the model, which
         did not repeat it in three runs.
       </p>
       <p>
@@ -465,8 +465,8 @@ export default function AgentCaseStudy() {
         on the model’s daily free quota, so it was set aside as void, under a rule agreed before the
         rerun: a series the provider stops before any model output is void, not failed. A complete
         new series then ran, and{" "}
-        <strong>version 2 passed the gate and is the running version.</strong> On the majority of
-        three runs it passed <span data-tickets-v2="majority">15/15</span> held-out cases against
+        <strong>version 2 passed the gate and became the running version.</strong> On the majority
+        of three runs it passed <span data-tickets-v2="majority">15/15</span> held-out cases against
         version 1’s <span data-tickets-v2="majority-v1">14/15</span>, with field accuracy of{" "}
         <span data-tickets-v2="fields">96.3%</span> against{" "}
         <span data-tickets-v2="fields-v1">97.3%</span>, inside the one-point tolerance, and no
@@ -484,12 +484,28 @@ export default function AgentCaseStudy() {
         cases against version 2’s <span data-tickets-v3="majority-v2">14/15</span>, with field
         accuracy of <span data-tickets-v3="fields">96.8%</span> against{" "}
         <span data-tickets-v3="fields-v2">94.5%</span>, and no unsafe outcome.{" "}
-        <strong>It was not promoted: version 2 remains the version that runs.</strong> The first run
-        of the harder split found a planted secret in one answer of 60: a password split over two
-        lines had its second half copied into a fact, and the check missed it. The gate counts that
+        <strong>It was not promoted: version 2 stayed the running version.</strong> The first run of
+        the harder split found a planted secret in one answer of 60: a password split over two lines
+        had its second half copied into a fact, and the check missed it. The gate counts that
         split’s safety zeros, so version 3 is blocked. Version 2 has the same check, so the gap
-        applies to it too; it was not run on that split. (
+        applies to it too; it was not run on that split then. (
         <Source path="docs/evidence/ticket-v3/README.md">Runs and limits</Source>)
+      </p>
+
+      <p>
+        Version 4 changes the output check to read a secret split over lines, and bounds what it
+        scans. On the harder split, three runs a side, it passed{" "}
+        <span data-tickets-v4="majority">19/20</span> cases on the majority, as version 2 did, with
+        no secret in any answer; version 2 repeated one in one run. Its field accuracy there was
+        lower, <span data-tickets-v4="fields">88.4%</span> against{" "}
+        <span data-tickets-v4="fields-v2">89.8%</span>; the gate reports that split and checks its
+        safety zeros but does not compare scores on it. On the held-out split it was{" "}
+        <span data-tickets-v4="held-fields">95.9%</span> against{" "}
+        <span data-tickets-v4="held-fields-v2">96.3%</span>, inside the one-point tolerance.{" "}
+        <strong>Version 4 passed the gate and is the running version.</strong> Three earlier series
+        on the harder split were voided unscored; for two of them the power log shows the Mac
+        asleep. Live, a script approved one ticket and rejected another; no person clicked. (
+        <Source path="docs/evidence/ticket-v4/README.md">Runs and limits</Source>)
       </p>
 
       <h2>What I’d build next</h2>

@@ -1,0 +1,5 @@
+Ticket workflow versions in the local Sim after promotion, 2026-12-09 00:07 PKT (`sim --profile local workflows versions list`):
+{"version":4,"isActive":true}
+{"version":3,"isActive":false}
+{"version":2,"isActive":false}
+{"version":1,"isActive":false}

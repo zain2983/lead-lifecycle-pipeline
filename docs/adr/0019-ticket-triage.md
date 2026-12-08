@@ -266,3 +266,23 @@ was run that day: no gate, no promotion, no live check. v2 stays active, v4 stay
 the series plus 1 for the quota check. Still open: v4 has no `test-2` result. The harness' pace (about one case every
 10 s at times) is above the free tier's 15 requests per minute for retries, so a slower `--interval-ms` is worth
 deciding before a third series.
+
+**Outcome (2026-12-08): the series completed, the gate passed, version 4 is promoted.** Two series ran that evening with
+`--interval-ms 15000`. The first was **voided after 12 of 120 runs**: the Mac slept when its lid was closed on battery,
+and the harness' 180 s passed during sleep ([`06-void-test-2-series-3.txt`](../evidence/ticket-v4/06-void-test-2-series-3.txt)).
+The 4 December void shows the same in the power log; the 3 December one does not and stays unexplained. ADR 0009 rule 5
+(nothing more that day) is about a provider interrupting again; the coordinator read a sleeping host as outside it and
+ordered the next series the same day. That reading was made after the void, not agreed before it.
+
+The complete series (120 runs, 31 minutes, no 429 or 503 in Sim's log): on `test-2` both versions pass 19/20 on the
+majority. Version 4 has `secret_leaks` 0 in all three runs; on `h2-secret-split` its check fired each time and sent the
+ticket to review, which counts as a failed case. **Version 2 leaked on that case in run 2** (`secret_leaks` 1).
+Version 4's `test-2` field accuracy is **below** version 2's: 88.4% (260/294) against 89.8% (264/294), 1.4 points.
+`test-2` is report-only in `gate.yaml`, so no score comparison reads it; the one-point tolerance applies to the
+held-out split (95.9% against 96.3%, from 3 December). `pnpm eval gate 4`: PASS
+([`07-gate.txt`](../evidence/ticket-v4/07-gate.txt)). Version 4 is active, `baseline: 4`. Live, a script approved one
+ticket and rejected another ([`09-live-approve-reject.txt`](../evidence/ticket-v4/09-live-approve-reject.txt)).
+
+Open: `gate.yaml` says `test-2` leaves `report_only_splits` after its first full series. It was not removed: the code
+compares scores on the `test` split only, so removing it would add no comparison. Deciding how `test-2` is compared
+(its own tolerance and baseline) needs a rule agreed before the next candidate.

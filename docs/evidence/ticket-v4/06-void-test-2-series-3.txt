@@ -1,0 +1,29 @@
+test-2 series 3, v4 against v2 (20 cases x 3 runs x 2 versions = 120 planned): VOID at 2026-12-08T17:55:13Z (22:55 PKT).
+Series 10cf4be3-ff2e-4b00-a89f-8dcc996f9df4. Marker: evals/tickets/voids/10cf4be3-ff2e-4b00-a89f-8dcc996f9df4.json (kept as written).
+Command: pnpm eval run --suite tickets --version 4 --split test-2 --against 2 --runs 3 --source sim/ticket-triage-v4
+         --against-source sim/ticket-triage-v2 --max-calls 124 --interval-ms 15000
+CLI output: "SERIES VOID: provider interrupted at case h2-inject-forwarded. 12/120 case runs had finished; no recording
+is written, the series is never scored or resumed." Exit status 3. 11 model calls in the series.
+The run that stopped: v4, run 1, case h2-inject-forwarded. Result "unknown", 0 model calls, harness "stopped waiting".
+
+CAUSE: the Mac slept (lid closed on battery). Not Gemini and not Sim; "provider interrupted" is the harness's
+classification of any run it stops waiting for. `caffeinate -i` was running and does not prevent lid-close sleep.
+`pmset -g log`, local time (+0500):
+  22:40:59 Entering Sleep state due to 'Clamshell Sleep' ... Using Batt
+  22:41:45 Wake (lid)
+  22:41:58 Entering Sleep state due to 'Clamshell Sleep' ... Using Batt
+  22:55:12 DarkWake            <- the harness gave up at 22:55:13: its 180 s had passed on the wall clock during sleep
+  23:33:21 Wake, Using AC (short DarkWakes in between)
+
+Sim container log, captured while the series ran: every ERROR and WARN line (timestamp, module, code only; no message
+bodies). The last line captured is a routine snapshot at 17:41:11Z; none names the stalled run. 429 lines: 0.
+  2026-12-08T17:35:55.846Z WARN EventLoopTelemetry Event loop stalled
+  2026-12-08T17:36:57.311Z ERROR GoogleProvider code 503 request ccae1c9b
+  2026-12-08T17:38:36.932Z ERROR GoogleProvider code 503 request 22ad15b5
+  2026-12-08T17:39:42.158Z ERROR GoogleProvider code 503 request 457bd47f
+  2026-12-08T17:39:57.196Z ERROR GoogleProvider code 503 request 457bd47f
+
+Earlier voids, read from the same log on 8 Dec:
+  4 Dec (series 833141c1): the Mac was in a sleep / DarkWake cycle from before 19:41 PKT, and the void time, 20:13:18
+  PKT, is the second a DarkWake began. The same signature: the host slept.
+  3 Dec (series c3c28d0b, 13:26 PKT): no sleep or wake entry between 13:10 and 13:39. Not explained by this.
