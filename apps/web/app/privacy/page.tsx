@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     "What this synthetic-data demo stores, for how long, and who to contact. Personal, non-commercial project.",
 };
 
-const LAST_UPDATED = "2026-12-03";
+const LAST_UPDATED = "2026-12-09";
 const OWNER = "https://github.com/zain2983";
 
 export default function Privacy() {
@@ -32,7 +32,16 @@ export default function Privacy() {
       <ul>
         <li>
           When you send the demo form, the fields you submit, your consent answer and a session ID
-          are stored in a database. The lead is also written to a HubSpot test account.
+          are stored in a database. The session ID is there only if you allowed analytics or
+          advertising. Hashed copies of the email and phone are stored too.
+        </li>
+        <li>
+          The form also carries the page address, and any ad click IDs and campaign tags (UTMs) in
+          it. These are stored with the lead even if you refused advertising.
+        </li>
+        <li>
+          The lead is also written to a HubSpot test account, with those click IDs and your consent
+          answer.
         </li>
         <li>The form runs a bot check (Cloudflare Turnstile) before it accepts a submission.</li>
         <li>
@@ -50,27 +59,68 @@ export default function Privacy() {
         </li>
         <li>
           With analytics or advertising allowed, the site sets a first-party session cookie and
-          records a visit: the landing page, the referrer and any campaign tags (UTMs) in the
+          records a visit: the referrer (without its query string) and any campaign tags in the
           address.
         </li>
         <li>
-          With advertising allowed, it also keeps the ad click IDs from the address (for example
-          gclid or fbclid), your browser’s user-agent text and, in a second cookie, the same
-          attribution for up to 90 days. Withdrawing consent deletes both cookies.
+          With advertising allowed, the visit also keeps the landing page, the ad click IDs (for
+          example gclid or fbclid), the values of Meta’s cookies if present and your browser’s
+          user-agent text. A second cookie keeps the attribution for up to 90 days, and links to
+          this demo’s booking site carry the click IDs and session ID across.
+        </li>
+        <li>
+          Withdrawing advertising consent deletes the attribution cookie; withdrawing both deletes
+          the session cookie too. Cookies set by Google’s or Meta’s own scripts are not deleted by
+          this site.
         </li>
         <li>
           A Global Privacy Control signal from your browser is honoured: it turns off ad
-          personalisation.
+          personalisation, and this project’s server then sends Meta nothing about your lead.
         </li>
       </ul>
 
       <h2>Google Tag Manager, Google Analytics and the Meta pixel</h2>
       <p>
         When a Tag Manager container is configured, the demo sites other than the sensitive one load
-        Google Tag Manager when the page opens, with every consent setting denied. If you accept the
-        cookie banner, Tag Manager may then load Google Analytics and the Meta pixel. Meta receives
-        the lead event with the same event ID as the one this project’s server sends. The sensitive
-        demo site loads neither Tag Manager, Google Analytics nor the Meta pixel.
+        Google Tag Manager from Google when the page opens, with every consent setting denied. The
+        sensitive demo site loads neither Tag Manager, Google Analytics nor the Meta pixel.
+      </p>
+      <ul>
+        <li>
+          <strong>Google Analytics</strong>, only if you allow analytics: set up to send page views
+          (the page path) and a lead event with the form’s name and the event ID. These tags have
+          not been checked live.
+        </li>
+        <li>
+          <strong>Meta pixel</strong>, only if you allow advertising, send the form, and the server
+          answers that it would send this lead to Meta. It sends a lead event with the same event ID
+          as the one this project’s server sends. The container gives it no name, email or phone.
+          Meta’s script itself can see what a browser shows any such script, such as the page
+          address, your network address, your user agent and Meta’s cookies. The pixel’s events
+          carry no test code.
+        </li>
+      </ul>
+
+      <h2>What this project’s server sends to Meta</h2>
+      <p>
+        The server sends an event for a form lead, or for a later sales stage recorded in the CRM,
+        only if advertising was allowed, the lead has a Meta click ID, no Global Privacy Control
+        signal was seen and the routing rules’ other checks pass (for example, not a repeat or too
+        old). Every such request carries a test event code. It holds:
+      </p>
+      <ul>
+        <li>the event’s name, time, ID and, where there is one, a value in a currency;</li>
+        <li>SHA-256 hashes of the email and phone, never the plain text;</li>
+        <li>Meta’s click value (fbc) and browser ID (fbp), where there are any;</li>
+        <li>
+          for the form lead, your browser’s user-agent text and the page address with its click IDs
+          and campaign tags.
+        </li>
+      </ul>
+      <p>
+        It holds no name, company, message or network address. For the sensitive demo site, no form
+        event is sent. A later sales stage of one of its leads can be sent, with a neutral name, a
+        value from a fixed table and no identifier but the click value.
       </p>
 
       <h2>How long it is kept</h2>
@@ -89,29 +139,32 @@ export default function Privacy() {
         </li>
       </ul>
 
-      <h2>Google sign-in</h2>
+      <h2>Google Ads and Google sign-in</h2>
       <p>
-        The Google OAuth app is used <strong>only by the owner</strong>, to upload synthetic test
-        conversions to the owner’s own Google Ads test account. No one else signs in with it.
+        The server’s upload of conversions to Google Ads is built but <strong>not connected</strong>
+        : the deployed demo has no Google credentials, and nothing has ever been uploaded. If it is
+        connected, the Google OAuth app is for use <strong>only by the owner</strong>, to upload
+        synthetic test conversions to the owner’s own Google Ads test account.
       </p>
 
       <h2>Selling and sharing</h2>
-      <p>No data is sold or shared.</p>
+      <p>No data is sold. It goes only where this page says.</p>
       <p>
         It is held only by the services that run this demo: Vercel (hosting), Supabase (the
-        database), HubSpot (the test account), Cloudflare (the bot check) and Sentry (error
-        reports), plus Google and Meta on the demo sites described above, if you accept the banner.
+        database), GitHub (runs the background jobs), HubSpot (the test account), Cloudflare (the
+        bot check) and Sentry (error reports), plus Google and Meta as described above.
       </p>
 
       <h2>Error reports</h2>
       <p>
-        When a page or the server hits an error, a report is sent to Sentry. The reports checked for
-        this page contained: the error message and stack trace, the page address{" "}
+        When a page, the server or a background job hits an error, a report is sent to Sentry.
+        Warnings and errors written to the log of a page or the server are sent too. The reports
+        checked for this page contained: the error message and stack trace, the page address{" "}
         <strong>without</strong> its query string (so campaign tags and click IDs are left out), the
         route name, the app version and environment, your browser’s language and time zone, the
         page’s recent console messages and navigation, and an approximate location that Sentry works
         out from the network address. The address itself was not in the report. Page loads also send
-        the route name and how long they took.
+        a short session record, and a sample of them the route name and how long they took.
       </p>
       <p>
         They contained no form contents, cookies, request headers or request bodies, and no name,

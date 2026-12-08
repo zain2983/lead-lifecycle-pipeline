@@ -59,7 +59,8 @@ describe("/case-studies/conversions", () => {
       expect(twin).toContain(`\n## ${heading}\n`);
     }
     expect(text).toContain("The business is invented and all data is synthetic.");
-    expect(text).toContain("synthetic clicks, no ad spend, no live ad account");
+    expect(text).toContain("synthetic clicks, no ad spend, no campaign.");
+    expect(text).toContain("no Google Ads client account was opened");
   });
 
   it("shows the seeded month's hop table as the report has it", () => {

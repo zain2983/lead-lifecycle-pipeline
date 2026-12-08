@@ -203,8 +203,9 @@ export default function ConversionsCaseStudy() {
       <h1>Conversions you can account for</h1>
       <p>
         <strong>The business is invented and all data is synthetic.</strong> This is test-level
-        work: synthetic clicks, no ad spend, no live ad account. Platform answers below come from
-        in-process fakes.
+        work: synthetic clicks, no ad spend, no campaign. Meta has a real dataset, which the server
+        sends test events only; no Google Ads client account was opened. Platform answers below come
+        from in-process fakes.
       </p>
       <DestinationsNote />
       <p>
