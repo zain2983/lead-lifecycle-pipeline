@@ -211,8 +211,9 @@ Anything else, including a missing `sourceId` or an empty list, makes no primary
   presented as a person's.
 - Lifecycle stages only move forward; a simulator write that HubSpot ignores produces no event.
 
-**UNVERIFIED (Spike D or Phase 10 live check):** that a second service key in the same account gets a different
-`sourceId`; that `deal.propertyChange` events carry it too; and what Sim's HubSpot block and the OAuth app send.
+**Seen live (Phase 10, [evidence](evidence/phase-10/README.md)):** a second service key in the same account gets its own
+`sourceId`, `deal.propertyChange` events carry it too, and the OAuth app's writes carry a third.
+**UNVERIFIED:** what Sim's HubSpot block sends.
 
 `packages/crm-hubspot/src/conversion-mapping.ts` implements this section (Phase 10). The lists are
 `HUBSPOT_SALES_SIM_SOURCE_IDS`, `HUBSPOT_INTEGRATION_SOURCE_IDS` and `HUBSPOT_SHOWED_STAGE_IDS`.

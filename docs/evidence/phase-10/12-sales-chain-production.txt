@@ -1,0 +1,35 @@
+The chain in production, 2026-12-08 UTC. Database reads are read-only, TLS verify-full. IDs and counts only.
+
+== crm_event: 9 webhooks, received 19:57:05 to 19:57:11 (writes 19:57:01 to 19:57:06)
+id  object             property=value                        changeSource  sourceId
+26  deal 380079469242  dealstage=appointmentscheduled        INTEGRATION   64826891
+29  deal 380079469242  dealstage=4771580612                  INTEGRATION   64826891
+28  contact 609031662328  lifecyclestage=opportunity         DEALS         deals-lifecycle-sync;dealId=380079469242
+32  deal 380075711225  dealstage=appointmentscheduled        INTEGRATION   64826891
+27  deal 380075711225  dealstage=4771580612                  INTEGRATION   64826891
+31  contact 609031663295  lifecyclestage=opportunity         DEALS         deals-lifecycle-sync;dealId=380075711225
+30  deal 379838855915  dealstage=appointmentscheduled        INTEGRATION   64826891
+33  deal 379838855915  dealstage=4771580612                  INTEGRATION   64826891
+34  contact 609031663297  lifecyclestage=opportunity         DEALS         deals-lifecycle-sync;dealId=379838855915
+
+== sweeper, dispatched once: Actions run 48148146724, success
+{"msg":"conversion delivery","google":"waiting for credentials","meta":"configured","microsoft":"off","tiktok":"off"}
+{"msg":"conversion job","jobId":"d5131a15-79d7-5d74-9415-c28c6b67fa2c","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"8ad64aa7-39bf-52a9-b207-38c04a8dd84c","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"4d9d11d9-67c3-5e0d-a363-09be46a4b64e","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"c08d5a38-dd22-5b4c-9053-72d8208e79c9","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"33e0081c-6fce-5b87-a2e0-5005f4260050","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"8dba3d7e-6611-5b3d-9bba-a4312303df4e","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"045dc26b-94d6-572f-ac73-2075800bd1a4","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"be1f0745-32a6-52d8-892a-2e08db50ffea","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+{"msg":"conversion job","jobId":"c410c51d-2211-5132-ad23-fce9dba02b4c","kind":"crm_change","outcome":"skipped","reason":"no rule for this change"}
+
+== after the sweep
+pgboss.job for crm_event 26-34: 9 x conversion-record, completed, retry_count 0,
+                                output {"outcome":"skipped","reason":"no rule for this change"}
+conversion_event from these changes: 0    routing decisions: 0    delivery_attempt since 19:56: 0
+
+== for comparison, NOT from this run: the one earlier chain to Meta for these contacts (s42-demo-15)
+crm_event 12            triage_disposition=qualified, INTEGRATION, sourceId 64126410, received 2026-12-03T01:59:09Z
+conversion_event        70de9172-62e1-4c29-8cf9-ca6729da6e9a  mql, secondary, recorded_by simulated_triage
+delivery_attempt        meta, mode test_event, HTTP 200, accepted, events_received 1, finished 2026-12-05T06:20:27Z

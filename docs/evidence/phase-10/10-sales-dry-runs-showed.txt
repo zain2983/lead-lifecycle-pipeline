@@ -1,0 +1,69 @@
+Dry runs against the real demo account (reads only), 2026-12-08 UTC.
+
+== Before HUBSPOT_SHOWED_STAGE_IDS was set: the showed step is skipped
+$ pnpm scenario sales --days 14 --simulate-triage --limit 5 --dry-run
+read      20 seeded contacts (seed 42)
+plan      4 contacts have a step due within 14 days (limit 5)
+pipeline  new deals go in "Sales Pipeline" (default)
+dry run   would s42-demo-04 (contact 609031662328): create "synthetic deal s42-demo-04" in appointmentscheduled (pipeline default)
+skipped   s42-demo-04 (contact 609031662328): showed (no "Meeting showed" stage ID in HUBSPOT_SHOWED_STAGE_IDS)
+(the same two lines for s42-demo-11, -13 and -15)
+summary   candidates 20, planned 4, triaged 0, written 0, failed 0, unknown 0
+
+== With HUBSPOT_SHOWED_STAGE_IDS=248175909:4771580612
+$ pnpm scenario sales --days 14 --simulate-triage --limit 5 --dry-run   # 2026-12-08T19:56:41Z
+scenario  sales  days 14  limit 5  simulate-triage  (dry run: reads only)
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      4 contacts have a step due within 14 days (limit 5)
+pipeline  new deals go in "Sales Pipeline" (default)
+dry run   would s42-demo-04 (contact 609031662328): create "synthetic deal s42-demo-04" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-04 (contact 609031662328): deal (new) dealstage = showed (day 4)
+dry run   would s42-demo-11 (contact 609031663295): create "synthetic deal s42-demo-11" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-11 (contact 609031663295): deal (new) dealstage = showed (day 6)
+dry run   would s42-demo-13 (contact 609031663297): create "synthetic deal s42-demo-13" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-13 (contact 609031663297): deal (new) dealstage = showed (day 4)
+dry run   would s42-demo-15 (contact 609031663299): create "synthetic deal s42-demo-15" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-15 (contact 609031663299): deal (new) dealstage = showed (day 8)
+summary   candidates 20, planned 4, triaged 0, written 0, failed 0, unknown 0
+
+$ pnpm scenario sales --days 14 --simulate-triage --limit 3 --dry-run   # 2026-12-08T19:56:47Z
+scenario  sales  days 14  limit 3  simulate-triage  (dry run: reads only)
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      3 contacts have a step due within 14 days (limit 3)
+pipeline  new deals go in "Sales Pipeline" (default)
+dry run   would s42-demo-04 (contact 609031662328): create "synthetic deal s42-demo-04" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-04 (contact 609031662328): deal (new) dealstage = showed (day 4)
+dry run   would s42-demo-11 (contact 609031663295): create "synthetic deal s42-demo-11" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-11 (contact 609031663295): deal (new) dealstage = showed (day 6)
+dry run   would s42-demo-13 (contact 609031663297): create "synthetic deal s42-demo-13" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-13 (contact 609031663297): deal (new) dealstage = showed (day 4)
+summary   candidates 20, planned 3, triaged 0, written 0, failed 0, unknown 0
+
+== After the live run: what a follow-up would write (nothing for contacts already moved)
+$ pnpm scenario sales --days 14 --simulate-triage --limit 4 --dry-run   # 2026-12-08T19:59:14Z
+scenario  sales  days 14  limit 4  simulate-triage  (dry run: reads only)
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      4 contacts have a step due within 14 days (limit 4)
+pipeline  new deals go in "Sales Pipeline" (default)
+dry run   would s42-demo-15 (contact 609031663299): create "synthetic deal s42-demo-15" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-15 (contact 609031663299): deal (new) dealstage = showed (day 8)
+summary   candidates 20, planned 4, triaged 0, written 0, failed 0, unknown 0
+
+$ pnpm scenario sales --days 60 --simulate-triage --limit 4 --dry-run   # 2026-12-08T19:59:21Z
+scenario  sales  days 60  limit 4  simulate-triage  (dry run: reads only)
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      4 contacts have a step due within 60 days (limit 4)
+dry run   would s42-demo-11 (contact 609031663295): deal 380075711225 dealstage = closed_won (day 25)
+pipeline  new deals go in "Sales Pipeline" (default)
+dry run   would s42-demo-15 (contact 609031663299): create "synthetic deal s42-demo-15" in appointmentscheduled (pipeline default)
+dry run   would s42-demo-15 (contact 609031663299): deal (new) dealstage = showed (day 8)
+dry run   would s42-demo-15 (contact 609031663299): deal (new) dealstage = closed_won (day 28)
+summary   candidates 20, planned 4, triaged 0, written 0, failed 0, unknown 0
