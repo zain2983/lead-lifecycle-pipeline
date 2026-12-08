@@ -1,4 +1,4 @@
-# Phase 10: conversion delivery, the offline half
+# Phase 10: conversion delivery
 
 - **Date:** 2026-11-30. **Branch:** `phase/10`. **Machine:** macOS, local Node, Postgres 17 in `llp-postgres-1`,
   database `phase10` on `localhost:5433`.
@@ -8,6 +8,9 @@
 - **Result:** the routing, both clients, the ledger, the queue handlers and the sales simulator are built and tested
   against fakes. PLAN's "done when" (a deduplicated Meta pair, a Data Manager ingest and its status) is **not met**:
   it is [Blocked on Zain](#blocked-on-zain).
+- **Since:** Meta has accepted test events and shown a deduplicated pair ([live checks](../live-2026-12/README.md)).
+  The sales simulator [ran live](#sales-simulator-live-8-december): `showed` and `closed_won` went from a HubSpot stage
+  change to Meta, accepted as test events. Google is not run.
 
 ## What is built
 
@@ -56,6 +59,54 @@ used; the account didn't), and the integration key turned out to have no deal sc
 `GET /crm/pipelines/2026-09/0-3`). The run now reads the account's deal pipelines, and its deals, with the
 simulator's own key, and names the pipeline that has `appointmentscheduled` on each new deal.
 
+## Sales simulator, live (8 December)
+
+Times are UTC. `demo` test account, synthetic contacts only.
+
+| File                                 | What it shows                                                                                       |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `09-sales-preconditions.txt`         | Key scopes, the pipeline ("Meeting showed" was already there), the install and the three source IDs |
+| `10-sales-dry-runs-showed.txt`       | Dry runs without and with the showed stage ID, and what a follow-up run would write                 |
+| `11-sales-live-run.txt`              | 3 deals created and moved to "Meeting showed" (6 writes, 0 failed); `sourceId`; the deal read       |
+| `12-sales-chain-production.txt`      | 9 webhooks, 9 jobs, one sweep: every job skipped, 0 events, 0 sends                                 |
+| `13-sales-chain-after-variables.txt` | The second run, variables set: 3 events, 2 accepted by Meta                                         |
+
+### First run, variables unset
+
+| Step                          | Result                                                         |
+| ----------------------------- | -------------------------------------------------------------- |
+| HubSpot change → webhook      | **Works.** 6 deal and 3 contact changes arrived within seconds |
+| Webhook → `conversion-record` | **Works.** 9 jobs, all completed                               |
+| Job → conversion event        | **None.** All 9 `skipped`, `no rule for this change`           |
+| Event → routing → Meta        | **Not reached.** 0 decisions, 0 attempts from this run         |
+
+- Of the 9 changes, 3 are moves to "Meeting showed". Production has no `HUBSPOT_SHOWED_STAGE_IDS`, so no rule knows
+  that stage. It has no `HUBSPOT_SALES_SIM_SOURCE_IDS` either, so the simulator's change would not count with the stage
+  set alone. The other 6 (new deals, and HubSpot's own move to `opportunity`) have no rule by design.
+- No `sql_accepted` step: these contacts were already moved to SQL on 3 December.
+- `--limit 3`, not 5: four contacts had a step due. `s42-demo-15`, the only one on a non-sensitive site with a Meta
+  click ID, was left unmoved so that it can show the send once the variables are set.
+- The three skipped showed changes are not retried by setting the variables: their jobs are completed.
+
+### After the variables were set
+
+The three variables were then set on the GitHub `production` environment, the simulator run again
+(`--days 60 --limit 4`: 4 writes, to `s42-demo-11` and `s42-demo-15`) and the sweeper dispatched once.
+`13-sales-chain-after-variables.txt` has the output.
+
+| Step                     | Result                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| HubSpot change → webhook | 6 webhooks                                                                             |
+| Job → conversion event   | 3 events, `simulated_sales`: `admit`, `showed`, `closed_won`; 3 changes have no rule   |
+| Meta                     | `showed` and `closed_won` **accepted** (HTTP 200, `events_received: 1`, test events)   |
+| Meta, `admit`            | Withheld, `no_own_click_id`                                                            |
+| Google                   | `admit` waiting for credentials; `showed` and `closed_won` withheld, `no_own_click_id` |
+| Microsoft, TikTok        | Not configured                                                                         |
+
+**Meta also warned, on both sends,** that the test event code matches no active Test Events session for this dataset
+and action source: the events were received but will not appear in Test Events. So the proof is Meta's API answer, not
+a Test Events screen. The stored answer of `s42-demo-15`'s `mql` send of 5 December carries the same warning.
+
 ## Compose profile
 
 `08-compose.txt` is the profile starting on its own project and ports, with **placeholder HubSpot app credentials**, so
@@ -64,10 +115,11 @@ credentials. No event was sent through it.
 
 ## Not proven
 
-- Anything a platform does: acceptance, deduplication, error texts, processing reasons, the shape of a
-  `validateOnly` answer.
-- HubSpot's deal read with associations, deal webhooks, and which `sourceId` a service key's changes carry.
-- The sweeper on GitHub Actions with the new secrets.
+- Anything Google does: acceptance, error texts, processing reasons, the shape of a `validateOnly` answer. For Meta,
+  what happens to a sales-stage event after the API accepts it.
+- `sql_accepted` from a sales change in production (the contacts were moved to SQL before the variables were set), and
+  the sales events in Meta's Test Events screen. (The deal read with associations, deal webhooks and their `sourceId`
+  were [seen live](#sales-simulator-live-8-december).)
 - A website `lead`: the payload and routing exist, but nothing creates that event before Phase 9.
 
 ## Blocked on Zain
@@ -82,6 +134,8 @@ For the pipeline, create the conversion actions it will name (at least `syntheti
 set them secondary, and wait 6 hours.
 
 ### B. HubSpot, `demo` account
+
+**Done (8 December):** see [the live run](#sales-simulator-live-8-december). The steps are kept for a new account.
 
 1. Create a **second service key** used only by the sales simulator, with contacts read/write, deals read/write and
    contact schema read. Put it in `.env` as `HUBSPOT_SALES_SIM_KEY_DEMO`. The existing demo key also needs

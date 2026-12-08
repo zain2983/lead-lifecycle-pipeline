@@ -1,0 +1,22 @@
+Preconditions, read 2026-12-08 ~19:50 UTC. demo test account 248175909 (HubSpot says DEVELOPER_TEST). Reads only.
+
+Keys (POST /oauth/v2/private-apps/get/access-token-info; keys not printed)
+  integration/seed key  appId 64126410  oauth, crm.objects.contacts.read/write, crm.objects.companies.read,
+                                        crm.schemas.companies.read/write
+                                        (no deal scopes, no contact schema scopes)
+  sales simulator key   appId 64826891  oauth, crm.objects.contacts.read/write, crm.objects.deals.read/write,
+                                        crm.schemas.contacts.read/write, crm.schemas.deals.read/write,
+                                        crm.schemas.companies.read
+
+GET /crm/pipelines/2026-09/0-3
+  integration key: 403 MISSING_SCOPES
+  simulator key:   200, pipeline default "Sales Pipeline": appointmentscheduled, qualifiedtobuy,
+                   presentationscheduled, decisionmakerboughtin, contractsent, closedwon, closedlost,
+                   4771580612 "Meeting showed" (already there; nothing was created)
+
+Production database (read-only transaction, TLS verify-full)
+  OAuth install for 248175909: present (contacts and deals read/write, contact schemas), no refresh error
+  crm_event rows from demo before the run: contact creations and property changes, 2026-12-02 to 12-05; no deal event
+  sourceId by writer: 64126410 integration/seed key; 64826891 simulator key (lifecyclestage, 12-03);
+                      64567412 the pipeline's OAuth app (it created all 4 web-form contacts)
+GitHub production variables: DEPLOY_ENABLED, RETENTION_APPLY. None of the three HubSpot mapping variables.

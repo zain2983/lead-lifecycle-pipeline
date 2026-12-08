@@ -1,0 +1,27 @@
+Live run against the demo account, then reads with the simulator's key.
+
+$ pnpm scenario sales --days 14 --simulate-triage --limit 3   # 2026-12-08T19:56:58Z
+scenario  sales  days 14  limit 3  simulate-triage
+target    https://api.hubapi.com (HubSpot, demo account)
+keys      sales writes use HUBSPOT_SALES_SIM_KEY_DEMO (redacted)
+read      20 seeded contacts (seed 42)
+plan      3 contacts have a step due within 14 days (limit 3)
+pipeline  new deals go in "Sales Pipeline" (default)
+written   s42-demo-04 (contact 609031662328): create "synthetic deal s42-demo-04" in appointmentscheduled (pipeline default)
+written   s42-demo-04 (contact 609031662328): deal 380079469242 dealstage = showed (day 4)
+written   s42-demo-11 (contact 609031663295): create "synthetic deal s42-demo-11" in appointmentscheduled (pipeline default)
+written   s42-demo-11 (contact 609031663295): deal 380075711225 dealstage = showed (day 6)
+written   s42-demo-13 (contact 609031663297): create "synthetic deal s42-demo-13" in appointmentscheduled (pipeline default)
+written   s42-demo-13 (contact 609031663297): deal 379838855915 dealstage = showed (day 4)
+summary   candidates 20, planned 3, triaged 0, written 6, failed 0, unknown 0
+exit 0
+
+== propertiesWithHistory=dealstage, newest first
+deal 380079469242 HTTP 200 [4771580612 sourceType INTEGRATION sourceId 64826891] [appointmentscheduled sourceType INTEGRATION sourceId 64826891]
+deal 380075711225 HTTP 200 [4771580612 sourceType INTEGRATION sourceId 64826891] [appointmentscheduled sourceType INTEGRATION sourceId 64826891]
+deal 379838855915 HTTP 200 [4771580612 sourceType INTEGRATION sourceId 64826891] [appointmentscheduled sourceType INTEGRATION sourceId 64826891]
+
+== getConversionDeal (the worker's own deal read), run once locally with the simulator's key
+deal 380079469242: contactIds 609031662328 amount null currency null
+deal 380075711225: contactIds 609031663295 amount 1800 currency USD
+deal 379838855915: contactIds 609031663297 amount null currency null
