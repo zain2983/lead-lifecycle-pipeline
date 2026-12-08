@@ -298,8 +298,10 @@ export default function ConversionsCaseStudy() {
       </ul>
       <p>
         <Source path="packages/core/src/events.ts">Code</Source>,{" "}
-        <Source path="docs/signal-design.md">signal design, sections 1 and 7</Source>. That any
-        platform deduplicates these as documented has not been checked live.
+        <Source path="docs/signal-design.md">signal design, sections 1 and 7</Source>. Meta
+        deduplicated one browser and server pair in Test events (
+        <Source path="docs/evidence/live-2026-12/README.md">live checks</Source>); the server half
+        was sent by a one-off script. No other platform’s deduplication has been checked.
       </p>
 
       <h3>A ledger with honest outcomes</h3>
@@ -544,20 +546,22 @@ export default function ConversionsCaseStudy() {
           Test-level. Synthetic clicks, synthetic people, no ad spend, a simulated sales team.
         </li>
         <li>
-          No request has reached any of the four platforms’ conversion APIs. Acceptance,
-          deduplication, error texts and processing reasons are unproven. (
-          <Source path="docs/evidence/phase-10/README.md">Delivery evidence</Source>)
+          Only Meta’s Conversions API has been called, with test events. Nothing has reached Google,
+          Microsoft or TikTok, so their acceptance, error texts and processing reasons are unproven.
+          (<Source path="docs/evidence/phase-10/README.md">Delivery evidence</Source>)
         </li>
         <li>What Google does when consent is refused or unanswered is untested.</li>
         <li>
-          The tag manager container is hand-written and was never imported. Safari, Firefox and a
-          real second domain were not tested. (
+          The tag manager container is hand-written; it was imported and published once, and its GA4
+          tags have not been checked. The hand-off to a second domain was checked live in headless
+          Chromium; Safari and Firefox were not tested. An ad blocker can remove both Tag Manager
+          and the click ID. (
           <Source path="docs/evidence/phase-9/README.md">Capture evidence</Source>)
         </li>
         <li>
-          Alerts have never reached a real service. The two timed diagnosis drills are not written,
-          and no non-engineer has read the QA note yet. (
-          <Source path={`${PHASE_13}/README.md`}>Reconciliation evidence</Source>)
+          Slack and Better Stack alerts have never been connected, and no Sentry alert has been
+          tested. The two timed diagnosis drills are not written, and no non-engineer has read the
+          QA note yet. (<Source path={`${PHASE_13}/README.md`}>Reconciliation evidence</Source>)
         </li>
         <li>
           The reconciliation numbers come from hundreds of leads. A separate run of 50,000

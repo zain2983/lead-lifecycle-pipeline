@@ -4,6 +4,11 @@
 - **Verdict: NO-GO for spend that relies on conversion data.** Nothing has ever reached a real ad platform.
 - **GO** for demos and for finishing setup. No money is at risk there.
 
+> **Since this was written (8 December):** the verdict stands, but some findings have moved. Meta has accepted test
+> events from the deployed pipeline (finding 1: Google still has nothing). Tag Manager ran on the live demo and the Meta
+> Pixel fired (finding 4: no Tag Assistant preview, GA4 unchecked). Sentry receives errors and check-ins (finding 5: no
+> alert has been tested; no Slack or Better Stack). [Live checks](../evidence/live-2026-12/README.md).
+
 How to read this:
 
 - **Confirmed** means we saw it: in a test, a local run, or the code.

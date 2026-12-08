@@ -37,7 +37,8 @@ Write **pass**, **fail** or **not checked** for each step. "Not checked" is not 
 | 12  | Meta: watch Test events while sending the form.            | The browser and server events show as one, deduplicated.                                                 | The two use different event IDs or names. |
 | 13  | Google: read the upload's status for your test conversion. | The status is the platform's own answer, saved as it came. A made-up click ID is expected to be refused. | Read the reason in the delivery ledger.   |
 
-Steps 12 and 13 need real accounts. They have **not been run** for this project yet.
+Steps 12 and 13 need real accounts. Step 12 was run once on 5 December 2026, with the server event sent by a one-off
+script ([live checks](../evidence/live-2026-12/README.md)). Step 13 has **not been run**.
 
 ## D. After a week
 

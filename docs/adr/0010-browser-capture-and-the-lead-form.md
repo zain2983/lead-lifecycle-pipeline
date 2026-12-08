@@ -33,6 +33,11 @@ device before the visitor agrees, and without losing a lead when a session, a CR
 
 ## Consequences
 
+- **Ad blockers (seen live on 2026-12-05).** uBlock Origin Lite and a second blocker replaced the Tag Manager script with
+  a stub and removed `fbclid` from the address before the page read it. Lost: the Pixel, and the Meta click ID, so the
+  server event is withheld as well (`no_click_id`). Still working: the page, the consent banner, the form, and the
+  stored lead, consent record and conversion event. Other blockers and other click IDs were not tested.
+
 - Attribution of a returning contact's later sales stages follows the first lead's session; the CRM's click
   properties (overwritten by the latest submission) are read before the session (R1).
 - A contact deleted in HubSpot between a timed-out inline upsert and the stamp could be created again by the retried

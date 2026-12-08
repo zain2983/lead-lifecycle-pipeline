@@ -6,9 +6,10 @@ it before anything is written to the CRM (HubSpot). Sales outcomes recorded in t
 consent-aware and with one stable ID each, and a daily reconciliation accounts for every record at every hop.
 
 **Four destinations are built.** Google (Data Manager API) and Meta (Conversions API) have test-level checks (Google
-validates a request before ingesting it; every Meta request carries a test event code), run only against in-process
-fakes. Microsoft and TikTok are offline only: golden payloads, no account
-([evidence](docs/evidence/phase-16/more-destinations.md)). Nothing has been sent to any of the four.
+validates a request before ingesting it; every Meta request carries a test event code). Meta has accepted test events,
+the deployed pipeline's own among them. Google's checks have run only against in-process fakes. Microsoft and TikTok are
+offline only: golden payloads, no account ([evidence](docs/evidence/phase-16/more-destinations.md)). Nothing has reached
+Google, Microsoft or TikTok. [What Meta answered](docs/evidence/live-2026-12/README.md).
 
 All data is synthetic: test level, synthetic clicks, no ad spend, a simulated customer.
 
@@ -27,10 +28,12 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 | Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1, 2, 6 and 7, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md), [v6](docs/evidence/sim-v6-live/README.md), [v7](docs/evidence/lead-v7-live/README.md) |
 | Does the agent pattern carry over?        | IT ticket triage on the same harness and gate: 29/30 dev, 45/45 held-out runs of 15 cases; a fake helpdesk               | [ticket triage](docs/evidence/ticket-triage/README.md)                                                                                                                                                                         |
 | Is the second agent finished?             | Approvals serve both (tests only); ticket version 4 is running: passed the gate, no secret repeated on the harder split  | [ticket v4](docs/evidence/ticket-v4/README.md), [v2](docs/evidence/ticket-v2/README.md), [packaging](docs/evidence/agent-packaging/README.md)                                                                                  |
-| Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                       | [QA verdict](docs/qa/launch-readiness.md)                                                                                                                                                                                      |
+| Has an ad platform accepted a conversion? | Meta, test events only. Nothing has reached Google, Microsoft or TikTok                                                  | [live checks](docs/evidence/live-2026-12/README.md), [QA verdict](docs/qa/launch-readiness.md)                                                                                                                                 |
 
-Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
-submissions only when real bot-check (Turnstile) keys are configured on it. Run it locally to try the whole demo.
+Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent. Its lead form takes made-up details behind a
+bot check (Turnstile), and its booking page is on a second domain, <https://lead-lifecycle-pipeline-booking.vercel.app>.
+Queued sends wait for a scheduled sweep on GitHub Actions: it asks for every 10 minutes, and ran a median 7 hours apart
+(longest 21 hours) from 29 November to 8 December. Run it locally to try the whole demo.
 
 ## Start here
 
@@ -53,10 +56,10 @@ submissions only when real bot-check (Turnstile) keys are configured on it. Run 
    [version 7 against 6](evals/reports/compare-v7-v6.md), [version 2 against 6](evals/reports/compare-v2-v6.md) and
    [version 2 against 3](evals/reports/compare-v2-v3.md)
 3. [Ticket triage, version 3 and the harder split](docs/evidence/ticket-v3/README.md): version 3 passed the held-out
-   gate but is blocked and not promoted; version 2 runs. The first `test-2` run (20 harder cases,
-   [`evals/README.md`](evals/README.md)) found a planted secret split over two lines in one of 60 answers; version 2 has
-   the same output check and was not run on `test-2`
-4. upstream PR: link added when opened
+   gate but was blocked. The first `test-2` run (20 harder cases, [`evals/README.md`](evals/README.md)) found a planted
+   secret split over two lines in one of 60 answers. [Version 4](docs/evidence/ticket-v4/README.md) catches it and runs
+4. [An upstream pull request to Sim](https://github.com/simstudioai/sim/pull/10775): a HubSpot upsert-contacts
+   operation, opened and not merged
 
 Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 [the conversions](docs/case-studies/conversions/README.md), also pages in the app (`/case-studies/agent`,
@@ -64,10 +67,10 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 
 > ### Honest limits
 >
-> - **Synthetic everything.** Invented businesses and people, synthetic click IDs, no ad spend, no live ad account.
-> - **No platform answer from Google, Meta, Microsoft or TikTok exists here.** Their clients are tested against
->   in-process fakes; what a fake answers is not a platform response. Microsoft and TikTok have no account.
->   Corrections are never uploaded or sent.
+> - **Synthetic everything.** Invented businesses and people, synthetic click IDs, no ad spend, no ad campaign.
+> - **Only Meta has answered, and only to test events** ([live checks](docs/evidence/live-2026-12/README.md)). There is
+>   no answer from Google, Microsoft or TikTok: their clients are tested against in-process fakes, and what a fake
+>   answers is not a platform response. Microsoft and TikTok have no account. Corrections are never uploaded or sent.
 > - **The agent is local.** It runs on self-hosted Sim on one machine.
 > - **The quote check is narrow.** The running version 7 drops a fact whose quote isn't in the lead. It doesn't check
 >   that the words support the value, and no live model answer has yet given it anything to drop.
@@ -75,10 +78,14 @@ Case studies: [the triage agent](docs/case-studies/agent/eval-write-up.md) and
 >   the project's author. One held-out case gets different answers from run to run; three runs a side narrow that
 >   noise and don't remove it. Versions 2, 6 and 7 each have one live check, one approved write and one rejection, both
 >   decided by a script with no person reviewing, from trigger events a script built.
-> - **Not connected:** Google Tag Manager, GA4, the ad pixels, and the Slack and Better Stack alerts. **Sentry** is
->   connected in code (errors, traces and logs for the web app and the worker, cron monitors for the scheduled `ops`
->   commands; no Session Replay) and was run locally against two projects; production needs the Vercel and Actions
->   variables in [ADR 0023](docs/adr/0023-sentry.md).
+> - **Tags and alerts.** On the hosted demo, Tag Manager loads on the non-sensitive sites and its Meta Pixel `Lead` has
+>   fired; the GA4 tags have not been checked. The Slack and Better Stack alerts are not connected. **Sentry** receives
+>   the web app's errors and the sweeper's check-ins ([ADR 0023](docs/adr/0023-sentry.md); no Session Replay).
+> - **Ad blockers cost both halves.** In one browser profile, uBlock Origin Lite and a second blocker replaced Tag Manager
+>   with a stub and removed `fbclid` from the address before the page read it. No Pixel fires, and with no click ID the
+>   server event is withheld too (`no_click_id`). The form still works, and the lead, its consent answer and the CRM
+>   write are still recorded.
+> - **Other platforms.**
 >   Salesforce is built offline with no live client, and GoHighLevel and [Typeform](docs/typeform.md) offline with
 >   no account.
 > - **A change HubSpot never delivers is invisible to the reconciliation.** A stage change that never arrives as a
@@ -164,7 +171,7 @@ packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforc
 sim/            the lead and ticket triage workflows as code (Sim CLI source directories), and ticket versions 2, 3 (blocked) and 4 (running)
 evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
-integrations/   HubSpot app configuration; a Tag Manager container (untested in Tag Manager)
+integrations/   HubSpot app configuration; a Tag Manager container (hand-written, imported once)
 docs/           ADRs, evidence from real platforms and local runs, case studies, QA and security write-ups
 ```
 
