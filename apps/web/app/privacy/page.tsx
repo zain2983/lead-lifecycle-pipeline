@@ -147,6 +147,15 @@ export default function Privacy() {
         synthetic test conversions to the owner’s own Google Ads test account.
       </p>
 
+      <h2>The triage assistant</h2>
+      <p>
+        The hosted demo does not run it. When the owner runs it on their own computer, a lead’s
+        details from the HubSpot test account, including its message, go through a self-hosted Sim
+        workflow to Google’s Gemini API, which proposes a label. The message is not redacted first.
+        Nothing is written back to the CRM until a person approves it. On Gemini’s free tier, Google
+        may use what it receives to improve its products.
+      </p>
+
       <h2>Selling and sharing</h2>
       <p>No data is sold. It goes only where this page says.</p>
       <p>

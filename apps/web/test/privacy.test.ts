@@ -32,6 +32,12 @@ describe("the privacy page", () => {
     expect(text).toContain("held only by the services that run this demo");
   });
 
+  it("says where the triage assistant sends a lead's text", () => {
+    expect(text).toContain("The hosted demo does not run it.");
+    expect(text).toContain("Google’s Gemini API");
+    expect(text).toContain("until a person approves it");
+  });
+
   it("gives the owner's GitHub profile as the contact, and no email", () => {
     expect(html).toContain('href="https://github.com/zain2983"');
     expect(html).not.toMatch(/mailto:|@[a-z0-9-]+\.[a-z]{2,}/i);
