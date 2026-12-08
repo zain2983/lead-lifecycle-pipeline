@@ -1,4 +1,4 @@
-# Live checks on the deployed demo, 3–5 December 2026
+# Live checks on the deployed demo, 3–8 December 2026
 
 Checks against the real services, run on the deployed sites (`lead-lifecycle-pipeline.vercel.app` and
 `lead-lifecycle-pipeline-booking.vercel.app`) with synthetic data only. Account names, dataset and container IDs,
@@ -12,6 +12,8 @@ the session test code, hashed identifiers, cookies and tokens are redacted. Time
 | Tag Manager container                 | imported without changes and published                | below                                  |
 | Booking on the second domain          | 8/8                                                   | `booking-handoff-2026-12-05.txt`       |
 | Sentry for the worker                 | a dispatched sweep checked in `ok`                    | below                                  |
+| The pipeline's own Meta send          | 3 `accepted` as test events, 1 withheld               | below                                  |
+| Sentry from a browser (8 Dec)         | a test error was answered HTTP 200                    | below                                  |
 
 ## Meta: the browser + server pair (5 Dec)
 
@@ -35,7 +37,13 @@ won't open a `localhost` URL (the button stays disabled), so the browser half ca
    `Deduplicated`, both with the event ID `0bba2508-…`.
 
 **Not shown here:** the pipeline's own server send for this lead. The lead's Meta job had **no delivery attempt**
-11 minutes later (06:12), so step 5 was sent by hand. Why the deployed sweeper hasn't sent it is open.
+11 minutes later (06:12), so step 5 was sent by hand.
+
+**Cause and fix (5 Dec, re-read from the database on 8 Dec).** The GitHub `production` environment had no Meta secrets,
+so the sweeper left Meta events waiting. After they were set, a dispatched sweep (run 47488347064, 06:20) sent three
+Meta events, each `accepted`, mode `test_event`, HTTP 200: this lead's `0bba2508-…`, one other website `lead` and one
+`mql` recorded on 3 Dec. It withheld one lead with no click ID (`not_sent_policy`, `no_click_id`). The database holds no
+other Meta delivery attempt since 3 Dec. Test events was not re-read for the pipeline's own send.
 
 **Found on the way:**
 
@@ -45,6 +53,8 @@ won't open a `localhost` URL (the button stays disabled), so the browser half ca
   address before the page read it. The first means no Pixel, which the server half is for. The second also hides
   the click ID from capture, so the server half is withheld too.
 - In the first browser profile, the one with the blockers, Sentry's ingest answered 503 to the page's error reports.
+  On 8 Dec a clean headless Chromium threw a test error on `/privacy`: the envelope POST was answered 200 with an event
+  ID. The 503 was not reproduced; the app was not changed.
 
 ## Tag Manager
 
@@ -64,7 +74,8 @@ docs/evidence/live-2026-12/booking-handoff.mjs`.
 - **8/8 checks passed:** the click ID and the session ID travel in the link, the booking domain keeps the same
   session and fills the hidden `gclid` field, and Turnstile loads with no hostname error.
 - The page's console also logged 8 errors, from both hosts, whose text is only styling placeholders
-  (`%c%d font-size:0;color:transparent`). Their source wasn't checked.
+  (`%c%d font-size:0;color:transparent`). On 8 Dec a headless pass logged the same text from the Cloudflare Turnstile
+  challenge frame (`challenges.cloudflare.com`), on pages with the widget. It is not this project's code.
 
 ## Sentry and the first live lead (3–4 Dec)
 

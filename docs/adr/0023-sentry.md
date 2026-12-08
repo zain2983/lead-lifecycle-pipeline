@@ -67,6 +67,10 @@ raises a "missed" alert. `ops reconcile` used to check in over HTTP (`SENTRY_CRO
 no longer does, so one run is never two check-ins. With no DSN, `SENTRY_CRON_URL` works exactly as before. The daily
 `hs:ping` keep-alive step has no monitor (it is not an `ops` command).
 
+**Known mismatch:** GitHub ran the sweeper's schedule a median of 7 hours apart ([ADR 0002](0002-queue-and-db.md)), so
+with a 10-minute crontab and a 15-minute margin the `ops-sweep` monitor should be expected to report most slots as
+missed. The schedule it declares has not been changed.
+
 ### Source maps
 
 `withSentryConfig` uploads only when `SENTRY_AUTH_TOKEN` is set at build time; `SENTRY_ORG` and `SENTRY_PROJECT` come

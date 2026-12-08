@@ -6,8 +6,9 @@ The same study as the web page `/case-studies/conversions`.
 live ad account. Platform answers below come from in-process fakes.
 
 **Four destinations are built.** Google and Meta have test-level checks (Google validates a request before ingesting
-it; every Meta request carries a test event code), run only against in-process fakes. Microsoft and TikTok are offline
-only: golden payloads, no account. Nothing has been sent to any of the four.
+it; every Meta request carries a test event code). Meta has accepted test events, the deployed pipeline's own among them.
+Google's checks have run only against in-process fakes. Microsoft and TikTok are offline only: golden payloads, no
+account. Nothing has reached Google, Microsoft or TikTok.
 
 This study's numbers were recorded with Google and Meta, before the other two were built. Microsoft and TikTok have
 their own offline evidence: [decision record](../../../docs/adr/0016-microsoft-ads-and-tiktok.md),
@@ -71,8 +72,9 @@ Sources: [capture](../../../docs/adr/0010-browser-capture-and-the-lead-form.md),
   is its click ID, goal name and time.
 - An event time is never changed to get past a platform's age limit.
 
-[Code](../../../packages/core/src/events.ts), [signal design, sections 1 and 7](../../../docs/signal-design.md). That
-any platform deduplicates these as documented has not been checked live.
+[Code](../../../packages/core/src/events.ts), [signal design, sections 1 and 7](../../../docs/signal-design.md). Meta
+deduplicated one browser and server pair in Test events ([live checks](../../../docs/evidence/live-2026-12/README.md));
+the server half was sent by a one-off script. No other platform's deduplication has been checked.
 
 ### A ledger with honest outcomes
 
@@ -213,12 +215,13 @@ Seven browser tests. Each shows the loss, then the fix, and reads both from the 
 ## Honest limits
 
 - Test-level. Synthetic clicks, synthetic people, no ad spend, a simulated sales team.
-- No request has reached any of the four platforms' conversion APIs. Acceptance, deduplication, error texts and
-  processing reasons are unproven. ([Delivery evidence](../../../docs/evidence/phase-10/README.md))
+- Only Meta's Conversions API has been called, with test events. Nothing has reached Google, Microsoft or TikTok, so
+  their acceptance, error texts and processing reasons are unproven. ([Delivery evidence](../../../docs/evidence/phase-10/README.md))
 - What Google does when consent is refused or unanswered is untested.
-- The tag manager container is hand-written and was never imported. Safari, Firefox and a real second domain were not
-  tested. ([Capture evidence](../../../docs/evidence/phase-9/README.md))
-- Alerts have never reached a real service. The two timed diagnosis drills are not written, and no non-engineer has
+- The tag manager container is hand-written; it was imported and published once, and its GA4 tags have not been checked.
+  The hand-off to a second domain was checked live in headless Chromium; Safari and Firefox were not tested. An ad
+  blocker can remove both Tag Manager and the click ID. ([Capture evidence](../../../docs/evidence/phase-9/README.md))
+- Slack and Better Stack alerts have never been connected, and no Sentry alert has been tested. The two timed diagnosis drills are not written, and no non-engineer has
   read the QA note yet. ([Reconciliation evidence](../../../docs/evidence/phase-13/README.md))
 - The reconciliation numbers come from hundreds of leads. A separate run of 50,000 conversions measured throughput and
   the reconciliation's cost, but against mock servers, so it says nothing about any platform's speed or limits.

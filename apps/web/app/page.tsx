@@ -128,8 +128,9 @@ export default function Overview() {
       <h2>Honest limits</h2>
       <ul>
         <li>
-          No conversion has been sent to any ad platform. Platform answers behind these pages are
-          from fakes.
+          Only Meta has answered, and only to test events (
+          <Source path="docs/evidence/live-2026-12/README.md">live checks</Source>). The simulated
+          month and its platform answers come from fakes.
         </li>
         <li>
           The triage agent runs on a local machine. This site can’t call it, and shows no live

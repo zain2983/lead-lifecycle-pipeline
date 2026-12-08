@@ -11,9 +11,11 @@
 
 ## Context
 
-The pipeline needs a durable queue with retries, dead-letter queues, idempotent enqueue and per-contact
-ordering. It must cost $0, and it runs in three places: Vercel functions (short-lived, behind a transaction
-pooler), a GitHub Actions sweeper every 10 minutes, and a local worker on a laptop that is often off.
+The pipeline needs a durable queue with retries, dead-letter queues, idempotent enqueue and per-contact ordering. It
+must cost $0, and it runs in three places: Vercel functions (short-lived, behind a transaction pooler), a GitHub
+Actions sweeper scheduled every 10 minutes, and a local worker on a laptop that is often off. (Measured later:
+GitHub ran that schedule a median of 7 hours apart (shortest 54 minutes, longest 21 hours; 31 scheduled runs, 29
+November to 8 December 2026). A queued send on the hosted demo can wait that long.)
 
 ## Decision
 
@@ -291,7 +293,7 @@ Each failed call gets one class from its destination's classifier. Only the clas
 ## Not yet verified
 
 - Which error codes the platforms actually return. The classifiers follow the documented shapes only.
-- The sweeper on Actions against the session pooler, and the local worker against the hosted database
+- The local worker against the hosted database (the sweeper on Actions does run against the session pooler)
   ([Phase 4 evidence](../evidence/phase-4/README.md), "Blocked on Zain").
 - `after()` and `attachDatabasePool` on real Vercel. Locally `attachDatabasePool` is a no-op
   ([Spike A evidence](../evidence/spike-a/README.md), "Blocked on Zain").

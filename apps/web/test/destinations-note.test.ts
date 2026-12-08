@@ -28,8 +28,10 @@ describe("what the public pages say about the destinations", () => {
     expect(AD_DESTINATIONS).toHaveLength(4);
     expect(NOTE).toContain("Four destinations are built.");
     expect(NOTE).toContain("Microsoft and TikTok are offline only: golden payloads, no account.");
-    expect(NOTE).toContain("run only against in-process fakes");
-    expect(NOTE).toContain("Nothing has been sent to any of the four.");
+    expect(NOTE).toContain("Meta has accepted test events");
+    expect(NOTE).toContain("Google’s checks have run only against in-process fakes.");
+    expect(NOTE).toContain("Nothing has reached Google, Microsoft or TikTok.");
+    expect(NOTE).not.toContain("Nothing has been sent to any of the four.");
   });
 
   it.each([
@@ -40,13 +42,18 @@ describe("what the public pages say about the destinations", () => {
     expect(text()).toContain(NOTE);
   });
 
+  it("does not say on the overview that nothing was sent", () => {
+    expect(page(createElement(Overview))).not.toContain("No conversion has been sent");
+  });
+
   it.each(["README.md", "docs/case-studies/conversions/README.md"])("says it in %s", (name) => {
     const text = file(name);
     for (const claim of [
       "Four destinations are built.",
-      "every Meta request carries a test event code), run only against in-process fakes.",
+      "every Meta request carries a test event code).",
+      "Meta has accepted test events",
       "offline only: golden payloads, no account",
-      "Nothing has been sent to any of the four.",
+      "Nothing has reached Google, Microsoft or TikTok.",
     ]) {
       expect(text).toContain(claim);
     }
