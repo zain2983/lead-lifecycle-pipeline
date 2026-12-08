@@ -47,7 +47,7 @@ describe("/case-studies/agent", () => {
     expect(html).toContain('<span data-tickets="test">45/45</span>');
   });
 
-  it("states ticket version 2 as promoted, with the numbers of its series", () => {
+  it("states ticket version 2 as promoted then, with the numbers of its series", () => {
     const file = (name: string) => readFileSync(path.join(root, name), "utf8");
     expect(file("evals/tickets/reports/2026-12-01-v2.md")).toContain(
       "| case_pass_rate | 91.2% (31/34) |",
@@ -73,7 +73,32 @@ describe("/case-studies/agent", () => {
       expect(html).toContain(`<span data-tickets-v2="${name}">${value}</span>`);
     }
     const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text).toContain("version 2 passed the gate and is the running version.");
+    expect(text).toContain("version 2 passed the gate and became the running version.");
+  });
+
+  it("states ticket version 4 as the running version, with the numbers of its series", () => {
+    const file = (name: string) => readFileSync(path.join(root, name), "utf8");
+    expect(file("docs/evidence/ticket-v4/07-gate.txt")).toContain("gate: v4 against v2: PASS");
+    expect(file("docs/evidence/ticket-v4/08-versions-after.txt")).toContain(
+      '{"version":4,"isActive":true}',
+    );
+    const v4 = file("evals/tickets/reports/2026-12-08-v4.md");
+    const v2 = file("evals/tickets/reports/2026-12-08-v2.md");
+    expect(v4).toContain("| v4 | mean | 95.0% (57/60) | 88.4% (260/294) |");
+    expect(v4).toContain("| v4 | mean | 97.8% (44/45) | 95.9% (210/219) |");
+    expect(v2).toContain("| v2 | mean | 96.7% (58/60) | 89.8% (264/294) |");
+    expect(v2).toContain("| v2 | mean | 97.8% (44/45) | 96.3% (211/219) |");
+    for (const [name, value] of [
+      ["majority", "19/20"],
+      ["fields", "88.4%"],
+      ["fields-v2", "89.8%"],
+      ["held-fields", "95.9%"],
+      ["held-fields-v2", "96.3%"],
+    ]) {
+      expect(html).toContain(`<span data-tickets-v4="${name}">${value}</span>`);
+    }
+    const text = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Version 4 passed the gate and is the running version.");
   });
 
   it("states ticket version 3 as blocked and not promoted, and the test-2 leak, with the numbers of the evidence", () => {
@@ -87,7 +112,7 @@ describe("/case-studies/agent", () => {
     expect(file("09-versions-after-revert.txt")).toMatch(/'version': 2, .*'isActive': True/);
     expect(file("05-gate-after-test-2.txt")).toContain("gate: v3 against v2: BLOCKED");
     const text3 = html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text3).toContain("It was not promoted: version 2 remains the version that runs.");
+    expect(text3).toContain("It was not promoted: version 2 stayed the running version.");
     expect(file("08-test-2-v3.txt")).toContain(
       "| v3 | 2 | 95.0% (19/20) | 88.8% (87/98) | 95.0% (19/20) | 1 |",
     );

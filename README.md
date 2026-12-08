@@ -26,7 +26,7 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 | Does it stop a reply repeating a secret?  | Version 7 adds a code check for repeated secrets: 30/30 on the majority, version 6 29/30; it fired on none               | [version 7](docs/evidence/lead-v7/README.md)                                                                                                                                                                                   |
 | Does it run against real systems?         | HubSpot test accounts (webhooks, OAuth, deletion); approved triage writes on versions 1, 2, 6 and 7, decided by a script | [live webhooks](docs/evidence/spike-c/live/README.md), [v1](docs/evidence/phase-5/README.md), [v2](docs/evidence/sim-v2-live/README.md), [v6](docs/evidence/sim-v6-live/README.md), [v7](docs/evidence/lead-v7-live/README.md) |
 | Does the agent pattern carry over?        | IT ticket triage on the same harness and gate: 29/30 dev, 45/45 held-out runs of 15 cases; a fake helpdesk               | [ticket triage](docs/evidence/ticket-triage/README.md)                                                                                                                                                                         |
-| Is the second agent finished?             | Approvals serve both (tests only); ticket version 2 passed its held-out gate, 15/15 against 14/15, and was promoted      | [ticket v2](docs/evidence/ticket-v2/README.md), [packaging](docs/evidence/agent-packaging/README.md)                                                                                                                           |
+| Is the second agent finished?             | Approvals serve both (tests only); ticket version 4 is running: passed the gate, no secret repeated on the harder split  | [ticket v4](docs/evidence/ticket-v4/README.md), [v2](docs/evidence/ticket-v2/README.md), [packaging](docs/evidence/agent-packaging/README.md)                                                                                  |
 | Has an ad platform accepted a conversion? | **No.** Nothing has been sent to Google, Meta, Microsoft or TikTok                                                       | [QA verdict](docs/qa/launch-readiness.md)                                                                                                                                                                                      |
 
 Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent, and its lead form accepts
@@ -161,7 +161,7 @@ apps/web        Next.js: overview, demo sites, public status, API routes, operat
 apps/worker     local worker and operations CLIs
 packages/*      core, db (Prisma 7), queue (pg-boss), crm-hubspot, crm-salesforce, crm-gohighlevel, agent-runtime
                 (Sim v2 API client), synthetic, capture, identity, destinations/*, corrections, reconciliation
-sim/            the lead and ticket triage workflows as code (Sim CLI source directories), and ticket version 2 (and the blocked version 3)
+sim/            the lead and ticket triage workflows as code (Sim CLI source directories), and ticket versions 2, 3 (blocked) and 4 (running)
 evals/          labelled cases, deterministic scorers, recordings, reports and the version gate (evals/README.md)
 infra/          local Postgres; self-hosted Sim
 integrations/   HubSpot app configuration; a Tag Manager container (untested in Tag Manager)

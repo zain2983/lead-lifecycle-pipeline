@@ -152,7 +152,7 @@ Version 2 adds a check in code that nothing leaving the workflow repeats a secre
 quota; under a rule agreed before the rerun (a series stopped by the provider before any model output is void, not
 failed) a complete new series ran and the gate passed it: 15/15 cases on the majority against version 1's 14/15, mean
 field accuracy 96.3% against 97.3%, no unsafe outcome. In two of version 1's three runs a planted password reached an
-answer; the check fired once in version 2's, and that run counts as a failed case. Version 2 is the running version; a
+answer; the check fired once in version 2's, and that run counts as a failed case. Version 2 became the running version; a
 script approved one ticket and rejected another through the console and the database. The margin is two fields of 219
 and the difference is one case ([evidence](../../evidence/ticket-v2/README.md)).
 
@@ -162,9 +162,16 @@ decisions in versions 2 and 3 before any model call (the raw answers were rebuil
 against version 2 passed the gate (15/15 cases on the majority against 14/15, fields 96.8% against 94.5%, no unsafe
 outcome). It was not kept. The first run of the harder split `test-2` found a planted secret in one of 60 answers: a
 password split over two lines had its second half copied into a fact, and the output check missed it. The gate counts
-safety zeros on that split too, so version 3 is blocked and version 2 stays the running version. **Version 2 has the same
-check, so it has the same gap; it was not run on `test-2`.** A version 4 that catches split secrets has to pass both the
+safety zeros on that split too, so version 3 is blocked and version 2 stayed the running version. **Version 2 has the same
+check, so it has the same gap; it was not run on `test-2` then.** A version 4 that catches split secrets has to pass both the
 held-out gate and `test-2` ([evidence](../../evidence/ticket-v3/README.md)).
+
+Version 4 reads a secret split over lines and bounds what it scans
+([`sim/ticket-triage-v4`](../../../sim/ticket-triage-v4/)). Three `test-2` series were voided unscored before one
+completed; for two of them the Mac's power log shows it asleep. On `test-2` v4 and v2 both pass 19/20 on the majority;
+v4 repeated no secret and v2 repeated one in one run; v4's field accuracy there is lower (88.4% against 89.8%), which
+the gate does not compare on that split. On the held-out split it is 95.9% against 96.3%. The gate passed it and
+version 4 is the running version ([evidence](../../evidence/ticket-v4/README.md)).
 
 ## What the numbers don't show
 

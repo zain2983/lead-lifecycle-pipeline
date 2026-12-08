@@ -133,7 +133,7 @@ export default function Overview() {
         </li>
         <li>
           The triage agent runs on a local machine. This site can’t call it, and shows no live
-          triage. A second agent, for IT tickets, runs its version 2. Its version 3 was not kept:
+          triage. A second agent, for IT tickets, runs its version 4. Its version 3 was not kept:
           the first run of the harder held-out split found one planted secret in one of 60 answers.
         </li>
         <li>
