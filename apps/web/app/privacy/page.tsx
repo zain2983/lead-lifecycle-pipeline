@@ -157,14 +157,15 @@ export default function Privacy() {
 
       <h2>Error reports</h2>
       <p>
-        When a page, the server or a background job hits an error, a report is sent to Sentry.
-        Warnings and errors written to the log of a page or the server are sent too. The reports
-        checked for this page contained: the error message and stack trace, the page address{" "}
-        <strong>without</strong> its query string (so campaign tags and click IDs are left out), the
-        route name, the app version and environment, your browser’s language and time zone, the
-        page’s recent console messages and navigation, and an approximate location that Sentry works
-        out from the network address. The address itself was not in the report. Page loads also send
-        a short session record, and a sample of them the route name and how long they took.
+        When a page, the server or a background job hits an error, a report is sent to Sentry. Log
+        lines are sent too: a page’s warnings and errors, and the server’s and background jobs’
+        messages, which are written to carry IDs and codes. The reports checked for this page
+        contained: the error message and stack trace, the page address <strong>without</strong> its
+        query string (so campaign tags and click IDs are left out), the route name, the app version
+        and environment, your browser’s language and time zone, the page’s recent console messages
+        and navigation, and an approximate location that Sentry works out from the network address.
+        The address itself was not in the report. Page loads also send a short session record, and a
+        sample of them the route name and how long they took.
       </p>
       <p>
         They contained no form contents, cookies, request headers or request bodies, and no name,
