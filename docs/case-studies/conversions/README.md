@@ -3,7 +3,8 @@
 The same study as the web page `/case-studies/conversions`.
 
 **The business is invented and all data is synthetic.** This is test-level work: synthetic clicks, no ad spend, no
-live ad account. Platform answers below come from in-process fakes.
+campaign. Meta has a real dataset, which the server sends test events only; no Google Ads client account was opened.
+Platform answers below come from in-process fakes.
 
 **Four destinations are built.** Google and Meta have test-level checks (Google validates a request before ingesting
 it; every Meta request carries a test event code). Meta has accepted test events, the deployed pipeline's own among them.

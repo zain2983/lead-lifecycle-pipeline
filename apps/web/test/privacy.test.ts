@@ -28,8 +28,14 @@ describe("the privacy page", () => {
     expect(text).toContain("HubSpot test account");
     expect(text).toContain("only by the owner");
     expect(text).toContain("owner’s own Google Ads test account");
-    expect(text).toContain("No data is sold or shared.");
+    expect(text).toContain("No data is sold.");
     expect(text).toContain("held only by the services that run this demo");
+  });
+
+  it("says where the triage assistant sends a lead's text", () => {
+    expect(text).toContain("The hosted demo does not run it.");
+    expect(text).toContain("Google’s Gemini API");
+    expect(text).toContain("until a person approves it");
   });
 
   it("gives the owner's GitHub profile as the contact, and no email", () => {
@@ -59,9 +65,8 @@ describe("the Tag Manager section", () => {
   it("says what loads, when, and that the sensitive site loads none of it", () => {
     expect(text).toContain("Google Tag Manager, Google Analytics and the Meta pixel");
     expect(text).toContain("with every consent setting denied");
-    expect(text).toContain(
-      "If you accept the cookie banner, Tag Manager may then load Google Analytics and the Meta pixel",
-    );
+    expect(text).toContain("only if you allow analytics");
+    expect(text).toContain("only if you allow advertising, send the form");
     expect(text).toContain("same event ID as the one this project’s server sends");
     expect(text).toContain(
       "The sensitive demo site loads neither Tag Manager, Google Analytics nor the Meta pixel",
@@ -74,6 +79,24 @@ describe("the Tag Manager section", () => {
     for (const file of ["sites/[site]/page.tsx", "sites/[site]/book/page.tsx"]) {
       expect(readFileSync(path.join(app, file), "utf8")).toContain("gtmOption(site, config)");
     }
+  });
+});
+
+describe("what goes to the ad platforms", () => {
+  it("says what the server sends Meta, when, and what the sensitive site sends", () => {
+    expect(text).toContain("only if advertising was allowed, the lead has a Meta click ID");
+    expect(text).toContain("SHA-256 hashes of the email and phone, never the plain text");
+    expect(text).toContain("It holds no name, company, message or network address.");
+    expect(text).toContain("no identifier but the click value");
+    const payload = read("packages/destinations/meta-capi/src/payload.ts");
+    expect(payload).toContain("R6: `fbc` and nothing else");
+    // The sender passes no IP address.
+    expect(read("packages/destinations/delivery/src/deliver.ts")).not.toContain("clientIpAddress");
+  });
+
+  it("does not describe Google uploads as happening", () => {
+    expect(text).toContain("built but not connected");
+    expect(text).toContain("nothing has ever been uploaded");
   });
 });
 
