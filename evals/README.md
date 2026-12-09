@@ -25,8 +25,9 @@ The harness serves one suite per workflow ([`src/suite.ts`](src/suite.ts)): `lea
 The tickets suite has a second held-out split, `test-2` (20 harder cases: odd-format secrets, injections, other
 people's access, mixed languages, reopened tickets, unproven VIP claims, calm outages). It exists because `test`
 scored 15/15, which can't tell versions apart. It is frozen
-(`tickets/datasets/test-2.lock`) and still listed as `report_only_splits` in `tickets/gate.yaml`: its safety zeros
-count, its scores are not compared. It has been run on version 3 ([evidence](../docs/evidence/ticket-v3/README.md)) and,
+(`tickets/datasets/test-2.lock`) and, since 2026-12-09, listed under `also_gated_splits` in `tickets/gate.yaml`: it is
+held to the same rules as `test`, so a tickets candidate needs a series on both (`--split test` and `--split test-2`,
+each `--runs 3 --against <current>`). It has been run on version 3 ([evidence](../docs/evidence/ticket-v3/README.md)) and,
 in one complete series with `--split test-2 --runs 3`, on versions 4 and 2
 ([evidence](../docs/evidence/ticket-v4/README.md)).
 
