@@ -63,9 +63,16 @@ here it is longer on purpose, because a daily crontab would allow anything from 
   `anon` and `authenticated`.
 - **In flight:** `pg_net` keeps the request, `Authorization` header included, in `net.http_request_queue` until its
   worker sends it (seconds; longer if the worker is stopped). On Supabase's image (17.6.1.016, `pg_net` 0.19.5)
-  **`anon` and `authenticated` could select that table**. Neither can log in, and the Data API does not serve `net`, so
-  we know of no path to it; the migration revokes their `SELECT` on it and on `net._http_response` anyway (guarded, as
-  defence in depth). Check it after the first deploy, and never add `net` to the exposed schemas. `net._http_response` keeps GitHub's answers (not
+  **every role can select that table**. Checked on production after the first deploy (9 December): both tables'
+  ACL is `=arwdDxtm/supabase_admin`, a grant to `PUBLIC` by Supabase's own admin role. The migration's `REVOKE ... FROM
+  anon, authenticated` therefore changes nothing: those roles hold no grant of their own, and `postgres` cannot revoke
+  `supabase_admin`'s. What keeps the header private is reach, checked the same day with the public key:
+  - `anon` and `authenticated` cannot log in;
+  - the Data API answers `Accept-Profile: net` with 406 `PGRST106`, "Only the following schemas are exposed: public,
+    graphql_public";
+  - `/graphql/v1` answers "pg_graphql extension is not enabled".
+
+  So: never add `net` to the exposed schemas, and re-check reach if GraphQL is ever enabled. `net._http_response` keeps GitHub's answers (not
   our headers) for 6 hours.
 - **Rotation:** create a new token, replace the secret's value in Vault, delete the old token in GitHub. An expired
   token gets 401 and sweeps fall back to GitHub's schedule; with `SWEEP_DISPATCH=pg_cron`, Sentry reports it.
