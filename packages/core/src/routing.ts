@@ -74,6 +74,13 @@ export interface RoutingConsent {
   gpc: boolean;
 }
 
+/**
+ * Whether ad identifiers (click IDs, `fbc`, `fbp`) from a visit or a form may be kept: only with `ad_storage`
+ * granted, and never with a Global Privacy Control signal (ADR 0010, decision 2).
+ */
+export const adIdentifiersAllowed = (consent: { adStorage: string; gpc: boolean }): boolean =>
+  consent.adStorage === "granted" && !consent.gpc;
+
 /** No consent record counts as unspecified (R3). */
 export const NO_CONSENT_RECORD: RoutingConsent = {
   adUserData: "unspecified",

@@ -1,7 +1,9 @@
 import {
   CLICK_PARAMS,
+  cleanUrl,
   MAX_PARAM_LENGTH,
   MAX_URL_LENGTH,
+  META_COOKIES,
   UTM_PARAMS,
   UUID_PATTERN,
 } from "@repo/capture";
@@ -95,4 +97,18 @@ export function consentFrom(fields: CaptureFields, headers: Headers) {
     /** True when only the request header said so. */
     gpcFromHeaderOnly: header && !reported,
   };
+}
+
+/**
+ * The fields as they may be kept when ad identifiers aren't allowed (`adIdentifiersAllowed`), whatever the
+ * page sent: no click ID, no Meta cookie value, and no click parameter in a page address.
+ */
+export function withoutAdIdentifiers<T extends CaptureFields>(fields: T): T {
+  const kept: T = {
+    ...fields,
+    landing_url: cleanUrl(fields.landing_url, { clickIds: false }),
+    page_url: cleanUrl(fields.page_url, { clickIds: false }),
+  };
+  for (const name of [...CLICK_PARAMS, ...META_COOKIES]) delete kept[name];
+  return kept;
 }

@@ -1,3 +1,4 @@
+import { adIdentifiersAllowed } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
 import { z } from "zod";
 import { captureShape, consentFrom, json, optionalText, readJson } from "./request.ts";
@@ -34,7 +35,12 @@ export async function handleCollect(
 
   const site = await ensureDemoSite(prisma, fields.site_key);
   const consent = consentFrom(fields, request.headers);
-  const values = sessionValues(fields, fields.referrer, request.headers.get("user-agent"));
+  const values = sessionValues(
+    fields,
+    fields.referrer,
+    request.headers.get("user-agent"),
+    adIdentifiersAllowed(consent.state),
+  );
 
   const sessionId = await prisma.$transaction(async (tx) => {
     let id = fields.session_id;

@@ -3,15 +3,15 @@ import type { Prisma } from "@repo/db";
 import type { CaptureFields } from "./request.ts";
 
 /**
- * The attribution session's columns from one request. Ad identifiers and the user agent are kept only with
- * `ad_storage` granted, whatever the page sent.
+ * The attribution session's columns from one request. The landing page, ad identifiers and the user agent
+ * are kept only when `ads` (`adIdentifiersAllowed`) says so, whatever the page sent.
  */
 export function sessionValues(
   fields: CaptureFields,
   referrer: string | undefined,
   userAgent: string | null,
+  ads: boolean,
 ) {
-  const ads = fields.consent_ad_storage === "granted";
   const ad = (value: string | undefined) => (ads ? (value ?? null) : null);
   return {
     landingUrl: (ads ? cleanUrl(fields.landing_url ?? fields.page_url) : undefined) ?? null,

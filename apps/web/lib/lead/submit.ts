@@ -1,10 +1,17 @@
 import { cleanUrl, UUID_PATTERN } from "@repo/capture";
-import { errorText, isReservedEmail, logLine } from "@repo/core";
+import { adIdentifiersAllowed, errorText, isReservedEmail, logLine } from "@repo/core";
 import { type HubSpotClient, upsertWebFormLead } from "@repo/crm-hubspot";
 import { Prisma, type PrismaClient, type Site } from "@repo/db";
 import { HUBSPOT_UPSERT_QUEUE, type PgBoss } from "@repo/queue";
 import { z } from "zod";
-import { captureShape, consentFrom, json, optionalText, readJson } from "../capture/request.ts";
+import {
+  captureShape,
+  consentFrom,
+  json,
+  optionalText,
+  readJson,
+  withoutAdIdentifiers,
+} from "../capture/request.ts";
 import { sessionValues } from "../capture/session.ts";
 import { DEMO_SITE_KEYS, ensureDemoSite } from "../capture/sites.ts";
 import { dailyCapReached, writeLead } from "./record.ts";
@@ -149,13 +156,17 @@ async function store(
   now: Date,
 ): Promise<Stored> {
   const { prisma, boss, hubspot } = deps;
+  const consent = consentFrom(input, headers);
+  const ads = adIdentifiersAllowed(consent.state);
+  // Dropped here, so nothing later (the lead, the session, HubSpot) can hold what consent didn't allow.
+  const allowed = ads ? input : withoutAdIdentifiers(input);
   const {
     "cf-turnstile-response": _token,
     site_key: _site,
     page_url: pageUrl,
     landing_url: landingUrl,
     ...fields
-  } = input;
+  } = allowed;
   // A sensitive site's form has no free text, and none is kept if one arrives.
   const message = site.sensitive ? undefined : input.message;
   const company = site.sensitive ? undefined : input.company;
@@ -166,7 +177,6 @@ async function store(
     landing_url: cleanUrl(landingUrl),
     pageUrl: cleanUrl(pageUrl),
   };
-  const consent = consentFrom(input, headers);
 
   const mayStore =
     input.consent_ad_storage === "granted" || input.consent_analytics_storage === "granted";
@@ -200,7 +210,7 @@ async function store(
       consent,
       consentRecordedAt: now,
       sessionFill: mayStore
-        ? sessionValues(input, undefined, headers.get("user-agent"))
+        ? sessionValues(allowed, undefined, headers.get("user-agent"), ads)
         : undefined,
       portalId: hubspot?.portalId,
       upsertDelaySeconds: UPSERT_JOB_DELAY_SECONDS,

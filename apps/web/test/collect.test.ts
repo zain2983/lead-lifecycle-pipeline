@@ -115,6 +115,32 @@ describe("POST /api/collect", () => {
     ]);
   });
 
+  it.each<[string, Record<string, unknown>, Record<string, string>]>([
+    ["reported by the page", { consent_gpc: "true" }, {}],
+    ["in the request header", {}, { "sec-gpc": "1" }],
+  ])("keeps no ad identifier with GPC %s", async (_name, over, headers) => {
+    const ids = { gclid: "Gc-AbC", fbclid: "IwAR0AbCdEf", fbc: "fb.1.1.x", fbp: "fb.1.1.2" };
+    const { body } = await collect(
+      {
+        ...granted,
+        ...over,
+        ...ids,
+        utm_source: "newsletter",
+        landing_url: "http://localhost:3100/sites/saas?gclid=Gc-AbC",
+      },
+      headers,
+    );
+    expect(await session(body.session_id as string)).toMatchObject({
+      gclid: null,
+      fbclid: null,
+      fbc: null,
+      fbp: null,
+      landingUrl: null,
+      userAgent: null,
+      utmSource: "newsletter",
+    });
+  });
+
   it("refuses an unknown site and a form post", async () => {
     expect((await collect({ ...granted, site_key: "clinic" })).status).toBe(400);
     const form = new Request("http://localhost:3100/api/collect", {

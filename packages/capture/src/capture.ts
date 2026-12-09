@@ -23,7 +23,8 @@ import { decorateUrl, isLinked, linkedSession } from "./linker.ts";
  *
  * What is kept where:
  * - click IDs and UTMs are read from the address at once and held **in memory**, so a form on the same page
- *   (or a later single-page route) carries them whatever the visitor answers;
+ *   (or a later single-page route) carries them whatever the visitor answers; the server keeps the click IDs
+ *   only with `ad_storage` and no GPC (docs/adr/0010-browser-capture-and-the-lead-form.md);
  * - **cookies and the session** need consent: the attribution cookie needs `ad_storage`; the session handle
  *   and `POST /api/collect` need `ad_storage` or `analytics_storage`. Withdrawing deletes them and tells the
  *   server;

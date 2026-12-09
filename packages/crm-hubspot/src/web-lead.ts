@@ -1,3 +1,4 @@
+import { adIdentifiersAllowed } from "@repo/core";
 import type { PrismaClient } from "@repo/db";
 import type { HubSpotClient } from "./api.ts";
 import { upsertContactsByEmail } from "./contacts.ts";
@@ -104,8 +105,18 @@ export async function upsertWebFormLead(
   set("company", lead.companyName);
   set("message", lead.message);
   set("attribution_session_id", lead.sessionId);
-  for (const [property, field] of Object.entries(FROM_SUBMISSION)) {
-    set(property, submission[field] || session?.[field]);
+  // The session may still hold identifiers from before a refusal. They are written only if consent allowed
+  // them at the form, and nothing the visit recorded since has refused (ADR 0010, decision 2).
+  const latest = lead.sessionId
+    ? await prisma.consentRecord.findFirst({
+        where: { OR: [{ leadId }, { sessionId: lead.sessionId }] },
+        orderBy: [{ recordedAt: "desc" }, { id: "desc" }],
+      })
+    : consent;
+  if (consent && adIdentifiersAllowed(consent) && latest && adIdentifiersAllowed(latest)) {
+    for (const [property, field] of Object.entries(FROM_SUBMISSION)) {
+      set(property, submission[field] || session?.[field]);
+    }
   }
   if (consent) {
     set("consent_ad_user_data", consent.adUserData);
