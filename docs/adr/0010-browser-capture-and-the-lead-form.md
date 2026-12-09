@@ -12,7 +12,7 @@ device before the visitor agrees, and without losing a lead when a session, a CR
 
 1. **Memory first, storage with consent.** Click IDs and UTMs are read at once and held in memory, so a form on the
    same page or a later single-page route carries them. The attribution cookie and link decoration need
-   `ad_storage`; the session cookie and `/api/collect` need `ad_storage` or `analytics_storage`. A visitor who loads
+   `ad_storage` and no GPC; the session cookie and `/api/collect` need `ad_storage` or `analytics_storage`. A visitor who loads
    another page before answering loses the click ID. That is intended.
 2. **The server keeps ad identifiers only with `ad_storage`** (changed 2026-12-09; before, a submission kept its
    click ID whatever the answer, and routing withheld it). Click IDs, `fbc` and `fbp` are kept only with
@@ -20,8 +20,8 @@ device before the visitor agrees, and without losing a lead when a session, a CR
    `/api/lead`, `/api/collect` and the Typeform webhook drop them from what they store, and the stored page and
    landing addresses lose their click parameters, whatever the page sent. Campaign tags (UTMs) stay: they name a
    campaign, not a person. The HubSpot upsert also writes none from the session after a refusal.
-   - The browser is unchanged: it holds the values in memory, and its attribution cookie and link decoration follow
-     `ad_storage` alone.
+   - The browser follows the same rule for its attribution cookie, link decoration, Meta cookie values and Typeform
+     hidden fields: GPC counts as refused. It still holds click IDs in memory, and the form still sends them.
    - Rows written before the change keep their values until retention ([ADR 0015](0015-retention.md)).
 3. **Unanswered is not denied.** Consent Mode tells tags "denied" by default; the stored record says `unspecified`
    until the visitor answers. GPC denies `ad_personalization` in both, and the server also reads `Sec-GPC`.
@@ -39,11 +39,9 @@ device before the visitor agrees, and without losing a lead when a session, a CR
 
 ## Consequences
 
-- **A refused or unanswered lead usually shows as `no_click_id`, not `consent_denied` or `consent_unspecified`**,
-  because routing looks for a click ID before consent (ADR 0005, "Order of evaluation"). The consent record still says
-  what was answered. The reconciliation counts `no_click_id` as a loss rather than as policy, and its alert on that
-  reason counts these leads too. The synthetic month writes its leads to the database directly, so its figures don't
-  show this.
+- **A refused or GPC lead with no click ID is withheld as `click_ids_not_kept`** (ADR 0005, R11), not
+  `consent_denied`: routing looks for a click ID before consent. An unanswered one shows as `no_click_id`. The
+  consent record still says what was answered.
 - **Ad blockers (seen live on 2026-12-05).** uBlock Origin Lite and a second blocker replaced the Tag Manager script with
   a stub and removed `fbclid` from the address before the page read it. Lost: the Pixel, and the Meta click ID, so the
   server event is withheld as well (`no_click_id`). Still working: the page, the consent banner, the form, and the

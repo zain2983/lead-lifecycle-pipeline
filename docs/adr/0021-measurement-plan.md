@@ -3,7 +3,7 @@
 - **Status:** accepted for building offline. **No ad account exists, nothing was set in a platform, and no number
   here has been checked against one**
 - **Date:** 2026-12-01. Platform pages read the same day
-- **Versions:** `measurement-1` (`packages/core/src/measurement.ts`); routing `routing-4`; values `signal-1`
+- **Versions:** `measurement-1` (`packages/core/src/measurement.ts`); routing `routing-4` when accepted (`routing-5` since 2026-12-09, ADR 0005, R11); values `signal-1`
 
 ## Context
 
@@ -104,4 +104,4 @@ Secondary actions show their volume but aren't flagged for it: nothing bids on t
 
 - A change to an entry is a new `measurement-N`; a change to what is sent is also a new routing version.
 - Platform pages change. Re-read them before spend; the dates are in the config.
-- `routing-4` appears on new decisions. Earlier rows keep the version that made them.
+- New decisions carry the current version (`routing-5` since 2026-12-09). Earlier rows keep the version that made them.

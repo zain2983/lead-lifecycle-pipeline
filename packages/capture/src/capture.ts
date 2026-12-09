@@ -25,12 +25,12 @@ import { decorateUrl, isLinked, linkedSession } from "./linker.ts";
  * - click IDs and UTMs are read from the address at once and held **in memory**, so a form on the same page
  *   (or a later single-page route) carries them whatever the visitor answers; the server keeps the click IDs
  *   only with `ad_storage` and no GPC (docs/adr/0010-browser-capture-and-the-lead-form.md);
- * - **cookies and the session** need consent: the attribution cookie needs `ad_storage`; the session handle
+ * - **cookies and the session** need consent: the attribution cookie needs `ad_storage` and no GPC; the session handle
  *   and `POST /api/collect` need `ad_storage` or `analytics_storage`. Withdrawing deletes them and tells the
  *   server;
- * - links to linked domains are decorated only with `ad_storage`;
+ * - links to linked domains are decorated only with `ad_storage` and no GPC;
  * - an embedded Typeform marked `data-llp-form` gets the same hidden fields in `data-tf-hidden`, with ad
- *   identifiers only with `ad_storage` (docs/adr/0020-typeform.md).
+ *   identifiers only with `ad_storage` and no GPC (docs/adr/0020-typeform.md).
  *
  * Install: create and `start()` as early as possible, then connect the consent banner to `setConsent`.
  */
@@ -126,7 +126,8 @@ export function createCapture(options: CaptureOptions): Capture {
   const entered = new WeakSet<Element>();
 
   const gpc = () => honourGpc && gpcOn(win);
-  const adsGranted = () => choice?.ads === true;
+  // GPC counts as refused for everything that keeps or passes on an ad identifier, as on the server.
+  const adsGranted = () => choice?.ads === true && !gpc();
   const sessionAllowed = () => choice?.ads === true || choice?.analytics === true;
   const dataLayer = () => {
     win.dataLayer ??= [];

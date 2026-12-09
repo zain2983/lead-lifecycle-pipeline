@@ -141,6 +141,7 @@ export function decisionsAtRecording(
         eventTime,
         now,
         clickIds: facts.clickIds,
+        clickIdsNotKept: facts.clickIdsNotKept,
         clickAt: facts.clickAt[destination],
         clickNotAfter: facts.clickNotAfter,
         consent: facts.consent,

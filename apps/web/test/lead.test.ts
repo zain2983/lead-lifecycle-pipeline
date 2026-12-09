@@ -151,7 +151,7 @@ describe("POST /api/lead", () => {
       action: "lead",
       tier: "secondary",
       recordedBy: "website",
-      ruleVersion: "routing-4",
+      ruleVersion: "routing-5",
       currency: "USD",
     });
     // One job fans the website lead out; the destinations' queues are the worker's to fill.
@@ -239,7 +239,7 @@ describe("POST /api/lead", () => {
     });
     const event = (await leadOf(again.event_id))?.conversionEvents[0];
     expect(event?.routingDecision).toMatchObject({
-      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-4" },
+      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-5" },
       meta: { outcome: "withhold", reason: "repeat_submission" },
     });
     const send = async (destination: "google" | "meta", conversionEventId?: string) =>
@@ -289,8 +289,7 @@ describe("POST /api/lead", () => {
       { gpc: true, adPersonalization: "denied", source: "server_gpc" },
     ]);
     expect(lead?.conversionEvents[0]?.routingDecision).toMatchObject({
-      // With GPC no click ID is kept, so that is the first rule to withhold (ADR 0005's order).
-      meta: { outcome: "withhold", reason: "no_click_id" },
+      meta: { outcome: "withhold", reason: "click_ids_not_kept" },
     });
   });
 
@@ -354,6 +353,13 @@ describe("POST /api/lead", () => {
     noIdsIn(stored);
     expect(stored).toMatchObject({ utmSource: "ads", landingUrl: null, userAgent: null });
     noIdsIn(contactOf(body.email));
+    // Refused or GPC says so; no answer is not a refusal, and stays a missing click (ADR 0005, R11).
+    const expected =
+      over.consent_ad_storage === "unspecified" ? "no_click_id" : "click_ids_not_kept";
+    expect(lead?.conversionEvents[0]?.routingDecision).toMatchObject({
+      google: { outcome: "withhold", reason: expected },
+      meta: { outcome: "withhold", reason: expected },
+    });
   });
 
   it.each(["saas", "rehab"])("keeps them with advertising allowed: %s", async (siteKey) => {

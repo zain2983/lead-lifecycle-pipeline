@@ -3,7 +3,8 @@
 - **Status:** accepted for building Phase 10, with one rule **provisional until Spike D** (consent, R3).
   Built in Phase 10 (`routing-1` in `@repo/core`); nothing has been sent to a platform
 - **Date:** 2026-11-29. Platform pages read the same day. Amended 2026-12-01 (R6, R10)
-- **Rule version:** `routing-4`, which adds the measurement guard
+- **Rule version:** `routing-5` (2026-12-09), which adds R11, the reason `click_ids_not_kept`.
+  `routing-4` added the measurement guard
   ([ADR 0021](0021-measurement-plan.md#routing-guard-routing-4)): no decision changes under `measurement-1`.
   `routing-3` added Microsoft and TikTok under these rules plus their own
   ([ADR 0016](0016-microsoft-ads-and-tiktok.md#rules-for-both-routing-3)). Any change to a rule below is a new
@@ -195,12 +196,25 @@ submission still stores its lead, its consent and its conversion event; routing 
   submission counts as a first one. Two addresses are two people.
 - CRM stages are unaffected: they are once per lead, and later stages attach to the first lead.
 
+### R11. A click ID that consent kept us from storing (`routing-5`)
+
+Since 2026-12-09 the server keeps no click ID from a visitor who didn't allow advertising
+([ADR 0010](0010-browser-capture-and-the-lead-form.md), decision 2). Where a destination has no click ID of its own
+**and** the lead's form said advertising was refused, or Global Privacy Control was seen, the reason is
+`click_ids_not_kept`: an expected consent outcome, which reconciliation counts as policy and no gap alert reads.
+
+- **No answer is not a refusal.** Its click ID is not kept either, but it stays `no_click_id`, so that a banner that
+  is not wired up still raises the alert.
+- The reason doesn't say there was a click: a refusing visitor who came without one gets it too.
+- A click ID still held (an earlier visit's, or the CRM's) is judged by the other rules.
+- A seeded CRM contact's consent is not a form's: nothing of it was dropped.
+
 ## Order of evaluation
 
 The first rule that withholds gives the reason, so each withheld event has exactly one:
 
 1. destination configured for the site (`destination_not_configured`);
-2. own click ID (R1, R2, R5: `no_click_id`, `no_own_click_id`);
+2. own click ID (R1, R2, R5, R11: `click_ids_not_kept`, `no_click_id`, `no_own_click_id`);
 3. sensitive mode (R6: `sensitive_website_event`, `sensitive_google_offline_off`);
 4. TikTok takes the website lead only ([ADR 0016](0016-microsoft-ads-and-tiktok.md): `crm_stage_unsupported`);
 5. the measurement plan sends this action here ([ADR 0021](0021-measurement-plan.md): `measurement_not_sent`);

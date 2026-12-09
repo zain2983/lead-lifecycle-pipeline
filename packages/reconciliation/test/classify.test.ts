@@ -303,3 +303,22 @@ describe("counting rules", () => {
     expect(isDate("yesterday")).toBe(false);
   });
 });
+
+describe("a click ID that consent kept us from storing", () => {
+  it("is an expected consent outcome, described like a refusal", () => {
+    const refused = reasonInfo("click_ids_not_kept");
+    expect(refused.todo).toBe(reasonInfo("consent_denied").todo);
+    expect(refused.plain).toMatch(/refused|Global Privacy Control/);
+    const result = classify(
+      one({ state: "not_sent_policy", reason: "click_ids_not_kept", ruleVersion: "routing-5" }),
+      { timeZone: "UTC", now: NOW },
+    );
+    expect(result.placements).toContainEqual(
+      expect.objectContaining({
+        destination: "meta",
+        bucket: "excluded_by_policy",
+        reason: "click_ids_not_kept",
+      }),
+    );
+  });
+});

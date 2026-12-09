@@ -328,13 +328,13 @@ describe("POST /api/webhooks/typeform", () => {
   });
 
   it.each<[string, Partial<FixtureResponse>, Record<string, string>, string[], string]>([
-    ["banner yes, form no", { consent: false }, {}, ["denied", "denied"], "no_click_id"],
+    ["banner yes, form no", { consent: false }, {}, ["denied", "denied"], "click_ids_not_kept"],
     [
       "banner no, form yes",
       { consent: true },
       { consent_ad_storage: "denied", consent_ad_user_data: "denied" },
       ["denied", "denied"],
-      "no_click_id",
+      "click_ids_not_kept",
     ],
     [
       "banner unanswered, form yes",
@@ -349,7 +349,7 @@ describe("POST /api/webhooks/typeform", () => {
       { consent: true },
       { consent_gpc: "true" },
       ["granted", "granted"],
-      "no_click_id",
+      "click_ids_not_kept",
     ],
   ])("consent: %s", async (_name, over, banner, [adStorage, adUserData], meta) => {
     const d = delivery({ ...over, hidden: hidden(banner) });

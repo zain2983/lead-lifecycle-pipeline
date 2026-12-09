@@ -73,9 +73,9 @@ export default function Privacy() {
           user-agent text.
         </li>
         <li>
-          With advertising allowed, a second cookie keeps the attribution for up to 90 days, and
-          links to this demo’s booking site carry the click IDs and session ID across. This happens
-          in your browser, with Global Privacy Control too.
+          With advertising allowed and no Global Privacy Control signal, a second cookie keeps the
+          attribution for up to 90 days, and links to this demo’s booking site carry the click IDs
+          and session ID across.
         </li>
         <li>
           Withdrawing advertising consent deletes the attribution cookie; withdrawing both deletes
@@ -84,8 +84,9 @@ export default function Privacy() {
         </li>
         <li>
           A Global Privacy Control signal from your browser is honoured: it turns off ad
-          personalisation, the server stores no click ID or Meta cookie value from that request, and
-          it sends Meta nothing about your lead.
+          personalisation, no attribution cookie is kept and no link is decorated, the server stores
+          no click ID or Meta cookie value from that request, and it sends Meta nothing about your
+          lead.
         </li>
       </ul>
 

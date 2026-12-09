@@ -37,7 +37,7 @@ response has to become the same lead, consent snapshot, identifiers and website 
 4. **Capture fills the hidden fields.** An embed marked `data-llp-form` gets `/api/lead`'s hidden fields, with the
    same names, in `data-tf-hidden`; the owner's own pairs stay. Commas, backslashes and percent signs travel
    percent-encoded, because the library unescapes only one comma per pair; the server decodes them.
-   - **Ad identifiers leave only with `ad_storage`.** Typeform is another domain, and the values are in the frame's
+   - **Ad identifiers leave only with `ad_storage` and no GPC.** Typeform is another domain, and the values are in the frame's
      address from the moment it loads, before the visitor submits anything: the rule for decorated links applies
      (ADR 0010). Without it, click IDs, `fbc` and `fbp` are left out and page addresses lose their query. Campaign
      parameters and consent values always go.

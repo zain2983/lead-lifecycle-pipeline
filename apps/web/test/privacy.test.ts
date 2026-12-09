@@ -93,10 +93,13 @@ describe("ad click IDs", () => {
     );
   });
 
-  it("says the browser's own cookie and links don't read Global Privacy Control", () => {
-    expect(text).toContain("This happens in your browser, with Global Privacy Control too.");
+  it("says Global Privacy Control stops the browser's cookie and link decoration too", () => {
+    expect(text).toContain(
+      "With advertising allowed and no Global Privacy Control signal, a second cookie",
+    );
+    expect(text).toContain("no attribution cookie is kept and no link is decorated");
     expect(read("packages/capture/src/capture.ts")).toContain(
-      "const adsGranted = () => choice?.ads === true;",
+      "const adsGranted = () => choice?.ads === true && !gpc();",
     );
   });
 });

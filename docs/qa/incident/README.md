@@ -2,7 +2,9 @@
 
 **This is a rehearsal.** The traffic is made up. HubSpot, Meta, Google and Slack are local fakes. Nothing was
 sent to any real service. The numbers come from one run of `apps/worker/test/incident.test.ts`; the files
-behind them are in [`docs/evidence/phase-13/incident`](../../evidence/phase-13/incident).
+behind them are in [`docs/evidence/phase-13/incident`](../../evidence/phase-13/incident). That run was under
+`routing-1`. Since `routing-5` (ADR 0005, R11) a refusing visitor's conversion with no click ID counts as
+`click_ids_not_kept`, so a run today shows a lower `no_click_id` share on the broken days; the alert still fires.
 
 Words used here:
 

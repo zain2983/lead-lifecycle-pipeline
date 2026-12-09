@@ -9,7 +9,7 @@ import { MEASUREMENT } from "./measurement.ts";
  *
  * Any change to a rule here is a new version.
  */
-export const ROUTING_RULE_VERSION = "routing-4";
+export const ROUTING_RULE_VERSION = "routing-5";
 
 export const AD_DESTINATIONS = ["google", "meta", "microsoft", "tiktok"] as const;
 export type AdDestinationName = (typeof AD_DESTINATIONS)[number];
@@ -81,6 +81,13 @@ export interface RoutingConsent {
 export const adIdentifiersAllowed = (consent: { adStorage: string; gpc: boolean }): boolean =>
   consent.adStorage === "granted" && !consent.gpc;
 
+/**
+ * Whether the visitor said no: advertising refused, or Global Privacy Control. A click ID missing from such a
+ * lead was not kept on purpose (R11). No answer is not a refusal: an unwired banner must still show as a loss.
+ */
+export const adIdentifiersRefused = (consent: { adStorage: string; gpc: boolean }): boolean =>
+  consent.adStorage === "denied" || consent.gpc;
+
 /** No consent record counts as unspecified (R3). */
 export const NO_CONSENT_RECORD: RoutingConsent = {
   adUserData: "unspecified",
@@ -132,6 +139,8 @@ export interface RoutingFacts {
   eventTime: Date;
   now: Date;
   clickIds: ClickIds;
+  /** R11: the form's click IDs were not kept, because advertising was refused or GPC was on. */
+  clickIdsNotKept?: boolean;
   /** When the click happened, only where it is actually known (a session, an `fbc`). */
   clickAt?: Date | null;
   /** The latest the click can have happened (the form submission), used only where that is safe. */
@@ -143,6 +152,7 @@ export interface RoutingFacts {
 
 export type WithholdReason =
   | "destination_not_configured"
+  | "click_ids_not_kept"
   | "no_click_id"
   | "no_own_click_id"
   | "sensitive_website_event"
@@ -207,6 +217,7 @@ export function routeToDestination(
   if (!facts.destinationConfigured) return withhold("destination_not_configured");
 
   if (!OWN_CLICK_IDS[destination].some((name) => clean(facts.clickIds[name]))) {
+    if (facts.clickIdsNotKept) return withhold("click_ids_not_kept");
     const anyClick = CLICK_ID_NAMES.some((name) => clean(facts.clickIds[name]));
     return withhold(anyClick ? "no_own_click_id" : "no_click_id");
   }

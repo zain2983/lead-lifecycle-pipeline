@@ -185,7 +185,10 @@ test("consent: an unwired banner loses the answer; a rejection loses no lead", a
     // The form carried the click ID; the server kept none of it.
     expect(field(lead, "gclid")).toBeUndefined();
     expect(field(lead, "fbclid")).toBeUndefined();
-    expect(decisions(lead)).toEqual(NOTHING_TO_SEND);
+    expect(decisions(lead)).toEqual({
+      google: "click_ids_not_kept",
+      meta: "click_ids_not_kept",
+    });
   });
 });
 
@@ -218,7 +221,7 @@ test("Global Privacy Control: ignored it is lost; detected it is honoured", asyn
     const lead = await visit("fixed");
     expect(lead?.consentRecords).toMatchObject([{ gpc: true, adPersonalization: "denied" }]);
     expect(field(lead, "gclid")).toBeUndefined();
-    expect(decisions(lead).meta).toBe("no_click_id");
+    expect(decisions(lead).meta).toBe("click_ids_not_kept");
   });
 });
 

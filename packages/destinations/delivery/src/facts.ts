@@ -1,5 +1,6 @@
 import {
   type AdDestinationName,
+  adIdentifiersRefused,
   type ClickIds,
   type ConsentValue,
   clickIdsFromUrl,
@@ -22,6 +23,8 @@ export const reportedClickAt = ({ clickAt }: LeadFacts): Date | null =>
  */
 export interface LeadFacts {
   clickIds: ClickIds;
+  /** The form's click IDs were not kept: advertising refused, or GPC (ADR 0005, R11). */
+  clickIdsNotKept: boolean;
   /** When each platform's click happened, only where it is known. */
   clickAt: Record<AdDestinationName, Date | null>;
   /** The latest it can have happened: the submission (or the CRM record's creation). */
@@ -39,6 +42,8 @@ export interface FactsLead {
   sessionId: string | null;
   submission: unknown;
   submittedAt: Date;
+  /** When the lead was stored: what the visit had said by then decided what was kept. */
+  createdAt: Date;
 }
 
 /** `fb.<n>.<creation ms>.<fbclid>`. */
@@ -101,6 +106,30 @@ export async function consentAt(
   };
 }
 
+/** The consent records a form wrote for its own lead. A seeded CRM contact's consent dropped nothing. */
+const FROM_A_FORM = ["form", "server_gpc"];
+
+async function formClickIdsNotKept(
+  prisma: FactsDb,
+  lead: Pick<FactsLead, "id" | "sessionId" | "createdAt">,
+): Promise<boolean> {
+  const own = { leadId: lead.id, source: { in: FROM_A_FORM } };
+  const newest = [{ recordedAt: "desc" as const }, { id: "desc" as const }];
+  const form = await prisma.consentRecord.findFirst({ where: own, orderBy: newest });
+  if (!form) return false;
+  if (adIdentifiersRefused(form)) return true;
+  if (!lead.sessionId) return false;
+  // A Typeform's hidden fields are as old as its page: a refusal the visit recorded since then counted too.
+  const latest = await prisma.consentRecord.findFirst({
+    where: {
+      OR: [own, { sessionId: lead.sessionId, leadId: null }],
+      recordedAt: { lte: lead.createdAt },
+    },
+    orderBy: newest,
+  });
+  return latest !== null && adIdentifiersRefused(latest);
+}
+
 export async function leadFacts(
   prisma: FactsDb,
   lead: FactsLead,
@@ -134,6 +163,7 @@ export async function leadFacts(
   };
   return {
     clickIds,
+    clickIdsNotKept: await formClickIdsNotKept(prisma, lead),
     clickAt,
     clickNotAfter: lead.submittedAt,
     fbclidSeenAt: clickAt.meta ?? lead.submittedAt,

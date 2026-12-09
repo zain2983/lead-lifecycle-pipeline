@@ -38,6 +38,7 @@ export {
   AD_DESTINATIONS,
   type AdDestinationName,
   adIdentifiersAllowed,
+  adIdentifiersRefused,
   CLICK_ID_NAMES,
   type ClickIdName,
   type ClickIds,

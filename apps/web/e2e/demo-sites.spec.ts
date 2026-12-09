@@ -122,6 +122,23 @@ test("nothing is stored on the device before the visitor answers, or after a rej
   expect(calls).toEqual([]);
 });
 
+test("Global Privacy Control keeps no attribution cookie and decorates no link", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true });
+  });
+  await page.goto(`/sites/saas?gclid=${clickIds().gclid}`);
+  await acceptAll(page);
+  // The visit still gets its session; only the advertising parts are refused.
+  await sessionCookie(page);
+  const names = (await page.context().cookies()).map((c) => c.name);
+  expect(names.filter((n) => n.startsWith("llp_attr_"))).toEqual([]);
+  await page.getByRole("link", { name: "Book a demo" }).click();
+  await page.waitForURL(`${BOOKING_ORIGIN}/sites/saas/book**`);
+  expect(new URL(page.url()).search).toBe("");
+});
+
 test("withdrawing consent deletes the cookies and reaches the session's record", async ({
   page,
   db,
