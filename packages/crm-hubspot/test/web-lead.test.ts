@@ -34,7 +34,14 @@ afterEach(async () => {
 
 const deps = () => ({ prisma, clientFor: () => client });
 
-async function webLead(over: { submittedAt?: Date; target?: bigint | null } = {}) {
+async function webLead(
+  over: {
+    submittedAt?: Date;
+    target?: bigint | null;
+    adStorage?: "granted" | "denied";
+    gpc?: boolean;
+  } = {},
+) {
   return prisma.lead.create({
     data: {
       source: "web_form",
@@ -50,11 +57,11 @@ async function webLead(over: { submittedAt?: Date; target?: bigint | null } = {}
       hubspotTargetPortalId: over.target === undefined ? portalId : over.target,
       consentRecords: {
         create: {
-          adStorage: "granted",
+          adStorage: over.adStorage ?? "granted",
           analyticsStorage: "denied",
           adUserData: "granted",
           adPersonalization: "denied",
-          gpc: true,
+          gpc: over.gpc ?? false,
           source: "form",
           recordedAt: new Date(),
         },
@@ -80,7 +87,7 @@ describe("upsertWebFormLead", () => {
       click_fbclid: "Synthetic-FbClId",
       consent_ad_user_data: "granted",
       consent_ad_personalization: "denied",
-      consent_gpc: "true",
+      consent_gpc: "false",
     });
     // The webhook that follows finds the Lead: no second one.
     const triage = await upsertHubSpotDirectLead(
@@ -92,6 +99,18 @@ describe("upsertWebFormLead", () => {
     // Running it again changes nothing.
     expect((await upsertWebFormLead(deps(), lead.id)).outcome).toBe("already_stamped");
   });
+
+  // A row stored before the rule changed can still hold identifiers: they are not written on.
+  it.each([{ adStorage: "denied" as const }, { gpc: true }])(
+    "writes no click ID with %o",
+    async (over) => {
+      const lead = await webLead(over);
+      await upsertWebFormLead(deps(), lead.id);
+      const contact = hubspot.snapshot().contacts.find((c) => c.properties.email === email);
+      expect(contact?.properties).toMatchObject({ consent_gpc: String("gpc" in over) });
+      expect(JSON.stringify(contact?.properties)).not.toContain("Synthetic-");
+    },
+  );
 
   it("lets a triage job that arrives first stamp the waiting Lead, matched by email", async () => {
     const lead = await webLead();

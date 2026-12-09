@@ -37,6 +37,8 @@ export { MAX_RETRY_AFTER_MS, retryAfterMs, retryAfterOf } from "./retry-after.ts
 export {
   AD_DESTINATIONS,
   type AdDestinationName,
+  adIdentifiersAllowed,
+  adIdentifiersRefused,
   CLICK_ID_NAMES,
   type ClickIdName,
   type ClickIds,

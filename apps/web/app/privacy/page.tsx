@@ -36,12 +36,17 @@ export default function Privacy() {
           advertising. Hashed copies of the email and phone are stored too.
         </li>
         <li>
-          The form also carries the page address, and any ad click IDs and campaign tags (UTMs) in
-          it. These are stored with the lead even if you refused advertising.
+          The form also carries the page address and any campaign tags (UTMs) in it, which are
+          stored with the lead.
         </li>
         <li>
-          The lead is also written to a HubSpot test account, with those click IDs and your consent
-          answer.
+          Ad click IDs (for example gclid or fbclid) and the values of Meta’s cookies are stored
+          only if you allowed advertising and your browser sent no Global Privacy Control signal.
+          Otherwise the server drops them, from the stored page addresses too.
+        </li>
+        <li>
+          The lead is also written to a HubSpot test account, with your consent answer and, under
+          the same rule, those click IDs and cookie values.
         </li>
         <li>The form runs a bot check (Cloudflare Turnstile) before it accepts a submission.</li>
         <li>
@@ -63,10 +68,14 @@ export default function Privacy() {
           address.
         </li>
         <li>
-          With advertising allowed, the visit also keeps the landing page, the ad click IDs (for
-          example gclid or fbclid), the values of Meta’s cookies if present and your browser’s
-          user-agent text. A second cookie keeps the attribution for up to 90 days, and links to
-          this demo’s booking site carry the click IDs and session ID across.
+          With advertising allowed and no Global Privacy Control signal, the visit also keeps the
+          landing page, the ad click IDs, the values of Meta’s cookies if present and your browser’s
+          user-agent text.
+        </li>
+        <li>
+          With advertising allowed and no Global Privacy Control signal, a second cookie keeps the
+          attribution for up to 90 days, and links to this demo’s booking site carry the click IDs
+          and session ID across.
         </li>
         <li>
           Withdrawing advertising consent deletes the attribution cookie; withdrawing both deletes
@@ -75,7 +84,9 @@ export default function Privacy() {
         </li>
         <li>
           A Global Privacy Control signal from your browser is honoured: it turns off ad
-          personalisation, and this project’s server then sends Meta nothing about your lead.
+          personalisation, no attribution cookie is kept and no link is decorated, the server stores
+          no click ID or Meta cookie value from that request, and it sends Meta nothing about your
+          lead.
         </li>
       </ul>
 

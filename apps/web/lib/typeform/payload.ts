@@ -1,4 +1,11 @@
-import { cleanUrl, decodeEmbedValue, HIDDEN_FIELDS, UUID_PATTERN } from "@repo/capture";
+import {
+  CLICK_PARAMS,
+  cleanUrl,
+  decodeEmbedValue,
+  HIDDEN_FIELDS,
+  META_COOKIES,
+  UUID_PATTERN,
+} from "@repo/capture";
 import { isReservedEmail } from "@repo/core";
 import { z } from "zod";
 import { type CaptureFields, captureShape } from "../capture/request.ts";
@@ -194,20 +201,25 @@ export function reservedProblem(
 
 /**
  * The copy that is stored: the response as received, except that page addresses in the hidden fields are
- * reduced as everywhere else. A sensitive site keeps no free text, so only the answers that fill its lead
+ * reduced as everywhere else, and without `ads` (`adIdentifiersAllowed`) the click IDs and Meta cookie values
+ * are left out. A sensitive site keeps no free text, so only the answers that fill its lead
  * (and the consent answer) and our own hidden fields are kept.
  */
 export function storedCopy(
   payload: TypeformResponsePayload,
   form: TypeformForm,
   sensitive: boolean,
+  ads: boolean,
 ): Record<string, unknown> {
   const { form_response: full } = payload;
   const hidden = full.hidden && { ...full.hidden };
   for (const name of ["landing_url", "page_url"]) {
     const value = hidden?.[name];
-    if (hidden && typeof value === "string") hidden[name] = cleanUrl(decodeEmbedValue(value)) ?? "";
+    if (hidden && typeof value === "string") {
+      hidden[name] = cleanUrl(decodeEmbedValue(value), { clickIds: ads }) ?? "";
+    }
   }
+  if (!ads) for (const name of [...CLICK_PARAMS, ...META_COOKIES]) delete hidden?.[name];
   if (!sensitive) return { ...payload, form_response: { ...full, hidden } };
   const roles = FIELD_ROLES.filter((role) => role !== "company" && role !== "message");
   const kept = new Set(roles.map((role) => answerFor(full.answers, form, role)));

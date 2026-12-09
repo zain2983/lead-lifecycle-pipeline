@@ -328,30 +328,43 @@ describe("POST /api/webhooks/typeform", () => {
   });
 
   it.each<[string, Partial<FixtureResponse>, Record<string, string>, string[], string]>([
-    ["banner yes, form no", { consent: false }, {}, ["denied", "denied"], "consent_denied"],
+    ["banner yes, form no", { consent: false }, {}, ["denied", "denied"], "click_ids_not_kept"],
     [
       "banner no, form yes",
       { consent: true },
       { consent_ad_storage: "denied", consent_ad_user_data: "denied" },
       ["denied", "denied"],
-      "consent_denied",
+      "click_ids_not_kept",
     ],
     [
       "banner unanswered, form yes",
       { consent: true },
       { consent_ad_storage: "", consent_ad_user_data: "", consent_ad_personalization: "" },
       ["unspecified", "unspecified"],
-      "consent_unspecified",
+      "no_click_id",
     ],
     ["banner yes, form yes", { consent: true }, {}, ["granted", "granted"], "send"],
+    [
+      "banner yes with GPC",
+      { consent: true },
+      { consent_gpc: "true" },
+      ["granted", "granted"],
+      "click_ids_not_kept",
+    ],
   ])("consent: %s", async (_name, over, banner, [adStorage, adUserData], meta) => {
     const d = delivery({ ...over, hidden: hidden(banner) });
     await send(d);
     const lead = await leadByToken(tokenOf(d));
     expect(lead?.consentRecords).toMatchObject([{ adStorage, adUserData }]);
     expect(decisions(lead as NonNullable<typeof lead>).meta).toBe(meta);
-    // The click ID the form carried stays on the record; routing is what withholds it.
-    expect(lead?.submission).toMatchObject({ gclid: "Synthetic-Gclid-AbC" });
+    const stored = await prisma.typeformResponse.findFirstOrThrow({ where: { leadId: lead?.id } });
+    const kept = JSON.stringify([lead?.submission, stored.payload]);
+    if (adStorage === "granted" && banner.consent_gpc !== "true")
+      expect(kept).toContain("Synthetic-Gclid-AbC");
+    else {
+      expect(kept).not.toMatch(/Synthetic-(Gclid|Fbcl)/i);
+      expect(lead?.submission).toMatchObject({ pageUrl: "http://localhost:3100/sites/saas" });
+    }
   });
 
   it("restricts consent when the configured question is missing or isn't yes or no", async () => {
@@ -397,6 +410,8 @@ describe("POST /api/webhooks/typeform", () => {
       google: "consent_denied",
       meta: "consent_denied",
     });
+    // The click IDs the page loaded with are not kept; the visit's earlier ones stay until retention.
+    expect(JSON.stringify(lead?.submission)).not.toMatch(/Synthetic-(Gclid|Fbcl)/i);
   });
 
   it("reads fields by configured ID, and email and phone by type", async () => {

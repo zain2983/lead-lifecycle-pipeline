@@ -37,12 +37,13 @@ response has to become the same lead, consent snapshot, identifiers and website 
 4. **Capture fills the hidden fields.** An embed marked `data-llp-form` gets `/api/lead`'s hidden fields, with the
    same names, in `data-tf-hidden`; the owner's own pairs stay. Commas, backslashes and percent signs travel
    percent-encoded, because the library unescapes only one comma per pair; the server decodes them.
-   - **Ad identifiers leave only with `ad_storage`.** Typeform is another domain, and the values are in the frame's
+   - **Ad identifiers leave only with `ad_storage` and no GPC.** Typeform is another domain, and the values are in the frame's
      address from the moment it loads, before the visitor submits anything: the rule for decorated links applies
-     (ADR 0010). Without it, click IDs, `fbc` and `fbp` are left out and page addresses lose their query. This differs
-     from our own form, which keeps the click ID whatever the answer because nothing leaves until the visitor sends
-     it: here a refusal shows as `no_click_id`, not `consent_denied`. Campaign parameters and consent values always
-     go.
+     (ADR 0010). Without it, click IDs, `fbc` and `fbp` are left out and page addresses lose their query. Campaign
+     parameters and consent values always go.
+   - **The webhook applies the server's rule again** (ADR 0010, decision 2): a refusal in the form's own question,
+     a Global Privacy Control signal the page reported, or a refusal the session recorded since the page loaded drops
+     the identifiers from the lead, the session and the stored response.
    - **The frame is built before the banner is answered.** When values change, an inline widget (`data-tf-widget`) the
      visitor hasn't touched is built again (`data-tf-loaded` removed, `window.tf.load()`). A touched one is left, so
      no answer is thrown away. Popup, slider, popover, side-tab and live embeds keep their first values: load their

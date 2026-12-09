@@ -145,6 +145,10 @@ export const REASONS: Record<string, ReasonInfo> = {
     "This site or account isn't set up to receive this event.",
     "Add the conversion action, or leave it off on purpose.",
   ),
+  click_ids_not_kept: info(
+    "The visitor refused advertising or sent Global Privacy Control, so no click ID was kept.",
+    NOTHING,
+  ),
   no_click_id: info(
     "No ad click ID was captured, so no platform can be told.",
     "A sudden rise means capture broke: run the install checks (docs/qa/verify-install.md).",

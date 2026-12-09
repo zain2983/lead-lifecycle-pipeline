@@ -82,6 +82,28 @@ describe("the Tag Manager section", () => {
   });
 });
 
+describe("ad click IDs", () => {
+  it("says they are stored only with advertising allowed and no GPC", () => {
+    expect(text).toContain("stored only if you allowed advertising and your browser sent no");
+    expect(text).toContain("the server drops them, from the stored page addresses too");
+    expect(text).toContain("under the same rule, those click IDs and cookie values");
+    expect(text).not.toContain("even if you refused advertising");
+    expect(read("packages/core/src/routing.ts")).toContain(
+      'consent.adStorage === "granted" && !consent.gpc',
+    );
+  });
+
+  it("says Global Privacy Control stops the browser's cookie and link decoration too", () => {
+    expect(text).toContain(
+      "With advertising allowed and no Global Privacy Control signal, a second cookie",
+    );
+    expect(text).toContain("no attribution cookie is kept and no link is decorated");
+    expect(read("packages/capture/src/capture.ts")).toContain(
+      "const adsGranted = () => choice?.ads === true && !gpc();",
+    );
+  });
+});
+
 describe("what goes to the ad platforms", () => {
   it("says what the server sends Meta, when, and what the sensitive site sends", () => {
     expect(text).toContain("only if advertising was allowed, the lead has a Meta click ID");

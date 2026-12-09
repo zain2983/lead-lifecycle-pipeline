@@ -168,10 +168,9 @@ test("consent: an unwired banner loses the answer; a rejection loses no lead", a
     const lead = await visit("broken", acceptAll);
     expect(lead?.consentRecords).toMatchObject([{ adUserData: "unspecified" }]);
     expect(lead?.sessionId).toBeNull();
-    expect(decisions(lead)).toEqual({
-      google: "consent_unspecified",
-      meta: "consent_unspecified",
-    });
+    // Unanswered keeps no click ID either, so that is what withholds it.
+    expect(field(lead, "gclid")).toBeUndefined();
+    expect(decisions(lead)).toEqual(NOTHING_TO_SEND);
   });
   await test.step("fix: accepted and recorded", async () => {
     const lead = await visit("fixed", acceptAll);
@@ -183,9 +182,13 @@ test("consent: an unwired banner loses the answer; a rejection loses no lead", a
     expect(lead?.consentRecords).toMatchObject([{ adUserData: "denied", adStorage: "denied" }]);
     expect(lead?.sessionId).toBeNull();
     expect(lead?.conversionEvents).toHaveLength(1);
-    // The click ID the form carried is on the record; routing is what withholds it.
-    expect(field(lead, "gclid")).toBe(click.gclid);
-    expect(decisions(lead)).toEqual({ google: "consent_denied", meta: "consent_denied" });
+    // The form carried the click ID; the server kept none of it.
+    expect(field(lead, "gclid")).toBeUndefined();
+    expect(field(lead, "fbclid")).toBeUndefined();
+    expect(decisions(lead)).toEqual({
+      google: "click_ids_not_kept",
+      meta: "click_ids_not_kept",
+    });
   });
 });
 
@@ -217,7 +220,8 @@ test("Global Privacy Control: ignored it is lost; detected it is honoured", asyn
   await test.step("fix", async () => {
     const lead = await visit("fixed");
     expect(lead?.consentRecords).toMatchObject([{ gpc: true, adPersonalization: "denied" }]);
-    expect(decisions(lead).meta).toBe("gpc_no_location");
+    expect(field(lead, "gclid")).toBeUndefined();
+    expect(decisions(lead).meta).toBe("click_ids_not_kept");
   });
 });
 

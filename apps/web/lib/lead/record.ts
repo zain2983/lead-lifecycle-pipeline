@@ -37,7 +37,7 @@ export interface NewLead {
   phone: string | undefined;
   companyName: string | undefined;
   message: string | undefined;
-  /** The validated fields, click IDs included: what `lead.submission` keeps. */
+  /** The validated fields: what `lead.submission` keeps. Click IDs only where consent allowed them. */
   submission: Record<string, unknown>;
   submittedAt: Date;
   consent: ReturnType<typeof consentFrom>;

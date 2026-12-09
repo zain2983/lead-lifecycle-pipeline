@@ -365,9 +365,11 @@ async function check(
       ? skip("the lead's data was deleted")
       : seenIn.length > 0
         ? pass(`in: ${seenIn.join(", ")}`)
-        : fail(
-            `no ${destination} click ID in the form, session, landing URL${crm ? " or CRM" : ""}`,
-          );
+        : candidate.reconciliation.includes("click_ids_not_kept")
+          ? skip("not kept: advertising was refused, or Global Privacy Control")
+          : fail(
+              `no ${destination} click ID in the form, session, landing URL${crm ? " or CRM" : ""}`,
+            );
 
   const captured = resolveClickIds(...sources.filter(([n]) => n !== "CRM").map(([, ids]) => ids));
   const keptInCrm = !options.readCrm

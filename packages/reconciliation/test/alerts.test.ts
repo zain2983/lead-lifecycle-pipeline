@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  GAP_THRESHOLDS,
   heartbeatPing,
   queueAlerts,
   type Report,
@@ -75,6 +76,13 @@ describe("what raises an alert", () => {
     expect(reconciliationAlerts(report(9, 1))).toMatchObject([
       { key: "gap:no_click_id:google", title: expect.stringContaining("9 of 10 (90%)") },
     ]);
+  });
+
+  it("never fires on click IDs that consent kept us from storing", () => {
+    const refused = report(9, 1);
+    for (const row of refused.rows) if (row.reason) row.reason = "click_ids_not_kept";
+    expect(reconciliationAlerts(refused)).toEqual([]);
+    expect(GAP_THRESHOLDS.map((t) => t.reason)).not.toContain("click_ids_not_kept");
   });
 
   it("always fires an unexplained record", () => {

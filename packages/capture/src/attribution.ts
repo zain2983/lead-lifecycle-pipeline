@@ -6,14 +6,18 @@ export type Attribution = Partial<Record<ClickParam | UtmParam | "landing_url", 
 
 /**
  * A URL reduced to origin, path and the click and campaign parameters: whatever else a query string carries
- * (an email address, a search term, a token) is neither stored nor sent.
+ * (an email address, a search term, a token) is neither stored nor sent. With `clickIds: false` the click
+ * parameters go too, and only the campaign ones stay.
  */
-export function cleanUrl(url: string | null | undefined): string | undefined {
+export function cleanUrl(
+  url: string | null | undefined,
+  { clickIds = true }: { clickIds?: boolean } = {},
+): string | undefined {
   if (!url || !URL.canParse(url)) return undefined;
   const parsed = new URL(url);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
   const kept = new URLSearchParams();
-  for (const name of [...CLICK_PARAMS, ...UTM_PARAMS]) {
+  for (const name of [...(clickIds ? CLICK_PARAMS : []), ...UTM_PARAMS]) {
     const value = parsed.searchParams.get(name);
     if (value && value.length <= MAX_PARAM_LENGTH) kept.set(name, value);
   }

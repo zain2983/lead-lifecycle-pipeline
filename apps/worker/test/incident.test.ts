@@ -120,7 +120,15 @@ describe("the incident: a redirect drops the click ID", () => {
       expect(daily[day]?.alerts).toEqual(
         expect.arrayContaining(["gap:no_click_id:google", "gap:no_click_id:meta"]),
       );
-      expect(share(daily[day]?.report as Report, "google").share).toBeGreaterThan(0.9);
+      // Nearly every conversion lost its click. Refusing visitors' are counted as consent, not as the fault
+      // (ADR 0005, R11), and the rest are still far above the alert's line.
+      const report = daily[day]?.report as Report;
+      const { missing, total, share: lost } = share(report, "google");
+      const refused = report.rows
+        .filter((r) => r.destination === "google" && r.reason === "click_ids_not_kept")
+        .reduce((n, r) => n + r.count, 0);
+      expect((missing + refused) / total).toBeGreaterThan(0.9);
+      expect(lost).toBeGreaterThan(0.6);
     }
     expect(messages[0]).toContain("no_click_id");
     expect(messages).toHaveLength(BROKEN.length);

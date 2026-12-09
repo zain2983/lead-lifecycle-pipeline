@@ -1,8 +1,8 @@
 import { cleanUrl } from "@repo/capture";
-import { deterministicJobId } from "@repo/core";
+import { adIdentifiersAllowed, deterministicJobId } from "@repo/core";
 import { Prisma, type PrismaClient, type Site } from "@repo/db";
 import type { PgBoss } from "@repo/queue";
-import { consentFrom } from "../capture/request.ts";
+import { consentFrom, withoutAdIdentifiers } from "../capture/request.ts";
 import { sessionValues } from "../capture/session.ts";
 import { dailyCapReached, writeLead } from "../lead/record.ts";
 import type { TypeformForm } from "./config.ts";
@@ -58,7 +58,8 @@ async function store(
   const mayStore =
     effective.consent_ad_storage === "granted" || effective.consent_analytics_storage === "granted";
 
-  const { page_url: pageUrl, landing_url: landingUrl, ...captured } = capture;
+  // No request headers here are the visitor's: GPC is what the page reported.
+  const consent = consentFrom(effective, new Headers());
   const message = site.sensitive ? undefined : answers.message;
   const company = site.sensitive ? undefined : answers.company;
 
@@ -77,6 +78,17 @@ async function store(
     const free =
       eventId !== undefined && (await tx.lead.count({ where: { browserEventId: eventId } })) === 0;
     const browserEventId = free ? eventId : deterministicJobId(`typeform-event:${formId}:${token}`);
+
+    // The hidden fields are as old as the page: a refusal the session recorded since then counts too.
+    const latest = capture.session_id
+      ? await tx.consentRecord.findFirst({
+          where: { sessionId: capture.session_id, leadId: null },
+          orderBy: [{ recordedAt: "desc" }, { id: "desc" }],
+        })
+      : null;
+    const ads = adIdentifiersAllowed(consent.state) && (!latest || adIdentifiersAllowed(latest));
+    const allowed = ads ? capture : withoutAdIdentifiers(capture);
+    const { page_url: pageUrl, landing_url: landingUrl, ...captured } = allowed;
 
     const { lead } = await writeLead(tx, boss, {
       site,
@@ -105,13 +117,12 @@ async function store(
         pageUrl: cleanUrl(pageUrl),
       },
       submittedAt,
-      // No request headers here are the visitor's: GPC is what the page reported.
-      consent: consentFrom(effective, new Headers()),
+      consent,
       // The hidden fields were set when the form was loaded, so a banner change made since then is newer.
       // A refusal in the form is the visitor's latest word.
       consentRecordedAt: refused ? now : landed_at ? notAfter(landed_at, submittedAt) : submittedAt,
       // The user agent of this request is Typeform's, not the visitor's.
-      sessionFill: mayStore ? sessionValues(effective, undefined, null) : undefined,
+      sessionFill: mayStore ? sessionValues(allowed, undefined, null, ads) : undefined,
       portalId,
       upsertDelaySeconds: 0,
       now,
@@ -122,7 +133,7 @@ async function store(
         token,
         deliveryEventId: payload.event_id,
         leadId: lead.id,
-        payload: storedCopy(payload, form, site.sensitive) as Prisma.InputJsonObject,
+        payload: storedCopy(payload, form, site.sensitive, ads) as Prisma.InputJsonObject,
         receivedAt: now,
       },
     });

@@ -297,6 +297,7 @@ async function deliverOnce(
         eventTime: event.eventTime,
         now: now(),
         clickIds: facts.clickIds,
+        clickIdsNotKept: facts.clickIdsNotKept,
         clickAt: facts.clickAt[destination],
         clickNotAfter: facts.clickNotAfter,
         consent: facts.consent,

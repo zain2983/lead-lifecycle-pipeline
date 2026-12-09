@@ -3,7 +3,9 @@
 What counts as a conversion, who may say it happened, what it is worth, and how a new action is turned on.
 Decided in Phase 8 (2026-11-29). Nothing here has been sent to an ad platform yet. Platform facts link to the
 platform's own page (read 2026-11-29); anything marked **UNVERIFIED** has no source or live check behind it.
-The routing and consent rules are in [ADR 0005](adr/0005-routing-policy.md).
+The routing and consent rules are in [ADR 0005](adr/0005-routing-policy.md). Click IDs from a visit or a form are
+stored only with `ad_storage` granted and no Global Privacy Control signal
+([ADR 0010](adr/0010-browser-capture-and-the-lead-form.md), decision 2).
 
 All businesses, leads, rates and amounts are synthetic.
 

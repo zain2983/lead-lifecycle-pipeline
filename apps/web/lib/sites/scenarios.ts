@@ -48,14 +48,14 @@ export const SCENARIOS = {
     title: "The consent banner isn't wired to the tags",
     broken: "The visitor accepts, but no consent update is made: everything stays unspecified.",
     fixed:
-      "The banner's answer updates consent. A rejection is recorded too: the lead arrives, and routing withholds it.",
+      "The banner's answer updates consent. A rejection is recorded too: the lead arrives without its click ID, and nothing is sent.",
     install: { applyConsentUpdates: false },
   },
   gpc: {
     title: "Global Privacy Control is ignored",
     broken: "The browser asks not to be sold or shared, and the install never reads the signal.",
     fixed:
-      "GPC is detected: ad_personalization stays denied and the signal is stored with the lead.",
+      "GPC is detected: ad_personalization stays denied, the signal is stored with the lead, and no click ID is kept.",
     install: { honourGpc: false },
   },
   typeform: {

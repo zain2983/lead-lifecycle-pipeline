@@ -108,7 +108,7 @@ async function websiteLead(options: { sensitive?: boolean; config?: object; gpc?
       value: 104,
       currency: "USD",
       routingDecision: {},
-      ruleVersion: "routing-4",
+      ruleVersion: "routing-5",
     },
   });
   return { click, event, job: { kind: "send", conversionEventId: event.id } };

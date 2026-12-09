@@ -33,7 +33,33 @@ const reason = (destination: "google" | "meta", over: Partial<RoutingFacts> = {}
   return decision.outcome === "send" ? "send" : decision.reason;
 };
 
-describe("routeToDestination (ADR 0005, routing-4)", () => {
+describe("routeToDestination (ADR 0005, routing-5)", () => {
+  it("says a missing click ID was not kept, where advertising was refused or GPC was on", () => {
+    expect(ROUTING_RULE_VERSION).toBe("routing-5");
+    const refused = { clickIdsNotKept: true };
+    for (const clickIds of [{}, { msclkid: "another-platform" }]) {
+      expect(reason("google", { ...refused, clickIds })).toBe("click_ids_not_kept");
+    }
+    // Only an unconfigured destination comes before it.
+    expect(reason("google", { ...refused, clickIds: {}, destinationConfigured: false })).toBe(
+      "destination_not_configured",
+    );
+    expect(
+      reason("meta", {
+        ...refused,
+        clickIds: {},
+        site: { sensitive: true },
+        websiteEvent: true,
+        repeatSubmission: true,
+        consent: NO_CONSENT_RECORD,
+      }),
+    ).toBe("click_ids_not_kept");
+    // A click ID that is held (from an earlier visit or the CRM) is judged by the other rules.
+    expect(reason("google", { ...refused, consent: NO_CONSENT_RECORD })).toBe(
+      "consent_unspecified",
+    );
+  });
+
   it("sends to both when both click IDs and consent are there, and records the rule version", () => {
     for (const destination of ["google", "meta"] as const) {
       expect(routeToDestination(destination, facts())).toMatchObject({
@@ -85,7 +111,6 @@ describe("routeToDestination (ADR 0005, routing-4)", () => {
   });
 
   it("withholds a repeat submission, after the click rules and before consent (R10)", () => {
-    expect(ROUTING_RULE_VERSION).toBe("routing-4");
     for (const destination of ["google", "meta"] as const) {
       const repeat = { websiteEvent: true, repeatSubmission: true };
       expect(reason(destination, repeat)).toBe("repeat_submission");

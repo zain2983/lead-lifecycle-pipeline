@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { loadEnv } from "@repo/core";
-import { HubSpotClient } from "@repo/crm-hubspot";
+import { HubSpotClient, upsertWebFormLead } from "@repo/crm-hubspot";
 import { type FakeHubSpot, startFakeHubSpot } from "@repo/crm-hubspot/testing";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { createConversionHandler } from "@repo/delivery";
@@ -151,7 +151,7 @@ describe("POST /api/lead", () => {
       action: "lead",
       tier: "secondary",
       recordedBy: "website",
-      ruleVersion: "routing-4",
+      ruleVersion: "routing-5",
       currency: "USD",
     });
     // One job fans the website lead out; the destinations' queues are the worker's to fill.
@@ -239,7 +239,7 @@ describe("POST /api/lead", () => {
     });
     const event = (await leadOf(again.event_id))?.conversionEvents[0];
     expect(event?.routingDecision).toMatchObject({
-      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-4" },
+      google: { outcome: "withhold", reason: "repeat_submission", ruleVersion: "routing-5" },
       meta: { outcome: "withhold", reason: "repeat_submission" },
     });
     const send = async (destination: "google" | "meta", conversionEventId?: string) =>
@@ -289,8 +289,127 @@ describe("POST /api/lead", () => {
       { gpc: true, adPersonalization: "denied", source: "server_gpc" },
     ]);
     expect(lead?.conversionEvents[0]?.routingDecision).toMatchObject({
-      meta: { outcome: "withhold", reason: "gpc_no_location" },
+      meta: { outcome: "withhold", reason: "click_ids_not_kept" },
     });
+  });
+
+  // Data minimisation (ADR 0010, decision 2): ad identifiers are kept only with `ad_storage`, and never
+  // with a Global Privacy Control signal. The form here sends them anyway, as a crafted one could.
+  const everyId = {
+    gclid: "Synthetic-Gclid-AbC",
+    gbraid: "Synthetic-Gbraid",
+    wbraid: "Synthetic-Wbraid",
+    fbclid: "Synthetic-FbclId",
+    msclkid: "Synthetic-Msclkid",
+    ttclid: "Synthetic-Ttclid",
+    fbc: "fb.1.1790000000000.Synthetic-FbclId",
+    fbp: "fb.1.1790000000000.123456789",
+  };
+  const query = new URLSearchParams({ ...everyId, utm_source: "ads" }).toString();
+  const withIds = (over: Record<string, unknown> = {}) =>
+    form({
+      ...everyId,
+      utm_source: "ads",
+      page_url: `http://localhost:3100/sites/saas?${query}`,
+      landing_url: `http://localhost:3100/sites/saas?${query}`,
+      ...over,
+    });
+  const visitOf = async (siteKey: string) => {
+    await submit(form({ site_key: siteKey }), { hubspot: undefined });
+    const site = await prisma.site.findUniqueOrThrow({ where: { key: siteKey } });
+    return prisma.attributionSession.create({
+      data: { siteId: site.id, firstSeenAt: new Date(), lastSeenAt: new Date() },
+    });
+  };
+  const contactOf = (email: unknown) =>
+    hubspot.snapshot().contacts.find((c) => c.properties.email === email)?.properties ?? {};
+  const noIdsIn = (value: unknown) => {
+    const written = JSON.stringify(value);
+    for (const id of Object.values(everyId)) expect(written).not.toContain(id);
+  };
+
+  it.each<[string, string, Record<string, unknown>, Record<string, string>]>([
+    ["advertising refused", "saas", { consent_ad_storage: "denied" }, {}],
+    ["no answer", "saas", { consent_ad_storage: "unspecified" }, {}],
+    ["GPC reported by the page", "saas", { consent_gpc: "true" }, {}],
+    ["GPC in the request header only", "saas", {}, { "sec-gpc": "1" }],
+    ["refused on the sensitive site", "rehab", { consent_ad_storage: "denied" }, {}],
+    ["GPC on the sensitive site", "rehab", {}, { "sec-gpc": "1" }],
+  ])("keeps no ad identifier anywhere: %s", async (_name, siteKey, over, headers) => {
+    const session = await visitOf(siteKey);
+    const body = withIds({ site_key: siteKey, session_id: session.id, ...over });
+    expect((await submit(body, {}, headers)).body.hubspot).toBe("upserted");
+    const lead = await leadOf(body.event_id);
+    noIdsIn(lead?.submission);
+    // Campaign tags name a campaign, not a person: they stay.
+    expect(lead?.submission).toMatchObject({
+      utm_source: "ads",
+      pageUrl: "http://localhost:3100/sites/saas?utm_source=ads",
+      landing_url: "http://localhost:3100/sites/saas?utm_source=ads",
+    });
+    const stored = await prisma.attributionSession.findUniqueOrThrow({
+      where: { id: session.id },
+    });
+    noIdsIn(stored);
+    expect(stored).toMatchObject({ utmSource: "ads", landingUrl: null, userAgent: null });
+    noIdsIn(contactOf(body.email));
+    // Refused or GPC says so; no answer is not a refusal, and stays a missing click (ADR 0005, R11).
+    const expected =
+      over.consent_ad_storage === "unspecified" ? "no_click_id" : "click_ids_not_kept";
+    expect(lead?.conversionEvents[0]?.routingDecision).toMatchObject({
+      google: { outcome: "withhold", reason: expected },
+      meta: { outcome: "withhold", reason: expected },
+    });
+  });
+
+  it.each(["saas", "rehab"])("keeps them with advertising allowed: %s", async (siteKey) => {
+    const session = await visitOf(siteKey);
+    const body = withIds({ site_key: siteKey, session_id: session.id });
+    await submit(body);
+    const lead = await leadOf(body.event_id);
+    expect(lead?.submission).toMatchObject({ ...everyId, utm_source: "ads" });
+    expect(lead?.submission).toMatchObject({ pageUrl: expect.stringContaining("gclid=") });
+    expect(
+      await prisma.attributionSession.findUniqueOrThrow({ where: { id: session.id } }),
+    ).toMatchObject({ gclid: everyId.gclid, fbp: everyId.fbp });
+    expect(contactOf(body.email)).toMatchObject({
+      click_gclid: everyId.gclid,
+      click_fbp: everyId.fbp,
+    });
+  });
+
+  it("writes none of an earlier visit's identifiers to HubSpot after a refusal", async () => {
+    const session = await visitOf("saas");
+    await prisma.attributionSession.update({ where: { id: session.id }, data: everyId });
+    const body = withIds({ session_id: session.id, consent_ad_storage: "denied" });
+    await submit(body);
+    expect(contactOf(body.email)).toHaveProperty("attribution_session_id", session.id);
+    noIdsIn(contactOf(body.email));
+  });
+
+  it("honours a withdrawal made before the queued HubSpot write", async () => {
+    const session = await visitOf("saas");
+    const body = withIds({ session_id: session.id });
+    await submit(body, { hubspot: { portalId } });
+    const lead = await leadOf(body.event_id);
+    await prisma.consentRecord.create({
+      data: {
+        sessionId: session.id,
+        adStorage: "denied",
+        analyticsStorage: "denied",
+        adUserData: "denied",
+        adPersonalization: "denied",
+        gpc: false,
+        source: "banner",
+        recordedAt: new Date(Date.now() + 1_000),
+      },
+    });
+    await upsertWebFormLead(
+      { prisma, clientFor: (portal) => clientFor(portal, new AbortController().signal) },
+      lead?.id ?? "",
+    );
+    expect(contactOf(body.email)).toHaveProperty("attribution_session_id", session.id);
+    noIdsIn(contactOf(body.email));
   });
 
   it("keeps a sensitive site's free text out, and never allows its Pixel", async () => {
