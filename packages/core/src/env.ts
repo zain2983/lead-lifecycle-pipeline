@@ -232,6 +232,12 @@ export const envGroups = {
     /** A Sentry cron monitor's check-in URL, for the reconciliation job. */
     SENTRY_CRON_URL: optional.pipe(z.url().optional()),
   }),
+  /**
+   * What starts the hosted sweeper (sweeper.yml sets it from the repository variable). `pg_cron`: the database
+   * job does, and the `ops-sweep` monitor expects a run every 10 minutes (docs/adr/0024-sweep-dispatch.md).
+   * Anything else: GitHub's schedule only.
+   */
+  sweepDispatch: z.object({ SWEEP_DISPATCH: optional }),
   /** sweeper.yml's heartbeat step (Actions only): unset, the ping is skipped. */
   betterStack: z.object({
     BETTERSTACK_HEARTBEAT_URL: z.url().optional(),

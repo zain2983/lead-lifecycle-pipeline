@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { Sentry, startObservability } from "../src/observability.ts";
 import {
   type CheckInEvent,
-  CRON_MONITORS,
+  cronMonitors,
   cronRunner,
   type MonitorConfig,
   unmonitored,
@@ -19,11 +20,42 @@ function recorder() {
 }
 
 describe("cron monitors", () => {
+  const repoFile = (path: string) =>
+    readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+
   it("match the schedules in the workflows", () => {
-    expect(CRON_MONITORS.sweep?.schedule.value).toBe("7-59/10 * * * *");
-    expect(CRON_MONITORS.reconcile?.schedule.value).toBe("17 6 * * *");
-    expect(CRON_MONITORS.retention?.schedule.value).toBe("17 6 * * *");
-    for (const config of Object.values(CRON_MONITORS)) expect(config.timezone).toBe("UTC");
+    const monitors = cronMonitors(undefined);
+    expect(monitors.reconcile?.schedule.value).toBe("17 6 * * *");
+    expect(monitors.retention?.schedule.value).toBe("17 6 * * *");
+    for (const config of Object.values(monitors)) expect(config.timezone).toBe("UTC");
+  });
+
+  // GitHub's own schedule left gaps of up to 21.5 hours: only about a day without a sweep is a fault.
+  it.each([undefined, "", "off"])("alerts after about a day without a sweep (%j)", (value) => {
+    expect(cronMonitors(value).sweep).toMatchObject({
+      schedule: { type: "crontab", value: "0 * * * *" },
+      checkinMargin: 1440,
+      maxRuntime: 10,
+    });
+  });
+
+  it("expects a sweep every 10 minutes when SWEEP_DISPATCH=pg_cron, on the database job's schedule", () => {
+    const sweep = cronMonitors("pg_cron").sweep;
+    expect(sweep).toMatchObject({
+      schedule: { type: "crontab", value: "2-59/10 * * * *" },
+      checkinMargin: 15,
+      maxRuntime: 10,
+    });
+    expect(
+      repoFile("packages/db/prisma/migrations/20261209000000_sweep_dispatch/migration.sql"),
+    ).toContain(`'${sweep?.schedule.value}'`);
+  });
+
+  it("is told by sweeper.yml which one to declare", () => {
+    expect(repoFile(".github/workflows/sweeper.yml")).toContain(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not ours.
+      "SWEEP_DISPATCH: ${{ vars.SWEEP_DISPATCH }}",
+    );
   });
 
   it("checks in as started, then ok, with the same ID, when the command exits 0", async () => {
@@ -34,7 +66,17 @@ describe("cron monitors", () => {
       ["ops-reconcile", "ok"],
     ]);
     expect(calls[1]?.event).toMatchObject({ checkInId: "check-in-1" });
-    expect(calls[0]?.config).toBe(CRON_MONITORS.reconcile);
+    expect(calls[0]?.config).toEqual(cronMonitors(undefined).reconcile);
+  });
+
+  it("sends the schedule it was given with the check-in", async () => {
+    const calls: MonitorConfig[] = [];
+    const runner = cronRunner((_event, config) => {
+      calls.push(config);
+      return "id";
+    }, cronMonitors("pg_cron"));
+    await runner("sweep", async () => 0);
+    expect(calls[0]?.schedule.value).toBe("2-59/10 * * * *");
   });
 
   it("checks in as error when the command exits non-zero, and returns its code", async () => {

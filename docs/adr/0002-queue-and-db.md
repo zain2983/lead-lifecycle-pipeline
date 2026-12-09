@@ -15,7 +15,9 @@ The pipeline needs a durable queue with retries, dead-letter queues, idempotent 
 must cost $0, and it runs in three places: Vercel functions (short-lived, behind a transaction pooler), a GitHub
 Actions sweeper scheduled every 10 minutes, and a local worker on a laptop that is often off. (Measured later:
 GitHub ran that schedule a median of 7 hours apart (shortest 54 minutes, longest 21 hours; 31 scheduled runs, 29
-November to 8 December 2026). A queued send on the hosted demo can wait that long.)
+November to 8 December 2026). A queued send on the hosted demo can wait that long. [ADR 0024](0024-sweep-dispatch.md)
+adds a database job that asks for a run every 10 minutes; it works only once its token is in Supabase Vault, and
+until then the above still applies.)
 
 ## Decision
 
