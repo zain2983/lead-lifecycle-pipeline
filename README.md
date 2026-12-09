@@ -32,8 +32,10 @@ All data is synthetic: test level, synthetic clicks, no ad spend, a simulated cu
 
 Hosted demo: <https://lead-lifecycle-pipeline.vercel.app>. It can't call the triage agent. Its lead form takes made-up details behind a
 bot check (Turnstile), and its booking page is on a second domain, <https://lead-lifecycle-pipeline-booking.vercel.app>.
-Queued sends wait for a scheduled sweep on GitHub Actions: it asks for every 10 minutes, and ran a median 7 hours apart
-(longest 21 hours) from 29 November to 8 December. Run it locally to try the whole demo.
+Queued sends wait for a sweep on GitHub Actions. Its own schedule asks for every 10 minutes and ran a median 7 hours
+apart (longest 21.5 hours) from 29 November to 8 December. A database job that asks for a run every 10 minutes is built
+but works only once its token is added ([ADR 0024](docs/adr/0024-sweep-dispatch.md)). Run it locally to try the whole
+demo.
 
 ## Start here
 

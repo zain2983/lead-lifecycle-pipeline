@@ -1,11 +1,16 @@
 name: sweeper
 
-# The hosted half of the queue (docs/adr/0002-queue-and-db.md): scheduled for every 10 minutes, `ops sweep --once` creates
-# or updates the queues, expires abandoned jobs, releases held triage keys and works every queue it has a
-# handler for except triage, then checks the dead-letter queues. After every successful run it pings the
-# Better Stack heartbeat; once a day it also pings both HubSpot test accounts. The 10 minutes is a request, not
-# a promise: GitHub ran it a median of 7 hours apart (longest 21; 31 scheduled runs, 29 Nov to 8 Dec 2026).
-# GitHub also disables schedules after 60 days without repository activity.
+# The hosted half of the queue (docs/adr/0002-queue-and-db.md): `ops sweep --once` creates or updates the
+# queues, expires abandoned jobs, releases held triage keys and works every queue it has a handler for except
+# triage, then checks the dead-letter queues. After every successful run it pings the Better Stack heartbeat;
+# once a day it also pings both HubSpot test accounts.
+#
+# What starts it (docs/adr/0024-sweep-dispatch.md):
+# - Always: the schedule below. Its 10 minutes is a request, not a promise: GitHub ran it a median of 7 hours
+#   apart (longest 21.5; 29 Nov to 8 Dec 2026), and disables schedules after 60 days without repository
+#   activity.
+# - Only once the Vault secret `github_sweep_dispatch_token` exists: a Supabase pg_cron job also asks for a run
+#   (workflow_dispatch) every 10 minutes.
 on:
   schedule:
     - cron: "7-59/10 * * * *"
@@ -42,6 +47,9 @@ jobs:
       # reports its errors (docs/adr/0023-sentry.md).
       SENTRY_DSN_WORKER: ${{ secrets.SENTRY_DSN_WORKER }}
       SENTRY_ENVIRONMENT: production
+      # Optional repository variable, no secret. `pg_cron`, set only once the database job is seen starting
+      # runs: `ops-sweep` then expects one every 10 minutes. Unset: it alerts after about a day without one.
+      SWEEP_DISPATCH: ${{ vars.SWEEP_DISPATCH }}
     steps:
       - name: Require the database secrets
         run: |

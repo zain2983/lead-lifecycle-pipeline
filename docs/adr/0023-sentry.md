@@ -59,17 +59,20 @@ Decided in one place, `traceRatioFor()` in `packages/telemetry/src/sentry.ts`: *
 
 ### Cron monitors
 
-`ops sweep` (`7-59/10 * * * *`), `ops reconcile` and `ops retention` (`17 6 * * *`), UTC like the workflows, each
-checking in as `in_progress`, then `ok` (exit 0) or `error`. The schedule, margin (15 min, 60 min) and maximum
-runtime travel with the check-in, so Sentry creates the monitor on the first run and nothing is configured in its UI.
+`ops sweep`, `ops reconcile` and `ops retention` (`17 6 * * *` for the last two), UTC like the workflows, each
+checking in as `in_progress`, then `ok` (exit 0) or `error`. The schedule, margin and maximum runtime travel with the
+check-in, so Sentry creates and updates the monitor from the runs and nothing is configured in its UI.
+
+`ops-sweep` declares what really starts the sweeper ([ADR 0024](0024-sweep-dispatch.md)):
+
+- **`SWEEP_DISPATCH` unset (today):** only GitHub's schedule, which ran a median of 7 hours apart (longest 21.5). The
+  monitor is `0 * * * *` with a 1440-minute margin: missed after 24 to 25 hours without a sweep.
+- **`SWEEP_DISPATCH=pg_cron`** (set once the database job is seen starting runs): `2-59/10 * * * *`, 15-minute margin.
+
 They run only outside `development`: a laptop run is not a schedule, and an environment that stops checking in
 raises a "missed" alert. `ops reconcile` used to check in over HTTP (`SENTRY_CRON_URL`); while a monitor is active it
 no longer does, so one run is never two check-ins. With no DSN, `SENTRY_CRON_URL` works exactly as before. The daily
 `hs:ping` keep-alive step has no monitor (it is not an `ops` command).
-
-**Known mismatch:** GitHub ran the sweeper's schedule a median of 7 hours apart ([ADR 0002](0002-queue-and-db.md)), so
-with a 10-minute crontab and a 15-minute margin the `ops-sweep` monitor should be expected to report most slots as
-missed. The schedule it declares has not been changed.
 
 ### Source maps
 

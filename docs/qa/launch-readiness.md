@@ -12,6 +12,10 @@
 > test events (finding 3: SQL was not repeated, and no person has moved a stage):
 > [the live run](../evidence/phase-10/README.md#sales-simulator-live-8-december).
 
+> **Send delay (9 December):** on the hosted demo a queued conversion waits for a sweep. With GitHub's schedule alone
+> that has been a median of 7 hours and up to 21.5. A 10-minute trigger from the database is built, not yet live
+> ([ADR 0024](../adr/0024-sweep-dispatch.md)): it needs a token, then a check that runs really arrive.
+
 How to read this:
 
 - **Confirmed** means we saw it: in a test, a local run, or the code.
