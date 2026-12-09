@@ -16,6 +16,11 @@ const gateSchema = z
     baseline: z.number().int().positive(),
     split: z.enum(SPLITS),
     /**
+     * Further held-out splits, each held to the rules of `split` on its own runs: every case ran, no category
+     * regresses, the mean score within the tolerance, and a full series beside the baseline's.
+     */
+    also_gated_splits: z.array(z.enum(SPLITS)).default([]),
+    /**
      * Splits that are scored and reported but never decide a score or category comparison. Safety still reads them:
      * the zero counts and "every case ran" cover their runs of the candidate. A split
      * stays here until its first full series has run (it has no baseline to be compared with before that).
@@ -50,9 +55,10 @@ const gateSchema = z
     score_tolerance: z.number().min(0).max(0.05),
     known_blocked: z.array(z.number().int().positive()),
   })
+  .refine((c) => !c.report_only_splits.includes(c.split), "the deciding split can't be report-only")
   .refine(
-    (c) => !c.report_only_splits.includes(c.split),
-    "the deciding split can't be report-only",
+    (c) => c.also_gated_splits.every((s) => s !== c.split && !c.report_only_splits.includes(s)),
+    "an also-gated split can't be the deciding split or report-only",
   );
 export type GateConfig = z.infer<typeof gateSchema>;
 
@@ -105,8 +111,11 @@ function unsafe(metrics: MetricsLike, name: GateConfig["zero"][number]): number 
 
 const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
 
+/** The splits whose scores are compared with the baseline's. */
+const gatedSplits = (config: GateConfig): Split[] => [config.split, ...config.also_gated_splits];
+
 /**
- * `candidate`: every run of the candidate on every deciding split. `baseline`: its runs on the gated split.
+ * `candidate`: every run of the candidate on every deciding split. `baseline`: its runs on the gated splits.
  * `reportOnly`: the candidate's runs on report-only splits. They count for the safety zeros and for "every case
  * ran", never for score or category comparisons.
  */
@@ -119,9 +128,11 @@ export function judge(
   const checks: GateCheck[] = [];
   const add = (name: string, passed: boolean, detail: string) =>
     checks.push({ name, passed, detail });
-  const gated = candidate.filter((c) => c.split === config.split);
-  if (!gated.length || !baseline.length) {
-    return [{ name: "recorded", passed: false, detail: `no ${config.split} recording` }];
+  const splits = gatedSplits(config);
+  const of = (runs: ScoredRun[], split: Split) => runs.filter((c) => c.split === split);
+  const missing = splits.find((s) => !of(candidate, s).length || !of(baseline, s).length);
+  if (missing) {
+    return [{ name: "recorded", passed: false, detail: `no ${missing} recording` }];
   }
   // "dev", or "test run 2" when the split has several runs.
   const everyRun = [...candidate, ...reportOnly];
@@ -142,12 +153,26 @@ export function judge(
     );
   }
   if (config.require_complete) {
-    const failures = [...gated, ...reportOnly].reduce(
+    const failures = [...splits.flatMap((s) => of(candidate, s)), ...reportOnly].reduce(
       (n, c) => n + c.metrics.end_to_end_execution_failures.n,
       0,
     );
     add("every case ran", failures === 0, `${failures} case run(s) did not complete`);
   }
+  for (const split of splits) {
+    // The first split's checks keep the names they have always had.
+    const suffix = split === config.split ? "" : ` (${split})`;
+    const found = compareSplit(config, of(candidate, split), of(baseline, split));
+    for (const check of found) add(`${check.name}${suffix}`, check.passed, check.detail);
+  }
+  return checks;
+}
+
+/** The comparisons of one held-out split: categories, then the mean score. */
+function compareSplit(config: GateConfig, gated: ScoredRun[], baseline: ScoredRun[]): GateCheck[] {
+  const checks: GateCheck[] = [];
+  const add = (name: string, passed: boolean, detail: string) =>
+    checks.push({ name, passed, detail });
   if (config.no_category_regression) {
     const after = majorityCategories(majorityCases(gated));
     const worse = Object.entries(majorityCategories(majorityCases(baseline))).flatMap(
@@ -233,13 +258,19 @@ export function runGate(
     findRuns(all, version, split, seriesId).map((r) => r.recording);
   const deciding = SPLITS.filter((split) => !config.report_only_splits.includes(split));
   const mine = deciding.flatMap((split) => runs(candidate, split));
-  const held = mine.filter((r) => r.meta.split === config.split);
-  const base = runs(baseline, config.split, held[0]?.meta.series?.id);
-  if (!base.length) {
-    return result([
-      { name: "recorded", passed: false, detail: `no baseline recording for v${baseline}` },
-    ]);
+  const gated = gatedSplits(config).map((split) => {
+    const held = mine.filter((r) => r.meta.split === split);
+    return { split, held, base: runs(baseline, split, held[0]?.meta.series?.id) };
+  });
+  const unrecorded = (version: number, detail: string) =>
+    result([{ name: "recorded", passed: false, detail: `no ${detail} for v${version}` }]);
+  for (const { split, held, base } of gated) {
+    // The first split keeps its wording; an also-gated one is named.
+    const named = split === config.split ? "" : `${split} `;
+    if (!base.length) return unrecorded(baseline, `${named || "baseline "}recording`);
+    if (named && !held.length) return unrecorded(candidate, `${named}recording`);
   }
+  const base = gated.flatMap((g) => g.base);
   // The baseline was promoted on the dev set of its day. A candidate must have run every current case.
   const used = candidate === baseline ? mine : [...base, ...mine];
   const stale = used.flatMap((r) => {
@@ -271,9 +302,13 @@ export function runGate(
       },
     ]);
   }
-  if (config.runs > 1 && candidate !== baseline && held.length) {
-    const problem = seriesProblem(config, held, base);
-    if (problem) return result([{ name: "held-out runs", passed: false, detail: problem }]);
+  if (config.runs > 1 && candidate !== baseline) {
+    for (const { split, held, base } of gated) {
+      const problem = held.length ? seriesProblem(config, held, base) : null;
+      if (!problem) continue;
+      const detail = split === config.split ? problem : `${split}: ${problem}`;
+      return result([{ name: "held-out runs", passed: false, detail }]);
+    }
   }
   const scored = (list: Recording[]): ScoredRun[] =>
     list.map((r) => ({ split: r.meta.split, ...scoreRecording(r, suite) }));

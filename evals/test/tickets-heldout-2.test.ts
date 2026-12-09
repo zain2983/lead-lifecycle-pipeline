@@ -35,9 +35,10 @@ describe("ticket split test-2", () => {
     expect(own.filter((k) => others.has(k))).toEqual([]);
   });
 
-  it("is report-only in the ticket gate, and the deciding split is not", () => {
+  it("decides in the ticket gate, beside test", () => {
     const gate = loadGate(`${ticketSuite.root}/gate.yaml`);
-    expect(gate.report_only_splits).toEqual(["test-2"]);
+    expect(gate.report_only_splits).toEqual([]);
+    expect(gate.also_gated_splits).toEqual(["test-2"]);
     expect(gate.split).toBe("test");
   });
 });
