@@ -64,6 +64,18 @@ BEGIN
     REVOKE ALL ON FUNCTION ops_private.dispatch_sweeper() FROM anon, authenticated;
   END IF;
 
+  -- pg_net's queue holds each request's headers, the token included, until its worker sends it (seconds).
+  -- Supabase grants the API roles access to `net`; no Data API path reaches it, but take reading away anyway.
+  -- Guarded: a REVOKE on a table pg_net does not have would fail the whole migration.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    IF pg_catalog.to_regclass('net.http_request_queue') IS NOT NULL THEN
+      REVOKE SELECT ON net.http_request_queue FROM anon, authenticated;
+    END IF;
+    IF pg_catalog.to_regclass('net._http_response') IS NOT NULL THEN
+      REVOKE SELECT ON net._http_response FROM anon, authenticated;
+    END IF;
+  END IF;
   -- A named job: scheduling the same name again replaces it. Five minutes off GitHub's own 7-59/10.
   PERFORM cron.schedule('sweep-dispatch', '2-59/10 * * * *', 'SELECT ops_private.dispatch_sweeper()');
 END

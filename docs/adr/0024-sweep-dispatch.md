@@ -63,8 +63,9 @@ here it is longer on purpose, because a daily crontab would allow anything from 
   `anon` and `authenticated`.
 - **In flight:** `pg_net` keeps the request, `Authorization` header included, in `net.http_request_queue` until its
   worker sends it (seconds; longer if the worker is stopped). On Supabase's image (17.6.1.016, `pg_net` 0.19.5)
-  **`anon` and `authenticated` can select that table**. Neither can log in, and the Data API does not serve `net`, so
-  we know of no path to it; never add `net` to the exposed schemas. `net._http_response` keeps GitHub's answers (not
+  **`anon` and `authenticated` could select that table**. Neither can log in, and the Data API does not serve `net`, so
+  we know of no path to it; the migration revokes their `SELECT` on it and on `net._http_response` anyway (guarded, as
+  defence in depth). Check it after the first deploy, and never add `net` to the exposed schemas. `net._http_response` keeps GitHub's answers (not
   our headers) for 6 hours.
 - **Rotation:** create a new token, replace the secret's value in Vault, delete the old token in GitHub. An expired
   token gets 401 and sweeps fall back to GitHub's schedule; with `SWEEP_DISPATCH=pg_cron`, Sentry reports it.
