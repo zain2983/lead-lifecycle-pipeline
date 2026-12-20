@@ -40,37 +40,45 @@ export function proposedLabel(
 
 function Changes({ changes }: { changes: ApprovalDiff["changes"] }) {
   return (
-    <table>
-      <caption>Changes if approved</caption>
-      <thead>
-        <tr>
-          <th>Property</th>
-          <th>Now</th>
-          <th>Proposed</th>
-        </tr>
-      </thead>
-      <tbody>
-        {changes.map((change) => (
-          <tr key={change.property}>
-            <td>
-              <code>{change.property}</code>
-            </td>
-            <td>{change.current ?? "(empty)"}</td>
-            <td>{change.proposed}</td>
+    <div className="scroll">
+      <table>
+        <caption>Changes if approved</caption>
+        <thead>
+          <tr>
+            <th>Property</th>
+            <th>Now</th>
+            <th>Proposed</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {changes.map((change) => (
+            <tr key={change.property}>
+              <td>
+                <code>{change.property}</code>
+              </td>
+              <td>{change.current ?? "(empty)"}</td>
+              <td>{change.proposed}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 function Checks({ checks }: { checks: ApprovalDiff["checks"] | TicketApprovalDiff["checks"] }) {
   if (checks.length === 0) return null;
   return (
-    <p>
-      Checks:{" "}
-      {checks.map((check) => `${check.name} ${check.passed ? "passed" : "FAILED"}`).join(", ")}
-    </p>
+    <>
+      <p className="checks-label">Checks</p>
+      <ul className="checks">
+        {checks.map((check) => (
+          <li key={check.name} data-passed={check.passed}>
+            {`${check.name} ${check.passed ? "passed" : "FAILED"}`}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -78,33 +86,37 @@ function LeadProposal({ diff }: { diff: ApprovalDiff }) {
   const { proposal, changes, checks } = diff;
   return (
     <>
-      <p>
+      <p className="verdict">
         <strong>{proposal.triage_disposition}</strong> · confidence {proposal.confidence} · route{" "}
         {proposal.route} · owner {proposal.owner}
       </p>
-      <p>{proposal.rationale}</p>
-      <Changes changes={changes} />
-      <table>
-        <caption>Evidence</caption>
-        <thead>
-          <tr>
-            <th>Field</th>
-            <th>Value</th>
-            <th>Words from the lead</th>
-          </tr>
-        </thead>
-        <tbody>
-          {proposal.extracted.map((item) => (
-            <tr key={`${item.field}:${item.value}:${item.evidence}`}>
-              <td>{item.field}</td>
-              <td>{item.value}</td>
-              <td>
-                <q>{item.evidence}</q>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="rationale">{proposal.rationale}</p>
+      <div className="proposal-tables">
+        <Changes changes={changes} />
+        <div className="scroll">
+          <table>
+            <caption>Evidence</caption>
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Value</th>
+                <th>Words from the lead</th>
+              </tr>
+            </thead>
+            <tbody>
+              {proposal.extracted.map((item) => (
+                <tr key={`${item.field}:${item.value}:${item.evidence}`}>
+                  <td>{item.field}</td>
+                  <td>{item.value}</td>
+                  <td>
+                    <q>{item.evidence}</q>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
       <Checks checks={checks} />
     </>
   );
@@ -122,7 +134,7 @@ function TicketProposalView({ diff }: { diff: TicketApprovalDiff }) {
           withheld.
         </p>
       )}
-      <p>
+      <p className="verdict">
         <strong>{proposal.category}</strong> · confidence {proposal.confidence} · impact{" "}
         {proposal.impact} · work blocked {proposal.work_blocked ? "yes" : "no"} · priority{" "}
         {proposal.priority} · team {proposal.team}

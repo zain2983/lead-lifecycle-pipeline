@@ -17,19 +17,31 @@ export default async function Booking({ params }: { params: Promise<{ site: stri
   if (!site || !copy) notFound();
   const config = demoConfig();
   return (
-    <main className="demo">
+    <main className="demo" data-site={site.key}>
       <CaptureProvider options={{ siteKey: site.key, ...gtmOption(site, config) }}>
-        <p className="notice">A fictional business. Nothing here is a real service.</p>
-        <h1>{site.name}: booking</h1>
-        <p>{copy.bookingIntro}</p>
-        <LeadForm
-          siteKey={site.key}
-          formId="booking"
-          sensitive={site.sensitive}
-          turnstileSiteKey={config.turnstileSiteKey}
-          button="Request a time"
-          generator
-        />
+        <div className="demo-top">
+          <div className="bar">
+            <span className="demo-logo">
+              <i aria-hidden="true" />
+              {site.name}
+            </span>
+            <p className="notice">A fictional business. Nothing here is a real service.</p>
+          </div>
+        </div>
+        <div className="inner single">
+          <div className="panel">
+            <h1>{site.name}: booking</h1>
+            <p>{copy.bookingIntro}</p>
+            <LeadForm
+              siteKey={site.key}
+              formId="booking"
+              sensitive={site.sensitive}
+              turnstileSiteKey={config.turnstileSiteKey}
+              button="Request a time"
+              generator
+            />
+          </div>
+        </div>
       </CaptureProvider>
       <SiteFooter />
     </main>
