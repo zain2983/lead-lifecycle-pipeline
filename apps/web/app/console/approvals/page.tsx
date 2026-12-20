@@ -122,10 +122,10 @@ export default async function ApprovalsPage({
                   </td>
                   <td>{approval.approver}</td>
                   <td>
-                    {approval.resumedAt
-                      ? ((agentRun.output as { outcome?: string } | null)?.outcome ??
-                        agentRun.status)
-                      : "waiting for the worker"}
+                    {!approval.resumedAt && agentRun.status === "paused"
+                      ? "waiting for the worker"
+                      : ((agentRun.output as { outcome?: string } | null)?.outcome ??
+                        agentRun.status)}
                   </td>
                   <td>
                     <code>{agentRun.proposalRunId}</code>

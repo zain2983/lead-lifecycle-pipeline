@@ -30,6 +30,10 @@ import type { AgentSubject, Prisma, PrismaClient } from "@repo/db";
  *
  * Every step reads before it writes, so running a pass twice changes nothing. A call with no answer is left
  * for the next pass, which first asks Sim what happened.
+ *
+ * A run that paused existed in Sim. If Sim later answers 404 for it (its data was reset, or another Sim
+ * answered), the run is closed as failed after {@link LOST_RUN_AFTER_MS}, saying so. Without that, every
+ * pass would ask again forever, and enough such rows would fill each batch ahead of newer decisions.
  */
 
 export interface SyncDeps {
@@ -41,6 +45,39 @@ export interface SyncDeps {
   batch?: number;
   /** Look at these runs only (the fake helpdesk: its tickets). Absent: every run. */
   only?: Prisma.AgentRunWhereInput;
+  /** How long Sim may lack a run after the decision (or the resume) before it's closed. */
+  lostRunAfterMs?: number;
+  now?: () => Date;
+}
+
+/** Long enough for any delay between Sim's answer and its run being readable; short enough not to pile up. */
+export const LOST_RUN_AFTER_MS = 15 * 60 * 1000;
+export const LOST_RUN_ERROR = "Sim no longer has this run, so it can't be resumed or followed";
+
+/** True once `since` is further back than the grace period. */
+function lostFor(deps: SyncDeps, since: Date | null): boolean {
+  if (!since) return false;
+  const now = (deps.now ?? (() => new Date()))().getTime();
+  return now - since.getTime() >= (deps.lostRunAfterMs ?? LOST_RUN_AFTER_MS);
+}
+
+/** Close a run Sim has lost as failed. Nothing was resumed, so an approval keeps `resumedAt` null. */
+async function closeLostRun(
+  deps: SyncDeps,
+  run: { id: string; proposalRunId: string },
+  note: Record<string, unknown>,
+): Promise<void> {
+  await finishAgentRun(
+    deps.prisma,
+    run.id,
+    { status: "failed", error: { message: LOST_RUN_ERROR } },
+    deps.transaction,
+  );
+  deps.log({
+    msg: "Sim no longer has the run: closed as failed",
+    runId: run.proposalRunId,
+    ...note,
+  });
 }
 
 const FINAL = ["completed", "failed", "cancelled"] as const;
@@ -199,7 +236,8 @@ async function resumeDecided(deps: SyncDeps): Promise<void> {
     where: {
       decision: { not: null },
       resumedAt: null,
-      ...(deps.only ? { agentRun: deps.only } : {}),
+      // A run already closed (finished, or lost by Sim) has nothing left to resume.
+      agentRun: deps.only ? { AND: [deps.only, { status: "paused" }] } : { status: "paused" },
     },
     orderBy: { decidedAt: "asc" },
     take: deps.batch ?? 25,
@@ -223,7 +261,8 @@ async function resumeDecided(deps: SyncDeps): Promise<void> {
     try {
       const status = await readRun(deps, run.workflowId, run.proposalRunId);
       if (!status) {
-        deps.log({ msg: "decided approval: Sim doesn't have the run", ...ids });
+        if (lostFor(deps, approval.decidedAt)) await closeLostRun(deps, run, ids);
+        else deps.log({ msg: "decided approval: Sim doesn't have the run", ...ids });
         continue;
       }
       const waiting = (s: RunStatus) =>
@@ -271,12 +310,19 @@ async function followResumedRuns(deps: SyncDeps): Promise<void> {
     },
     orderBy: { updatedAt: "asc" },
     take: deps.batch ?? 25,
+    include: { approval: { select: { id: true, resumedAt: true } } },
   });
   for (const run of runs) {
     const runId = run.resumeRunId ?? run.proposalRunId;
     try {
       const status = await readRun(deps, run.workflowId, runId);
-      if (!status || !isFinal(status.status)) continue;
+      if (!status) {
+        if (lostFor(deps, run.approval?.resumedAt ?? null)) {
+          await closeLostRun(deps, run, { approvalId: run.approval?.id, resumeRunId: runId });
+        }
+        continue;
+      }
+      if (!isFinal(status.status)) continue;
       const done = await finish(deps, run, status);
       deps.log({
         msg: "agent run finished",
