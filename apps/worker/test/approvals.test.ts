@@ -2,7 +2,12 @@ import { decideApproval } from "@repo/agent-runtime/store";
 import { loadEnv } from "@repo/core";
 import { createPrismaClient, type PrismaClient } from "@repo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type SyncDeps, syncAgentRuns } from "../src/approvals.ts";
+import {
+  LOST_RUN_AFTER_MS,
+  LOST_RUN_ERROR,
+  type SyncDeps,
+  syncAgentRuns,
+} from "../src/approvals.ts";
 import { startProposalRun } from "../src/propose.ts";
 import { CHANGES, cleanupPortal, fakeSim, PROPOSAL, seedLead } from "./helpers/fake-sim.ts";
 
@@ -231,6 +236,61 @@ describe("syncAgentRuns", () => {
     // The approved value stays; the other one is refused and said so.
     expect((await run()).lead.triageDisposition).toBe("qualified");
     expect(logged.map((l) => l.msg)).toContain("disposition not set");
+  });
+
+  const later = () => ({ ...deps, now: () => new Date(Date.now() + LOST_RUN_AFTER_MS) });
+
+  it("closes a decided approval's run that Sim lost, after the grace period, and stops asking", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id);
+    sim.runs.delete(runId);
+    await syncAgentRuns(deps);
+    expect(logged.map((l) => l.msg)).toContain("decided approval: Sim doesn't have the run");
+    expect((await run()).status).toBe("paused");
+
+    await syncAgentRuns(later());
+    const done = await run();
+    expect(done).toMatchObject({ status: "failed", error: { message: LOST_RUN_ERROR } });
+    // Nothing was resumed, and nothing was written.
+    expect(done.approval?.resumedAt).toBeNull();
+    expect(done.lead.triageDisposition).toBeNull();
+    expect(sim.resumes).toHaveLength(0);
+    expect(logged.map((l) => l.msg)).toContain("Sim no longer has the run: closed as failed");
+
+    const asked = sim.requests.length;
+    await syncAgentRuns(later());
+    expect(sim.requests.length).toBe(asked);
+  });
+
+  it("closes a resumed run that Sim lost, after the grace period", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id);
+    await prisma.approval.update({ where: { id: approval.id }, data: { resumedAt: new Date() } });
+    sim.runs.delete(runId);
+    await syncAgentRuns(deps);
+    expect((await run()).status).toBe("paused");
+    await syncAgentRuns(later());
+    expect(await run()).toMatchObject({ status: "failed", error: { message: LOST_RUN_ERROR } });
+  });
+
+  it("never closes a run because Sim doesn't answer", async () => {
+    const approval = await pauseAndRecord();
+    await approve(approval.id);
+    const down: SyncDeps = {
+      ...later(),
+      sim: {
+        getRun: async () => {
+          throw new TypeError("fetch failed");
+        },
+        resume: deps.sim.resume.bind(deps.sim),
+      },
+    };
+    await syncAgentRuns(down);
+    const kept = await run();
+    expect(kept.status).toBe("paused");
+    expect(kept.approval?.resumedAt).toBeNull();
+    await syncAgentRuns(deps);
+    expect(sim.resumes).toHaveLength(1);
   });
 
   it("stores the end of a run that never paused", async () => {
