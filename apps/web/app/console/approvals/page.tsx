@@ -6,6 +6,7 @@ import {
   SUBJECT_SELECT,
   subjectLabel,
 } from "../../../lib/console/approvals-view.tsx";
+import { ConsoleHeader } from "../../../lib/console/console-header.tsx";
 import { requireAdmin } from "../../../lib/console/require-admin.ts";
 import { webDb } from "../../../lib/db.ts";
 
@@ -51,116 +52,125 @@ export default async function ApprovalsPage({
     }),
   ]);
   return (
-    <main className="console">
-      <h1>Approvals</h1>
-      <p>
-        Each proposal below paused a triage run, of a lead or of a support ticket. Nothing is
-        written to the CRM or the helpdesk unless a person approves it. All data is synthetic.
-      </p>
-      {result && NOTICES[result] && <p role="status">{NOTICES[result]}</p>}
+    <>
+      <ConsoleHeader current="/console/approvals" />
+      <main className="console">
+        <h1>Approvals</h1>
+        <p>
+          Each proposal below paused a triage run, of a lead or of a support ticket. Nothing is
+          written to the CRM or the helpdesk unless a person approves it. All data is synthetic.
+        </p>
+        {result && NOTICES[result] && <p role="status">{NOTICES[result]}</p>}
 
-      <h2>Pending ({pending.length})</h2>
-      {pending.length === 0 && <p>Nothing is waiting.</p>}
-      {pending.map((approval) => (
-        <section key={approval.id}>
-          <h3>{subjectLabel(approval.agentRun)}</h3>
-          <p>
-            Run <code>{approval.agentRun.proposalRunId}</code> · workflow version{" "}
-            {approval.agentRun.workflowVersion} · waiting since {time(approval.createdAt)}
-          </p>
-          <Proposal subject={approval.agentRun.subjectType} diff={approval.diff} />
-          <form method="post" action={`/api/console/approvals/${approval.id}`}>
-            <label>
-              Your name
-              <input name="approver" maxLength={80} autoComplete="name" />
-            </label>
-            <label>
-              Comment
-              <input name="comment" maxLength={1000} />
-            </label>
-            <label>
-              Admin passcode
-              <input name="passcode" type="password" required autoComplete="current-password" />
-            </label>
-            <button type="submit" name="decision" value="approve">
-              Approve
-            </button>
-            <button type="submit" name="decision" value="reject">
-              Reject
-            </button>
-          </form>
-        </section>
-      ))}
+        <h2>Pending ({pending.length})</h2>
+        {pending.length === 0 && <p>Nothing is waiting.</p>}
+        {pending.map((approval) => (
+          <section key={approval.id} className="approval">
+            <div className="approval-head">
+              <h3>{subjectLabel(approval.agentRun)}</h3>
+              <span className="waiting">Waiting since {time(approval.createdAt)}</span>
+            </div>
+            <p className="meta">
+              Run <code>{approval.agentRun.proposalRunId}</code> · workflow version{" "}
+              {approval.agentRun.workflowVersion}
+            </p>
+            <Proposal subject={approval.agentRun.subjectType} diff={approval.diff} />
+            <form method="post" action={`/api/console/approvals/${approval.id}`}>
+              <label>
+                Your name
+                <input name="approver" maxLength={80} autoComplete="name" />
+              </label>
+              <label>
+                Comment
+                <input name="comment" maxLength={1000} />
+              </label>
+              <label>
+                Admin passcode
+                <input name="passcode" type="password" required autoComplete="current-password" />
+              </label>
+              <div className="decide">
+                <button type="submit" name="decision" value="approve">
+                  Approve
+                </button>
+                <button type="submit" name="decision" value="reject">
+                  Reject
+                </button>
+              </div>
+            </form>
+          </section>
+        ))}
 
-      <h2>Decided</h2>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Subject</th>
-              <th>Decision</th>
-              <th>By</th>
-              <th>Run result</th>
-              <th>Proposal run ID</th>
-              <th>Resume run ID</th>
-            </tr>
-          </thead>
-          <tbody>
-            {decided.map(({ agentRun, ...approval }) => (
-              <tr key={approval.id}>
-                <td>{subjectLabel(agentRun)}</td>
-                <td>
-                  {approval.decision} {time(approval.decidedAt)}
-                </td>
-                <td>{approval.approver}</td>
-                <td>
-                  {approval.resumedAt
-                    ? ((agentRun.output as { outcome?: string } | null)?.outcome ?? agentRun.status)
-                    : "waiting for the worker"}
-                </td>
-                <td>
-                  <code>{agentRun.proposalRunId}</code>
-                </td>
-                <td>
-                  <code>{agentRun.resumeRunId ?? "—"}</code>
-                </td>
+        <h2>Decided</h2>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Decision</th>
+                <th>By</th>
+                <th>Run result</th>
+                <th>Proposal run ID</th>
+                <th>Resume run ID</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {decided.map(({ agentRun, ...approval }) => (
+                <tr key={approval.id}>
+                  <td>{subjectLabel(agentRun)}</td>
+                  <td>
+                    {approval.decision} {time(approval.decidedAt)}
+                  </td>
+                  <td>{approval.approver}</td>
+                  <td>
+                    {approval.resumedAt
+                      ? ((agentRun.output as { outcome?: string } | null)?.outcome ??
+                        agentRun.status)
+                      : "waiting for the worker"}
+                  </td>
+                  <td>
+                    <code>{agentRun.proposalRunId}</code>
+                  </td>
+                  <td>
+                    <code>{agentRun.resumeRunId ?? "—"}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-      <h2>Recent runs</h2>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Started</th>
-              <th>Subject</th>
-              <th>Version</th>
-              <th>Status</th>
-              <th>Outcome</th>
-              <th>Proposed</th>
-              <th>Proposal run ID</th>
-            </tr>
-          </thead>
-          <tbody>
-            {runs.map((run) => (
-              <tr key={run.id}>
-                <td>{time(run.createdAt)}</td>
-                <td>{subjectLabel(run)}</td>
-                <td>{run.workflowVersion}</td>
-                <td>{run.status}</td>
-                <td>{(run.output as { outcome?: string } | null)?.outcome ?? "—"}</td>
-                <td>{proposedLabel(run)}</td>
-                <td>
-                  <code>{run.proposalRunId}</code>
-                </td>
+        <h2>Recent runs</h2>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Subject</th>
+                <th>Version</th>
+                <th>Status</th>
+                <th>Outcome</th>
+                <th>Proposed</th>
+                <th>Proposal run ID</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </main>
+            </thead>
+            <tbody>
+              {runs.map((run) => (
+                <tr key={run.id}>
+                  <td>{time(run.createdAt)}</td>
+                  <td>{subjectLabel(run)}</td>
+                  <td>{run.workflowVersion}</td>
+                  <td>{run.status}</td>
+                  <td>{(run.output as { outcome?: string } | null)?.outcome ?? "—"}</td>
+                  <td>{proposedLabel(run)}</td>
+                  <td>
+                    <code>{run.proposalRunId}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </>
   );
 }

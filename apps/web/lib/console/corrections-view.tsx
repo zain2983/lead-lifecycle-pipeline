@@ -1,4 +1,5 @@
 import { type Batch, batchFile, batchFingerprint, itemRecord } from "@repo/corrections/review";
+import { ConsoleHeader } from "./console-header.tsx";
 import { time } from "./views.tsx";
 
 const NOTICES: Record<string, string> = {
@@ -113,17 +114,20 @@ function BatchSection({ batch }: { batch: Batch }) {
 
 export function CorrectionsView({ batches, result }: { batches: Batch[]; result?: string }) {
   return (
-    <main className="console">
-      <h1>Corrections</h1>
-      <p>
-        A batch is prepared by <code>pnpm ops corrections prepare</code> and waits here for a
-        person. Approving sends nothing by itself. All data is synthetic.
-      </p>
-      {result && NOTICES[result] && <p role="status">{NOTICES[result]}</p>}
-      {batches.length === 0 && <p>No batches.</p>}
-      {batches.map((batch) => (
-        <BatchSection key={batch.id} batch={batch} />
-      ))}
-    </main>
+    <>
+      <ConsoleHeader current="/console/corrections" />
+      <main className="console">
+        <h1>Corrections</h1>
+        <p>
+          A batch is prepared by <code>pnpm ops corrections prepare</code> and waits here for a
+          person. Approving sends nothing by itself. All data is synthetic.
+        </p>
+        {result && NOTICES[result] && <p role="status">{NOTICES[result]}</p>}
+        {batches.length === 0 && <p>No batches.</p>}
+        {batches.map((batch) => (
+          <BatchSection key={batch.id} batch={batch} />
+        ))}
+      </main>
+    </>
   );
 }
